@@ -134,6 +134,8 @@ export async function cambiarClaveApi(nueva) {
   if (!r.ok) {
     const c = codigoAuth(j);
     if (c === "same_password") throw new ApiError(422, "La nueva contraseña debe ser distinta a la anterior.");
+    // HU-016: con la protección de contraseñas filtradas de Supabase, una clave que aparece en filtraciones se rechaza
+    if (c === "weak_password" && (j.weak_password?.reasons || []).includes("pwned")) throw new ApiError(422, "Esa contraseña aparece en filtraciones de datos conocidas. Elige otra que no uses en otros sitios.");
     if (c === "weak_password") throw new ApiError(422, "Esa contraseña es muy débil. Usa al menos 8 caracteres con letras y números.");
     if (c === "reauthentication_needed" || r.status === 401) throw new ApiError(401, "Por seguridad, pide un código nuevo y vuelve a intentarlo.");
     if (r.status === 429) throw new ApiError(429, MUCHOS_INTENTOS);
