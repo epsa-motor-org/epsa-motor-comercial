@@ -9,9 +9,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../store/appStore.jsx";
 import { seguimientoListarApi, seguimientoRegistrarApi, ventasListarApi } from "../../lib/api";
+import { DETALLE_MAX, TIPOS_AVANCE, TIPO_INICIAL, avanceGuardadoEn, datosAvance, errorDetalle, interesadoDesactualizado, largo, largoDetalle } from "../../lib/avances";
 import { mensajeError } from "../../lib/errores";
 import { limpiarTexto } from "../../lib/validar";
-import { useConsultaCentral } from "../../servicios/central";
+import { sinRespuesta, useConsultaCentral } from "../../servicios/central";
 import { Aviso, Campo, Card, Modal, PageHeader, Stat, Vacio, btnMini, useToast } from "../ui";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
 import { Pestanas, Pill } from "./Sprint2";
@@ -23,7 +24,6 @@ import SeccionPendiente from "./SeccionPendiente";
 // ---------------------------------------------------------------------------------------------
 export const ETIQUETA_ESTADO = { Nuevo: "Nuevo", Contactado: "Contactado", "En seguimiento": "En seguimiento", Convertido: "Venta concretada", Cerrado: "Cerrado sin venta" };
 export const ABIERTO = (l) => ["Nuevo", "Contactado", "En seguimiento"].includes(l.estlea);
-const TIPOS = ["Llamada", "WhatsApp", "Visita", "Prueba de manejo", "Correo", "Nota"];
 const PAGOS = ["Contado", "Financiamiento", "Crédito directo"];
 const diaLocal = (iso) => (iso ? new Date(iso).toLocaleDateString("en-CA") : "");
 const hoyLocal = () => new Date().toLocaleDateString("en-CA");
@@ -85,7 +85,7 @@ export default function SeguimientoCentral() {
   const nav = useNavigate();
   const consulta = useSeguimiento();
   const ventas = useVentas();
-  const { porLead } = useActualizaciones();
+  const { porLead, consulta: actualizaciones } = useActualizaciones();
   const [vista, setVista] = useState("pendientes");
   const [resp, setResp] = useState("");
   const [texto, setTexto] = useState("");
@@ -171,7 +171,7 @@ export default function SeguimientoCentral() {
       )}
       <p className="mt-3 text-[12.5px] text-slate-400">Los interesados se asignan o transfieren en Leads.</p>
 
-      <ModalContacto lead={registrar?.lead} venta={registrar?.venta} onClose={() => setRegistrar(null)} onHecho={() => { consulta.refrescar(true); ventas.refrescar(true); }} />
+      <ModalContacto lead={registrar?.lead} venta={registrar?.venta} onClose={() => setRegistrar(null)} onHecho={() => { consulta.refrescar(true); ventas.refrescar(true); actualizaciones.refrescar(true); }} />
       <ModalHistorialLead lead={historial} respaldo={historial?.historial || []} onClose={() => setHistorial(null)} />
     </div>
   );
@@ -204,7 +204,7 @@ function FilaInteresado({ l, hoy, gestiona, act, onRegistrar, onHistorial }) {
       </div>
       <div><Pill tono={e.tono}>{e.texto}</Pill></div>
       <div className="flex flex-wrap gap-1.5 lg:justify-end">
-        <button className={btnMini} onClick={() => onRegistrar(false)} data-registrar-contacto>Registrar contacto</button>
+        <button className={btnMini} onClick={() => onRegistrar(false)} data-registrar-contacto data-registrar-avance>Registrar avance</button>
         {ABIERTO(l) && <button className={btnMini} onClick={() => onRegistrar(true)} data-venta-concretada>Venta concretada</button>}
         {cel.length === 9 && <a className={btnMini} target="_blank" rel="noopener noreferrer" href={`https://wa.me/51${cel}?text=${encodeURIComponent(`Hola ${l.nomlea.split(" ")[0]}, te saluda EPSA Motor.`)}`}>WhatsApp</a>}
         {cel.length === 9 && <a className={btnMini} href={`tel:+51${cel}`}>Llamar</a>}
@@ -214,7 +214,8 @@ function FilaInteresado({ l, hoy, gestiona, act, onRegistrar, onHistorial }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Registrar un contacto (o la venta concretada)
+// HU-016 · Registrar un avance comercial (o la venta concretada). Se usa en Seguimiento y en Leads.
+// El autor y la fecha y hora los pone la base con la sesión; el vendedor solo registra en sus interesados.
 // ---------------------------------------------------------------------------------------------
 export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const toast = useToast();
@@ -225,21 +226,25 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const [f, setF] = useState({});
   const [err, setErr] = useState({});
   const [enviando, setEnviando] = useState(false);
-  useEffect(() => {
-    if (!lead) return;
-    setF({ tipo: venta ? "Venta" : "Llamada", detalle: "", estado: venta ? "Convertido" : "", fecha: "", hora: "10:00", pago: PAGOS[0], monto: precio ? String(precio) : "" });
+  // Al abrirse para otro interesado se limpia el formulario antes de mostrarse (sin campos vacíos en un primer dibujo)
+  const clave = lead ? `${lead.codlea}|${venta}` : "";
+  const [abiertoPara, setAbiertoPara] = useState("");
+  if (abiertoPara !== clave) {
+    setAbiertoPara(clave);
+    setF({ tipo: venta ? "Venta" : TIPO_INICIAL, detalle: "", estado: venta ? "Convertido" : "", fecha: "", hora: "10:00", pago: PAGOS[0], monto: precio ? String(precio) : "" });
     setErr({}); setEnviando(false);
-  }, [lead?.codlea, venta]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
   if (!lead) return null;
   const hoy = hoyLocal();
   const cierra = ["Convertido", "Cerrado"].includes(f.estado || lead.estlea);
   const set = (k, v) => { setF((p) => ({ ...p, [k]: v, ...(k === "estado" && ["Convertido", "Cerrado"].includes(v) ? { fecha: "" } : {}) })); setErr((x) => ({ ...x, [k]: undefined, general: undefined })); };
+  const detalleVenta = () => ["Venta concretada", f.pago, f.monto ? `S/ ${Number(f.monto).toLocaleString("es-PE", { minimumFractionDigits: 2 })}` : "", limpiarTexto(f.detalle)].filter(Boolean).join(" · ");
 
   function validar() {
     const x = {};
-    const det = limpiarTexto(f.detalle);
-    if (!venta && (det.length < 5 || (det.match(/[\p{L}\d]/gu) || []).length < 5)) x.detalle = "Cuenta brevemente qué pasó (mínimo 5 letras o números).";
-    if (det.length > 800) x.detalle = "Máximo 800 caracteres.";
+    const errDet = errorDetalle(f.detalle, { opcional: venta });
+    if (errDet) x.detalle = errDet;
+    else if (venta && largo(detalleVenta()) > DETALLE_MAX) x.detalle = `Acórtalo: el detalle admite hasta ${DETALLE_MAX - (largo(detalleVenta()) - largoDetalle(f.detalle))} caracteres en una venta.`;
     if (venta && f.monto && !(Number(f.monto) > 0 && Number(f.monto) < 1000000)) x.monto = "Escribe un monto válido o déjalo vacío.";
     if (f.fecha && f.fecha < hoy) x.fecha = "La fecha no puede ser anterior a hoy.";
     else if (f.fecha && f.fecha > masUnAnio()) x.fecha = "Elige una fecha dentro del próximo año.";
@@ -247,38 +252,47 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
     setErr(x); return Object.keys(x).length === 0;
   }
 
+  function listo(datos) {
+    toast(venta ? `Venta concretada con ${lead.nomlea}` : datos.proximo ? `Avance guardado. Próximo contacto: ${f.fecha}` : "Avance guardado");
+    onHecho?.(); onClose();
+  }
+
   async function guardar(e) {
     e.preventDefault();
     if (enviando || !validar()) return;
-    const det = limpiarTexto(f.detalle);
-    const detalle = venta ? ["Venta concretada", f.pago, f.monto ? `S/ ${Number(f.monto).toLocaleString("es-PE", { minimumFractionDigits: 2 })}` : "", det].filter(Boolean).join(" · ") : det;
+    const datos = datosAvance({ codlea: lead.codlea, tipo: f.tipo, detalle: venta ? detalleVenta() : f.detalle, estado: f.estado || null,
+      proximo: f.fecha && !cierra ? new Date(`${f.fecha}T${f.hora || "10:00"}:00`).toISOString() : null });
+    const desde = Date.now();
     setEnviando(true);
     try {
-      await seguimientoRegistrarApi({ codlea: lead.codlea, tipo: f.tipo, detalle, estado: f.estado || null, proximo: f.fecha && !cierra ? new Date(`${f.fecha}T${f.hora || "10:00"}:00`).toISOString() : null });
-      toast(venta ? `Venta concretada con ${lead.nomlea}` : f.fecha && !cierra ? `Contacto guardado. Próximo: ${f.fecha}` : "Contacto guardado");
-      onHecho?.(); onClose();
+      await seguimientoRegistrarApi(datos);
+      listo(datos);
     } catch (er) {
+      // Sin respuesta del servidor: antes de permitir otro intento se revisa si el avance ya quedó guardado
+      if (sinRespuesta(er) && await seguimientoListarApi().then((l) => avanceGuardadoEn(l, { ...datos, desde })).catch(() => false)) return listo(datos);
+      // El interesado ya no está a cargo de esta cuenta o ya no existe: se actualiza la lista y se avisa
+      if (interesadoDesactualizado(er)) onHecho?.();
       setErr({ general: mensajeError(er) }); setEnviando(false);
     }
   }
 
   return (
-    <Modal abierto onClose={onClose} titulo={venta ? `Venta concretada · ${lead.nomlea}` : `Registrar contacto · ${lead.nomlea}`} ancho="max-w-lg"
+    <Modal abierto onClose={onClose} titulo={venta ? `Venta concretada · ${lead.nomlea}` : `Registrar avance · ${lead.nomlea}`} ancho="max-w-lg"
       confirmarGuardar={venta ? { titulo: "¿Registrar la venta?", texto: `${lead.nomlea} quedará como «Venta concretada»${lead.nommod ? ` por el ${lead.nommod}` : ""}.`, boton: "Registrar venta", validar } : false}
-      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button form="f-contacto" className="btn btn-primary !py-2" disabled={enviando}>{enviando ? "Guardando…" : venta ? "Registrar venta" : "Guardar"}</button></>}>
-      <form id="f-contacto" onSubmit={guardar} className="grid gap-4 sm:grid-cols-2" noValidate data-modal-contacto>
-        <p className="text-[13px] text-slate-500 sm:col-span-2">{lead.tellea}{lead.nommod ? ` · ${lead.nommod}` : ""} · Estado actual: <b>{ETIQUETA_ESTADO[lead.estlea] || lead.estlea}</b></p>
+      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button form="f-contacto" className="btn btn-primary !py-2" disabled={enviando}>{enviando ? "Guardando…" : venta ? "Registrar venta" : "Guardar avance"}</button></>}>
+      <form id="f-contacto" onSubmit={guardar} className="grid gap-4 sm:grid-cols-2" noValidate data-modal-contacto data-modal-avance>
+        <p className="text-[13px] text-slate-500 sm:col-span-2">{[lead.tellea, lead.nommod].filter(Boolean).join(" · ")}{lead.tellea || lead.nommod ? " · " : ""}Estado actual: <b>{ETIQUETA_ESTADO[lead.estlea] || lead.estlea}</b></p>
         {venta ? <>
           <Campo etiqueta="Forma de pago"><select id="ct-pago" className="field-input" value={f.pago} onChange={(e) => set("pago", e.target.value)}>{PAGOS.map((p) => <option key={p}>{p}</option>)}</select></Campo>
           <Campo etiqueta="Monto de la venta (S/)" error={err.monto} ayuda={precio ? "Precio del modelo en la web; cámbialo si acordaron otro." : "Escribe el monto acordado."}><input id="ct-monto" className="field-input" inputMode="decimal" value={f.monto} onChange={(e) => set("monto", e.target.value.replace(/[^\d.]/g, "").slice(0, 10))} placeholder="Ej: 17899" /></Campo>
-          <Campo etiqueta="Detalle (opcional)" className="sm:col-span-2" error={err.detalle}><textarea id="ct-detalle" rows={3} maxLength={820} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: recoge la moto el sábado en la sede Comas" /></Campo>
+          <Campo etiqueta="Detalle (opcional)" className="sm:col-span-2" error={err.detalle}><textarea id="ct-detalle" rows={3} maxLength={DETALLE_MAX + 100} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: recoge la moto el sábado en la sede Comas" /></Campo>
         </> : <>
-          <Campo etiqueta="Tipo de contacto"><select id="ct-tipo" className="field-input" value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{TIPOS.map((t) => <option key={t}>{t}</option>)}</select></Campo>
+          <Campo etiqueta="Tipo de avance"><select id="ct-tipo" className="field-input" value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{TIPOS_AVANCE.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}</select></Campo>
           <Campo etiqueta="Estado del interesado"><select id="ct-estado" className="field-input" value={f.estado} onChange={(e) => set("estado", e.target.value)}>
             <option value="">{lead.estlea === "Nuevo" ? "Contactado (primer contacto)" : "Sin cambios"}</option>
             {["Contactado", "En seguimiento", "Cerrado"].filter((x) => x !== lead.estlea).map((x) => <option key={x} value={x}>{ETIQUETA_ESTADO[x]}</option>)}
           </select></Campo>
-          <Campo etiqueta="¿Qué pasó en el contacto?" className="sm:col-span-2" error={err.detalle}><textarea id="ct-detalle" rows={3} maxLength={820} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: le envié la cotización, decide el fin de semana" /></Campo>
+          <Campo etiqueta="¿Qué pasó?" className="sm:col-span-2" error={err.detalle} ayuda={`${largoDetalle(f.detalle)}/${DETALLE_MAX}`}><textarea id="ct-detalle" rows={3} maxLength={DETALLE_MAX + 100} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: le envié la cotización, decide el fin de semana" /></Campo>
           <Campo etiqueta="Próximo contacto" error={err.fecha} ayuda={cierra ? "No hace falta si queda cerrado" : "Déjalo vacío si no hace falta"}><input id="ct-fecha" type="date" min={hoy} max={masUnAnio()} className="field-input" value={f.fecha} disabled={cierra} onChange={(e) => set("fecha", e.target.value)} /></Campo>
           <Campo etiqueta="Hora"><input id="ct-hora" type="time" className="field-input" value={f.hora} disabled={cierra || !f.fecha} onChange={(e) => set("hora", e.target.value)} /></Campo>
         </>}

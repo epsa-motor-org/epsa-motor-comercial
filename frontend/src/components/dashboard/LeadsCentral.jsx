@@ -3,13 +3,12 @@
 // PATCH /api/leads/:codlea/responsable); el vendedor ve solo los suyos. Cambiar el responsable no cambia la etapa,
 // el canal, el número de WhatsApp que lo recibió ni sus seguimientos. Los filtros se aplican en la pantalla.
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
 import { asignarLeadApi, leadsCentralApi, responsablesApi, sinRespuesta, useConsultaCentral } from "../../servicios/central";
 import { Aviso, Campo, Card, Modal, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
 import { Pill } from "./Sprint2";
-import { ETIQUETA_ESTADO } from "./SeguimientoCentral";
+import { ETIQUETA_ESTADO, ModalContacto } from "./SeguimientoCentral";
 import { AvisoConexion, BarraActualizacion, Paginador, capital, fechaCompleta } from "./Central";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
 
@@ -21,13 +20,13 @@ const limpio = (t) => String(t || "").trim().replace(/\s+/g, " ");
 
 export default function LeadsCentral({ token = 0, recientes = [] }) {
   const { puede } = useAuth();
-  const nav = useNavigate();
   const gestiona = puede("leads.asignar");
   const [f, setF] = useState({ estado: "", responsable: "", sin: false });
   const [texto, setTexto] = useState(""); const [buscar, setBuscar] = useState("");
   const [offset, setOffset] = useState(0);
   const [asignar, setAsignar] = useState(null);
   const [historial, setHistorial] = useState(null);
+  const [avance, setAvance] = useState(null); // HU-016: registrar un avance sin salir de Leads
   const [detalleWeb, setDetalleWeb] = useState(null);
   // Última actualización de cada interesado (se guarda en la base con cada cambio)
   const { porLead, consulta: actualizaciones } = useActualizaciones();
@@ -94,7 +93,7 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
                 <td className="min-w-[13rem] max-w-[16rem] px-4 py-3"><UltimaActualizacion act={porLead.get(String(l.codlea))} respaldo={{ fecha: l.fecreglea, detalle: "Registrado", usuario: "" }} onAbrir={() => setHistorial(l)} /></td>
                 <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">
                   {gestiona && <button className={btnMini} onClick={() => setAsignar(l)}>{l.responsable ? "Transferir" : "Asignar"}</button>}
-                  {l.responsable && <button className={btnMini} onClick={() => nav("/admin/seguimiento", { state: { codlea: l.codlea } })}>Seguimiento</button>}
+                  <button className={btnMini} onClick={() => setAvance(l)} data-registrar-avance>Registrar avance</button>
                   {l.tellea && <a className={btnMini} target="_blank" rel="noopener noreferrer" href={`https://wa.me/51${String(l.tellea).replace(/\D/g, "").slice(-9)}`}>WhatsApp</a>}
                 </div></td>
               </tr>
@@ -111,6 +110,8 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
       </Modal>
       <ModalAsignar lead={asignar} responsables={responsables} abiertosDe={abiertosDe} onClose={() => setAsignar(null)} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
       <ModalHistorialLead lead={historial} onClose={() => setHistorial(null)} />
+      <ModalContacto lead={avance && { codlea: avance.codlea, nomlea: avance.nomlea, tellea: avance.tellea, estlea: avance.estlea, codmod: avance.modelo?.codmod, nommod: avance.modelo?.nommod }}
+        onClose={() => setAvance(null)} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
     </div>
   );
 }
