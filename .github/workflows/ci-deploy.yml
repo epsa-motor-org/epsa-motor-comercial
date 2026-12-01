@@ -1,0 +1,98 @@
+name: CI & Deploy EPSA Motor (ISIL)
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Lint y Build (Frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar linter (oxlint)
+        run: npm run lint
+
+      - name: Compilar produccion (Vite)
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Guardar artefacto dist
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
+  desplegar:
+    name: Desplegar al VPS
+    needs: verificar
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+      url: ${{ github.ref == 'refs/heads/main' && 'https://epsa-isil.189-24-26-250.sslip.io' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
+    steps:
+      - name: Descargar artefacto dist
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+
+      - name: Conectar a Tailscale (efimero)
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Publicar archivos estaticos al VPS
+        env:
+          VPS_DEPLOY_SSH_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
+          VPS_TARGET: ${{ github.ref == 'refs/heads/main' && '/srv/apps/isil-epsa/prod/www/' || '/srv/apps/isil-epsa/staging/www/' }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -t ed25519 100.83.39.27 >> ~/.ssh/known_hosts
+
+          rsync -az --delete \
+            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+            -e "ssh -i ~/.ssh/deploy_key -o BatchMode=yes" \
+            dist/ \
+            "deploy-isil@100.83.39.27:${VPS_TARGET}"
+
+      - name: Verificar sitio en vivo
+        env:
+          LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsa-isil.189-24-26-250.sslip.io' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
+        run: |
+          set -euo pipefail
+          curl -fsSI "$LIVE_URL" | head -n 5
