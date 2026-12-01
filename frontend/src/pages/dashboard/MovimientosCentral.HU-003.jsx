@@ -53,7 +53,7 @@ export default function MovimientosCentral() {
   // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
   if (sinApi(enCurso)) return (
     <div>
-      <PageHeader titulo="Movimientos de motos" subtitulo="Traslados entre almacenes, talleres de techo y sedes. Cada movimiento guarda origen, destino, quién lo registró, fecha y hora, y quién confirmó la llegada." />
+      <PageHeader titulo="Movimientos" subtitulo="Traslados entre almacén, talleres y sedes." ayuda="Cada traslado registra origen, destino, autor, fecha/hora y confirmación de llegada en el historial de la unidad." />
       <AvisoConexion consulta={enCurso} que="los movimientos" />
       <div className="mt-5"><AbrirPorNumero texto="Mientras tanto, cada moto registra y muestra sus movimientos en su ficha. Ábrela desde su compra." /></div>
     </div>
@@ -61,7 +61,7 @@ export default function MovimientosCentral() {
 
   return (
     <div>
-      <PageHeader titulo="Movimientos de motos" subtitulo="Traslados entre almacenes, talleres de techo y sedes. Cada movimiento guarda origen, destino, quién lo registró, fecha y hora, y quién confirmó la llegada.">
+      <PageHeader titulo="Movimientos" subtitulo="Traslados entre almacén, talleres y sedes." ayuda="Cada traslado registra origen, destino, autor, fecha/hora y confirmación de llegada en el historial de la unidad.">
         <EstadoConexion hu="HU-003" consulta={enCurso} />
         <BarraActualizacion consulta={enCurso} />
         {gestiona && <button id="btn-nuevo-traslado" className="btn btn-primary !py-2.5" onClick={() => setModal({ tipo: "traslado" })} disabled={!inventario.data}>Registrar traslado</button>}

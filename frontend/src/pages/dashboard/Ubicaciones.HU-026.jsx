@@ -135,7 +135,7 @@ export default function Ubicaciones() {
 
   return (
     <div>
-      <PageHeader titulo="Ubicaciones" subtitulo="Sedes propias, almacenes externos y proveedores de techo. Las sedes activas se publican en la web.">
+      <PageHeader titulo="Ubicaciones" subtitulo="Sedes, almacenes y talleres autorizados." ayuda="Las sedes activas se muestran automáticamente en la web pública con sus horarios, direcciones y teléfonos.">
         <EstadoConexion hu="EMT-97" />
         {MODO_REAL && <button className="btn btn-secondary !py-2.5" onClick={cargar}>Actualizar</button>}
         {gestiona && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Nueva ubicación</button>}

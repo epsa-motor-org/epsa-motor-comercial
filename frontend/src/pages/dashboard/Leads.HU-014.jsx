@@ -248,7 +248,7 @@ export default function Leads() {
 
   return (
     <div>
-      <PageHeader titulo="Leads" subtitulo={MODO_REAL ? "Interesados registrados. Gerencia y administración los asignan o transfieren; cada vendedor ve los suyos." : "Interesados que llegan por la web, WhatsApp, redes o las sedes. Un celular no se registra dos veces."}>
+      <PageHeader titulo="Leads" subtitulo="Interesados y asignación comercial." ayuda={MODO_REAL ? "Gerencia y administración asignan o transfieren leads; cada vendedor visualiza los suyos. Un mismo celular no se duplica." : "Interesados recibidos desde web, WhatsApp, redes y sedes sin duplicar celular."}>
         {MODO_REAL && <EstadoConexion hu="HU-015" />}
         {!MODO_REAL && puede("leads.ausencia") && (
           <button type="button" onClick={alternarAusencia} aria-pressed={ausencia} className={`btn !py-2.5 border ${ausencia ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" : "border-slate-300 text-slate-600 dark:border-white/15 dark:text-white/80"}`}>

@@ -38,7 +38,7 @@ export default function Preparacion() {
 
   return (
     <div>
-      <PageHeader titulo="Preparación de motos" subtitulo="Cada moto recibida pasa por cuatro pasos. Cuando queda lista para entrega, aparece sola en Disponibilidad para todos los vendedores.">
+      <PageHeader titulo="Preparación" subtitulo="Pasos de armado antes de entrega." ayuda="Cada unidad recibida avanza por 4 pasos hasta quedar lista para entrega en Disponibilidad.">
         <EstadoConexion hu="HU-033" />
       </PageHeader>
 

@@ -30,14 +30,14 @@ export default function FacturasRecibidas() {
   if (!MODO_REAL) {
     return (
       <div>
-        <PageHeader titulo="Facturas recibidas" subtitulo="Facturas de Crosland que llegan por correo y registran solas la compra y sus motos." />
+        <PageHeader titulo="Facturas recibidas" subtitulo="Importación automática de facturas Crosland." ayuda="Las facturas enviadas al correo se procesan automáticamente creando la compra y sus unidades en Almacén Crosland Ancón." />
         <Aviso>Aquí aparecen las facturas que llegan al correo de compras. En la vista de ejemplo no hay correos que leer.</Aviso>
       </div>
     );
   }
   return (
     <div data-hu030>
-      <PageHeader titulo="Facturas recibidas" subtitulo="Las facturas de Crosland llegan al correo y cada 5 minutos se registran solas: la compra y una ficha por moto en Almacén Crosland Ancón. Esta lista se actualiza sola. También puedes subir una factura aquí." />
+      <PageHeader titulo="Facturas recibidas" subtitulo="Importación automática de facturas Crosland." ayuda="Cada 5 minutos se leen las facturas del correo para registrar la compra y sus motos en Almacén Crosland Ancón. También puedes subir una factura XML/PDF manualmente." />
       <div className="mb-5">
         <Pestanas etiqueta="Secciones" valor={pestana} onCambio={cambiar} opciones={[
           { id: "facturas", label: "Facturas" }, { id: "correos", label: "Correos recibidos" }, { id: "subir", label: "Subir factura" }, { id: "codigos", label: "Códigos de Crosland" },

@@ -105,14 +105,14 @@ export default function DisponibilidadCentral() {
   // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Disponibilidad" subtitulo="Inventario central compartido: gerencia, administración y vendedores ven las mismas unidades, con su ubicación, preparación y situación comercial por separado." />
+      <PageHeader titulo="Disponibilidad" subtitulo="Stock libre compartido por sede." ayuda="Inventario central visible en vivo para gerencia, administración y vendedores con ubicación, preparación y situación comercial." />
       <AvisoConexion consulta={consulta} que="el inventario central" />
     </div>
   );
 
   return (
     <div>
-      <PageHeader titulo="Disponibilidad" subtitulo="Inventario central compartido: gerencia, administración y vendedores ven las mismas unidades, con su ubicación, preparación y situación comercial por separado.">
+      <PageHeader titulo="Disponibilidad" subtitulo="Stock libre compartido por sede." ayuda="Inventario central visible en vivo para gerencia, administración y vendedores con ubicación, preparación y situación comercial.">
         <EstadoConexion hu="HU-001" consulta={consulta} />
         <BarraActualizacion consulta={consulta} />
       </PageHeader>

@@ -70,7 +70,7 @@ export default function Disponibilidad() {
 
   return (
     <div>
-      <PageHeader titulo="Disponibilidad" subtitulo="Stock compartido de sedes, fibreras y el almacén de Crossland. Cada moto muestra su estado, color y techo. Todos los vendedores ven la misma información.">
+      <PageHeader titulo="Disponibilidad" subtitulo="Stock libre compartido por sede." ayuda="Stock compartido de sedes, talleres y almacén con estado, color y techo visible para todo el equipo comercial.">
         <EstadoConexion hu="HU-001" />
         <button className="btn btn-secondary !py-2.5" onClick={disp.refrescar}>Actualizar</button>
       </PageHeader>
