@@ -8,6 +8,7 @@ import { useCotizar } from "../components/CotizarModal";
 import ModeloImg, { motosConFotoDistinta } from "../components/ModeloImg";
 import IlustracionTecho from "../components/IlustracionTecho";
 import WhatsAppButton from "../components/WhatsAppButton.HU-013";
+import AgendaVisita from "../components/AgendaVisita";
 import { IlustracionDni, IlustracionRecibo, IlustracionCotizacion } from "../components/IlustracionesVisita";
 import { IconPhone, IconMail, IconPin, IconFlecha, IconCheck, IconPiston, IconRayo, IconMotor, IconMedidor } from "../components/Icons";
 import { enlaceGoogleMaps, enlaceMapaEmbebido, formatoSoles } from "../data/mockData";
@@ -137,6 +138,8 @@ export default function Sedes() {
           ? <p className="rounded-2xl border-2 border-dashed border-slate-300 py-12 text-center text-slate-500 dark:border-white/15">No hay sedes activas por el momento. Escríbenos por WhatsApp y te atendemos.</p>
           : <Localizador sedes={sedes} cotizar={cotizar} />}
       </section>
+
+      <AgendaVisita />
 
       {/* ------------------------------------------------------------------------------------- */}
       {/* Motor y chasis de cada modelo                                                         */}

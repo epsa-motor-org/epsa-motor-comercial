@@ -1,0 +1,256 @@
+/* EMT-185 · Estilos exactos del Navbar de epsamotor.com.pe con legibilidad escalada hasta 27" 2K */
+
+.legacy-site-header {
+  box-shadow: 0 14px 34px -28px rgb(0 0 0 / 0.9);
+  transition: background-color 320ms ease, border-color 320ms ease, box-shadow 320ms ease, backdrop-filter 320ms ease;
+}
+
+.legacy-site-header--transparent {
+  border-bottom: 1px solid transparent;
+  background: linear-gradient(to bottom, rgb(4 16 33 / 0.55), transparent);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.legacy-brand-lockup {
+  display: flex;
+  min-width: max-content;
+  align-items: center;
+  gap: 0.85rem;
+  cursor: pointer;
+}
+
+.legacy-brand-divider {
+  width: 1px;
+  height: 2.1rem;
+  background: #1e2e4a;
+}
+
+.legacy-partner-logos {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.legacy-partner-logos img {
+  width: auto;
+  height: 1.8rem;
+  object-fit: contain;
+  opacity: 0.92;
+}
+
+@media (max-width: 639px) {
+  .legacy-partner-logos {
+    gap: 0.3rem;
+  }
+
+  .legacy-partner-logos img {
+    height: clamp(0.85rem, calc((100vw - 292px) / 4.2), 1.8rem);
+  }
+}
+
+.legacy-desktop-nav {
+  display: none;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 1.6vw, 2rem);
+}
+
+@media (min-width: 1280px) {
+  .legacy-desktop-nav {
+    display: flex;
+  }
+}
+
+.legacy-desktop-nav button {
+  position: relative;
+  padding: 0.65rem 0;
+  color: #aebdce;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+@media (min-width: 1920px) {
+  .legacy-desktop-nav button {
+    font-size: 0.88rem;
+  }
+}
+
+.legacy-desktop-nav button::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0.25rem;
+  left: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: #0b3b82;
+  opacity: 0;
+  transform: scaleX(0.5);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.legacy-desktop-nav button:hover,
+.legacy-desktop-nav button.is-active {
+  color: #ffffff;
+}
+
+.legacy-desktop-nav button.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+/* Botones de acción del topbar: exactos a .btn-primary y .btn-accent de epsamotor.com.pe */
+.epsa-nav-primary,
+.epsa-nav-accent {
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 1920px) {
+  .epsa-nav-primary,
+  .epsa-nav-accent {
+    font-size: 0.84rem;
+    padding-inline: 1.2rem;
+  }
+}
+
+.epsa-nav-primary {
+  border: 1px solid #0b3b82;
+  background-color: #0b3b82;
+  box-shadow: 0 6px 18px -8px rgb(7 30 61 / 0.65);
+}
+
+.epsa-nav-primary:hover {
+  border-color: #124f9f;
+  background-color: #124f9f;
+  box-shadow: 0 8px 24px -10px rgb(7 30 61 / 0.8);
+}
+
+.epsa-nav-accent {
+  border: 1px solid #d40f1a;
+  background-color: #d40f1a;
+  box-shadow: 0 6px 18px -8px rgb(212 15 26 / 0.65);
+}
+
+.epsa-nav-accent:hover {
+  border-color: #ed111d;
+  background-color: #ed111d;
+  box-shadow: 0 8px 24px -10px rgb(212 15 26 / 0.8);
+}
+
+.theme-toggle,
+.mobile-menu-toggle {
+  display: inline-flex;
+  width: 3rem;
+  height: 3rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #31577e;
+  border-radius: 0.22rem;
+  background: rgb(255 255 255 / 0.045);
+  color: #ffffff;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.theme-toggle:hover,
+.mobile-menu-toggle:hover {
+  border-color: #0b3b82;
+  transform: translateY(-1px);
+}
+
+.theme-toggle svg,
+.mobile-menu-toggle svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+@media (min-width: 1280px) {
+  .mobile-menu-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .theme-toggle,
+  .mobile-menu-toggle {
+    width: 2.65rem;
+    height: 2.65rem;
+  }
+}
+
+.mobile-nav-panel {
+  background:
+    linear-gradient(145deg, rgb(11 59 130 / 0.08), transparent 55%),
+    #06172f;
+  border-color: #21466f;
+  box-shadow: 0 28px 44px -28px rgb(0 0 0 / 0.9);
+}
+
+.mobile-nav-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0.8rem 0.75rem;
+  border-bottom: 1px solid #21466f;
+}
+
+.mobile-nav-header span {
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mobile-nav-header small {
+  color: #91a8c2;
+  font-size: 0.65rem;
+}
+
+.mobile-nav-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #21466f;
+  color: #dce5f2;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.mobile-nav-link::after {
+  content: "";
+  width: 1.25rem;
+  height: 2px;
+  background: #ed111d;
+}
+
+.mobile-nav-link.is-active {
+  background: rgb(11 59 130 / 0.11);
+  color: #ffffff;
+}
