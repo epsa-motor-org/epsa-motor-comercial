@@ -93,7 +93,7 @@ export default function Seguimiento() {
 
   return (
     <div>
-      <PageHeader titulo="Seguimiento" subtitulo="Llamadas, mensajes y visitas con cada interesado. Las cotizaciones de la web crean aquí su primer contacto.">
+      <PageHeader titulo="Seguimiento" subtitulo="Contactos y recordatorios comerciales." ayuda="Registra llamadas, mensajes y visitas con cada interesado. Las cotizaciones web generan aquí su primer contacto.">
         <button className="btn btn-primary !py-2.5" onClick={abrir}>+ Programar seguimiento</button>
       </PageHeader>
 

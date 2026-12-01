@@ -156,13 +156,59 @@ export function ConfirmProvider({ children }) {
   );
 }
 
-// Encabezado de página
-export function PageHeader({ titulo, subtitulo, children }) {
+// Botón opcional ? (popover/tooltip accesible para reglas de negocio — HU-028 / EMT-33)
+export function AyudaTooltip({ texto, etiqueta = "Ver reglas y ayuda" }) {
+  const [abierto, setAbierto] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const alClickFuera = (e) => { if (!wrapRef.current?.contains(e.target)) setAbierto(false); };
+    const alEscape = (e) => { if (e.key === "Escape") setAbierto(false); };
+    document.addEventListener("mousedown", alClickFuera);
+    document.addEventListener("keydown", alEscape);
+    return () => {
+      document.removeEventListener("mousedown", alClickFuera);
+      document.removeEventListener("keydown", alEscape);
+    };
+  }, [abierto]);
+
+  if (!texto) return null;
+  return (
+    <span ref={wrapRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        aria-expanded={abierto}
+        aria-label={etiqueta}
+        title={etiqueta}
+        data-ayuda-tooltip
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 bg-white text-[12px] font-bold text-slate-500 transition hover:border-marino hover:text-marino focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento dark:border-white/20 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/40 dark:hover:text-white"
+      >
+        ?
+      </button>
+      {abierto && (
+        <div
+          role="tooltip"
+          className="fade-in absolute left-0 top-8 z-50 w-72 max-w-[85vw] rounded-xl border border-slate-200 bg-white p-3.5 text-[13px] font-normal leading-relaxed text-slate-600 shadow-xl dark:border-white/15 dark:bg-[#172136] dark:text-slate-200 sm:w-80"
+        >
+          {texto}
+        </div>
+      )}
+    </span>
+  );
+}
+
+// Encabezado de página (subtítulo conciso + ayuda opcional en ícono ?)
+export function PageHeader({ titulo, subtitulo, ayuda, children }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-marino dark:text-white">{titulo}</h1>
-        {subtitulo && <p className="mt-1 max-w-2xl text-[14px] text-slate-500">{subtitulo}</p>}
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-marino dark:text-white">{titulo}</h1>
+          {ayuda && <AyudaTooltip texto={ayuda} />}
+        </div>
+        {subtitulo && <p className="mt-1 max-w-2xl text-[14px] text-slate-500 dark:text-slate-400">{subtitulo}</p>}
       </div>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
@@ -176,7 +222,12 @@ export function Card({ children, className = "", ...resto }) {
 
 // Indicador
 export function Stat({ etiqueta, valor, nota, tono = "marino" }) {
-  const col = { marino: "text-marino dark:text-white", rojo: "text-acento", verde: "text-emerald-600", ambar: "text-amber-600" }[tono];
+  const col = {
+    marino: "text-marino dark:text-white",
+    rojo: "text-acento dark:text-red-400",
+    verde: "text-emerald-600 dark:text-emerald-400",
+    ambar: "text-amber-600 dark:text-amber-400",
+  }[tono] || "text-marino dark:text-white";
   return (
     <Card>
       <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400">{etiqueta}</p>

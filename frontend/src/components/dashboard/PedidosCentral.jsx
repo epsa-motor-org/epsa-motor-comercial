@@ -16,7 +16,7 @@ export default function PedidosCentral() {
   const consulta = useConsultaCentral(() => P.pedidosApi({ q, offset }), [q, offset], { intervalo: 15000, clave: `pedidos-hu031:${q}:${offset}` });
   const d = consulta.data;
   return <div data-pedidos-central>
-    <PageHeader titulo="Pedidos sin unidad" subtitulo="Solicitudes de clientes que todavía no tienen una moto concreta vinculada. Un pedido no aumenta inventario ni reserva una unidad.">
+    <PageHeader titulo="Pedidos" subtitulo="Solicitudes sin unidad asignada." ayuda="Solicitudes de clientes que aún no tienen moto vinculada. Un pedido no altera inventario ni separa una unidad hasta asignarla.">
       <Link to="/admin/ventas" className="btn btn-secondary">Ver ventas</Link>
       {puede("separaciones.registrar") && <button className="btn btn-primary" onClick={() => setNuevo(true)} data-nuevo-pedido>+ Nuevo pedido</button>}
     </PageHeader>

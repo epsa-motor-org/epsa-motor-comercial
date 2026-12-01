@@ -121,7 +121,7 @@ export default function SeguimientoCentral() {
 
   return (
     <div data-seguimiento-central>
-      <PageHeader titulo="Seguimiento" subtitulo={gestiona ? "Interesados de todo el equipo y su próximo contacto. Lo que registra cada vendedor se ve aquí al instante." : "Tus interesados asignados. Registra cada contacto y deja programado el siguiente."} />
+      <PageHeader titulo="Seguimiento" subtitulo={gestiona ? "Avances y próximos contactos del equipo." : "Tus contactos y recordatorios pendientes."} ayuda={gestiona ? "Muestra en vivo los avances comerciales y fechas de próximo contacto registrados por cada vendedor." : "Registra cada llamada, WhatsApp o visita y programa el siguiente contacto."} />
       <AvisoConexion consulta={consulta} que="los interesados" />
 
       {/* Indicadores */}

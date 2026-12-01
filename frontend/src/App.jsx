@@ -24,7 +24,6 @@ function diferido(cargar) {
   }));
 }
 import ProtectedRoute from "./components/dashboard/ProtectedRoute";
-import SeccionPendiente from "./components/dashboard/SeccionPendiente";
 const DashboardLayout = diferido(() => import("./components/dashboard/DashboardLayout"));
 const Prohibido = diferido(() => import("./pages/dashboard/Prohibido.HU-007"));
 const Resumen = diferido(() => import("./pages/dashboard/Resumen"));
@@ -34,7 +33,6 @@ const Ventas = diferido(() => import("./pages/dashboard/Ventas"));
 const Metas = diferido(() => import("./pages/dashboard/Metas"));
 const ModelosAdmin = diferido(() => import("./pages/dashboard/ModelosAdmin.HU-012"));
 const Inventario = diferido(() => import("./pages/dashboard/Inventario.HU-004"));
-const Facturas = diferido(() => import("./pages/dashboard/Facturas"));
 const FichaUnidad = diferido(() => import("./pages/dashboard/FichaUnidad.HU-004"));
 const RegistrarCompra = diferido(() => import("./pages/dashboard/RegistrarCompra.HU-034"));
 const RegistrarCompraCarrito = diferido(() => import("./pages/dashboard/RegistrarCompraCarrito.HU-034"));
@@ -134,7 +132,7 @@ export default function App() {
               <Route path="separaciones" element={MODO_REAL ? <Navigate to="/admin/disponibilidad" replace /> : <P s="separaciones"><Separaciones /></P>} />
               <Route path="movimientos" element={<P s="movimientos">{MODO_REAL ? <MovimientosCentral /> : <Movimientos />}</P>} />
               <Route path="preparacion" element={<P s="preparacion">{MODO_REAL ? <PreparacionCentral /> : <Preparacion />}</P>} />
-              <Route path="metas" element={<P s="metas">{MODO_REAL ? <SeccionPendiente titulo="Metas" /> : <Metas />}</P>} />
+              <Route path="metas" element={MODO_REAL ? <Navigate to="/admin" replace /> : <P s="metas"><Metas /></P>} />
               <Route path="modelos" element={<P s="modelos"><ModelosAdmin /></P>} />
               <Route path="inventario" element={<P s="inventario">{MODO_REAL ? <InventarioCentral /> : <Inventario />}</P>} />
               <Route path="inventario/:id" element={<P s="inventario">{MODO_REAL ? <FichaCentral /> : <FichaUnidad />}</P>} />
@@ -144,7 +142,6 @@ export default function App() {
               <Route path="compras/:id" element={<P s="compras"><CompraDetalle /></P>} />
               <Route path="equipo" element={<P s="equipo"><Equipo /></P>} />
               <Route path="permisos" element={<P s="permisos"><RolesPermisos /></P>} />
-              <Route path="facturas" element={<P s="facturas">{MODO_REAL ? <SeccionPendiente titulo="Facturas y clientes" /> : <Facturas />}</P>} />
               <Route path="facturas-recibidas" element={<P s="facturasRecibidas"><FacturasRecibidas /></P>} />
               <Route path="facturas-recibidas/:id" element={<P s="facturasRecibidas"><FacturaRecibida /></P>} />
               <Route path="403" element={<Diferida><Prohibido /></Diferida>} />

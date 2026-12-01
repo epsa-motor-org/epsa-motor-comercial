@@ -21,7 +21,8 @@ const VISTAS = {
   listas: (po, u) => !techoPorArmar(po) && !etapaComercialDe(po, u?.techoComercial),
   todas: () => true,
 };
-const SUBTITULO = "La moto se vende con o sin techo. Cuando se le configura un techo, aquí se registra su armado hasta que quede instalado.";
+const SUBTITULO = "Armado de techo y estado de entrega.";
+const AYUDA = "La moto se vende con o sin techo. Cuando el comprador configura un techo, aquí se registra su armado hasta dejarlo instalado.";
 
 export default function PreparacionCentral() {
   const { puede } = useAuth();
@@ -38,14 +39,14 @@ export default function PreparacionCentral() {
 
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Preparación de motos" subtitulo={SUBTITULO} />
+      <PageHeader titulo="Preparación" subtitulo={SUBTITULO} ayuda={AYUDA} />
       <AvisoConexion consulta={consulta} que="la preparación" />
     </div>
   );
 
   return (
     <div data-hu033>
-      <PageHeader titulo="Preparación de motos" subtitulo={SUBTITULO}>
+      <PageHeader titulo="Preparación" subtitulo={SUBTITULO} ayuda={AYUDA}>
         <EstadoConexion hu="HU-033" consulta={consulta} />
         <BarraActualizacion consulta={consulta} />
       </PageHeader>
