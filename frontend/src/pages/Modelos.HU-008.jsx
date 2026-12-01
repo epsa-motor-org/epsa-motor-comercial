@@ -1,51 +1,104 @@
-// HU-008 · Catálogo de modelos
+// HU-008 · Catálogo de modelos (arriba: «Encuentra tu unidad ideal»; abajo: catálogo oficial completo desde torito.pe / Supabase)
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FILTROS_CATALOGO, FAMILIAS, COLOR_HEX, formatoSoles } from "../data/mockData";
 import { useApp } from "../store/appStore.jsx";
+import { BloqueCatalogo } from "../components/EstadoCatalogo";
 import { useCotizar } from "../components/CotizarModal";
+import EncuentraTuUnidad, { pesoNuevoIngreso } from "../components/EncuentraTuUnidad";
 import ModeloImg from "../components/ModeloImg";
 import MotoIllustration from "../components/MotoIllustration";
 import { numero } from "../components/FichaTecnica";
 import { IconBuscar, IconClose, IconFiltros } from "../components/Icons";
 
-// Tarjeta de modelo
+// Tarjeta minimalista de modelo (limpia, despejada y con selector discreto de colores)
 export function TarjetaModelo({ m, colores = true, colorInicial }) {
   const cotizar = useCotizar();
   const [color, setColor] = useState(colorInicial || m.colorPortada || m.colores?.[0]);
-  const badge = (m.badges || [])[0];
-  const potencia = m.resumen?.Potencia && !/ver/i.test(m.resumen.Potencia) ? m.resumen.Potencia : null;
+  const [elegido, setElegido] = useState(Boolean(colorInicial));
+  const elegir = (c) => { setColor(c); setElegido(true); };
+  const esNuevo = (m.badges || []).some((b) => /^nuevo/i.test(b));
+  const potenciaCorta = m.resumen?.Potencia && !/ver/i.test(m.resumen.Potencia)
+    ? m.resumen.Potencia.replace(/\s*a\s+[\d,.\s±+-]+RPM/i, "").trim()
+    : null;
+  const metaLinea = [m.combustible, m.tipoMotor, potenciaCorta].filter(Boolean).join(" · ");
+
   return (
-    <article className="group flex flex-col">
-      <Link to={`/modelos/${m.id}`} className="relative block overflow-hidden rounded-2xl bg-escenario dark:bg-escenario-oscuro" aria-label={`Ver ${m.nombre}`}>
-        {badge && <span className={`absolute left-3 top-3 z-10 rounded-md px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-white ${badge.startsWith("NUEVO") ? "bg-acento" : "bg-marino-700"}`}>{badge}</span>}
-        {(m.colores || []).length > 1 && <span className="absolute right-3 top-3 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold text-marino dark:bg-[#101c33] dark:text-white">{m.colores.length} colores</span>}
-        <ModeloImg modelo={m} color={color} className="aspect-[4/3] w-full object-contain p-6 transition duration-300 group-hover:scale-[1.03]" />
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition duration-300 hover:-translate-y-1 hover:border-marino/30 hover:shadow-cardHover dark:border-[#21466f] dark:bg-[#0c2344] dark:hover:border-[#3b82f6]/50">
+      <Link
+        to={`/modelos/${m.id}`}
+        className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-b from-slate-100/90 to-slate-50/40 dark:from-[#081a36] dark:to-[#0c2344]"
+        aria-label={`Ver ${m.nombre}`}
+      >
+        {esNuevo && (
+          <span className="absolute left-3.5 top-3.5 z-10 rounded-full bg-[#d40f1a] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white shadow-sm">
+            Nuevo
+          </span>
+        )}
+        <ModeloImg
+          modelo={m}
+          color={elegido || !m.sinTinte ? color : undefined}
+          className="h-full w-full object-contain p-5 transition duration-500 group-hover:scale-[1.04]"
+        />
       </Link>
-      <div className="flex flex-1 flex-col pt-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="truncate text-[12.5px] font-medium text-slate-500">{m.familia}</p>
+
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="font-display text-[1.6rem] font-bold uppercase leading-[1.02] tracking-tight text-marino dark:text-white">
+            <Link to={`/modelos/${m.id}`} className="transition hover:text-acento dark:hover:text-[#ff737a]">
+              {m.nombre}
+            </Link>
+          </h3>
           {colores && (m.colores || []).length > 1 && (
-            <div className="flex shrink-0 gap-1.5">
+            <div className="mt-1 flex shrink-0 gap-1.5" aria-label="Colores disponibles">
               {m.colores.map((c) => (
-                <button key={c} type="button" title={c} aria-label={`Ver en color ${c}`} aria-pressed={color === c} onClick={() => setColor(c)} onMouseEnter={() => setColor(c)}
-                  className={`h-4 w-4 rounded-full border ${color === c ? "ring-2 ring-marino-700/40 ring-offset-1 dark:ring-white/60 dark:ring-offset-[#0a1426]" : "border-slate-300 dark:border-white/20"}`} style={{ background: COLOR_HEX[c] || "#94a3b8" }} />
+                <button
+                  key={c}
+                  type="button"
+                  title={c}
+                  aria-label={`Ver en color ${c}`}
+                  aria-pressed={color === c}
+                  onClick={() => elegir(c)}
+                  onMouseEnter={() => elegir(c)}
+                  className={`h-3.5 w-3.5 rounded-full border transition ${
+                    color === c
+                      ? "scale-110 ring-2 ring-marino/45 ring-offset-1 dark:ring-white/70 dark:ring-offset-[#0c2344]"
+                      : "border-slate-300/90 opacity-80 hover:opacity-100 dark:border-white/25"
+                  }`}
+                  style={{ background: COLOR_HEX[c] || "#94a3b8" }}
+                />
               ))}
             </div>
           )}
         </div>
-        <h3 className="mt-1 font-display text-[1.7rem] font-bold uppercase leading-[1.02] tracking-tight text-marino dark:text-white">
-          <Link to={`/modelos/${m.id}`} className="hover:text-acento">{m.nombre}</Link>
-        </h3>
-        <p className="mt-1.5 text-[13px] text-slate-500">{m.tipoMotor} · {m.combustible}{potencia ? ` · ${potencia}` : ""}</p>
-        <div className="mt-auto pt-4">
-          <p className="flex items-baseline gap-2">
-            <span className="text-[12.5px] text-slate-500">{m.precioDesde ? "Desde" : "Precio"}</span>
-            <span className="cifra font-display text-[1.75rem] font-bold leading-none text-marino dark:text-white">{formatoSoles(m.precioDesde)}</span>
-          </p>
-          <div className="mt-4 flex gap-2">
-            <Link to={`/modelos/${m.id}`} className="btn btn-primary flex-1 !px-3 !py-2.5 !text-[14px] dark:bg-white/10 dark:hover:bg-white/20">Ver modelo</Link>
-            <button onClick={() => cotizar({ modeloId: m.id, color })} className="btn btn-secondary !px-4 !py-2.5 !text-[14px]">Cotizar</button>
+
+        <p className="mt-1.5 truncate text-[13px] font-medium text-slate-500 dark:text-[#9cb1ca]">
+          {metaLinea}
+        </p>
+
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
+          <div>
+            <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              {m.precioDesde ? "Desde" : "Precio"}
+            </span>
+            <span className="cifra font-display text-[1.65rem] font-bold leading-none text-marino dark:text-white">
+              {formatoSoles(m.precioDesde)}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/modelos/${m.id}`}
+              className="rounded-lg bg-marino px-3.5 py-2 text-[12.5px] font-bold uppercase tracking-wider text-white transition hover:bg-marino-700 dark:bg-white/12 dark:hover:bg-white/20"
+            >
+              Ver ficha
+            </Link>
+            <button
+              type="button"
+              onClick={() => cotizar({ modeloId: m.id, color })}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-[12.5px] font-bold uppercase tracking-wider text-marino transition hover:border-acento hover:text-acento dark:border-white/20 dark:text-white/90 dark:hover:border-[#ed111d] dark:hover:text-white"
+            >
+              Cotizar
+            </button>
           </div>
         </div>
       </div>
@@ -64,6 +117,7 @@ const GRUPOS = [
   { k: "uso", titulo: "Uso", orden: FILTROS_CATALOGO.uso },
 ];
 const ORDENES = [
+  ["nuevos", "Nuevos ingresos"],
   ["precio-asc", "Menor precio"],
   ["precio-desc", "Mayor precio"],
   ["potencia", "Más potencia"],
@@ -114,20 +168,16 @@ function PanelFiltros({ grupos, sel, alternar, conteo, precio, setPrecio, rango 
   );
 }
 
-// Página del catálogo
-// Tres motos para la vitrina del encabezado (distintas fotos), con respaldo en los primeros publicados
-const VITRINA = [["torito-2t-ug-gsl", "Azul"], ["torito-crom-plus-gsl", ""], ["torito-250-4v-glp", ""]];
-
+// Página /modelos: arriba «Encuentra tu unidad ideal», abajo catálogo oficial de todos los modelos
 export default function Modelos() {
-  const { publicos } = useApp();
+  const { publicos, catalogo } = useApp();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
-  // Desde el inicio se puede llegar con un combustible elegido (?combustible=GLP)
   const [sel, setSel] = useState(() => ({ ...VACIO, combustible: params.get("combustible") ? [params.get("combustible")] : [] }));
   const [q, setQ] = useState("");
   const [precio, setPrecio] = useState(null);
-  const [orden, setOrden] = useState("precio-asc");
+  const [orden, setOrden] = useState("nuevos");
   const [panel, setPanel] = useState(false);
-
 
   const rango = useMemo(() => {
     const precios = publicos.map((m) => m.precioDesde).filter(Boolean);
@@ -145,13 +195,19 @@ export default function Modelos() {
     && (precio == null || !m.precioDesde || m.precioDesde <= precio)
     && GRUPOS.every(({ k }) => k === excepto || !sel[k].length || sel[k].includes(m[k]));
 
-  const lista = publicos.filter((m) => pasa(m)).sort((a, b) => (
-    orden === "precio-asc" ? (a.precioDesde || Number.MAX_SAFE_INTEGER) - (b.precioDesde || Number.MAX_SAFE_INTEGER)
-      : orden === "precio-desc" ? (b.precioDesde || 0) - (a.precioDesde || 0)
-        : orden === "potencia" ? potenciaDe(b) - potenciaDe(a)
-          : a.nombre.localeCompare(b.nombre)));
-  const conteo = (k, v) => publicos.filter((m) => pasa(m, k) && m[k] === v).length;
+  const lista = publicos.filter((m) => pasa(m)).sort((a, b) => {
+    if (orden === "nuevos") {
+      const d = pesoNuevoIngreso(a) - pesoNuevoIngreso(b);
+      if (d !== 0) return d;
+      return (a.precioDesde || Number.MAX_SAFE_INTEGER) - (b.precioDesde || Number.MAX_SAFE_INTEGER);
+    }
+    if (orden === "precio-asc") return (a.precioDesde || Number.MAX_SAFE_INTEGER) - (b.precioDesde || Number.MAX_SAFE_INTEGER);
+    if (orden === "precio-desc") return (b.precioDesde || 0) - (a.precioDesde || 0);
+    if (orden === "potencia") return potenciaDe(b) - potenciaDe(a);
+    return a.nombre.localeCompare(b.nombre);
+  });
 
+  const conteo = (k, v) => publicos.filter((m) => pasa(m, k) && m[k] === v).length;
   const alternar = (k, v) => setSel((s) => ({ ...s, [k]: s[k].includes(v) ? s[k].filter((x) => x !== v) : [...s[k], v] }));
   const activos = [
     ...GRUPOS.flatMap((g) => sel[g.k].map((v) => ({ id: `${g.k}-${v}`, texto: g.etiqueta ? g.etiqueta(v) : v, quitar: () => alternar(g.k, v) }))),
@@ -175,81 +231,113 @@ export default function Modelos() {
 
   return (
     <div className="fade-in">
-      {/* Encabezado con vitrina de motos */}
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -right-40 -top-24 h-[420px] w-[620px] rounded-full bg-escenario blur-2xl dark:bg-escenario-oscuro" aria-hidden="true" />
-        <div className="wrap relative grid items-center gap-6 pb-8 pt-10 lg:grid-cols-[1fr_minmax(0,.95fr)] lg:pb-10 lg:pt-14">
+      {/* 1. Encuentra tu unidad ideal (al inicio de /modelos) */}
+      <EncuentraTuUnidad />
+
+      {/* 2. Catálogo completo de todos los modelos oficiales abajo */}
+      <section id="catalogo-modelos" className="scroll-mt-24 border-t border-slate-200/80 pt-10 dark:border-white/10 lg:pt-14" aria-labelledby="titulo-catalogo-modelos">
+        <div className="wrap mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-[3rem] font-bold uppercase leading-[0.9] tracking-tight text-marino sm:text-[4rem] dark:text-white">Modelos Torito</h1>
-            <p className="bajada mt-4">Compara motores, combustible y precios de la línea oficial Torito Bajaj. Todos se pueden financiar con crédito directo.</p>
-            <ul className="mt-5 flex flex-wrap gap-2 text-[13px] font-semibold text-marino dark:text-white/85">
-              {[publicos.length ? nModelos(publicos.length) : "Línea oficial", "Crédito directo", "Trámite de placa acompañado"].map((t) => (
-                <li key={t} className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 dark:border-white/15 dark:bg-white/5">{t}</li>
-              ))}
-            </ul>
+            <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-acento dark:text-red-300">Catálogo oficial Torito Bajaj</p>
+            <h2 id="titulo-catalogo-modelos" className="titulo mt-1">Todos los modelos disponibles</h2>
           </div>
-          <VitrinaMotos publicos={publicos} />
+          <ul className="flex flex-wrap gap-2 text-[12.5px] font-semibold text-marino dark:text-white/85">
+            {[publicos.length ? nModelos(publicos.length) : "Línea oficial", "Crédito directo", "Placa y tarjeta gratis"].map((t) => (
+              <li key={t} className="rounded-full border border-slate-200 bg-white px-3.5 py-1 dark:border-white/15 dark:bg-white/5">{t}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="wrap grid gap-10 pb-16 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-14 lg:pb-24">
+          {/* Filtros (escritorio) */}
+          <aside className="hidden lg:block" aria-label="Filtros del catálogo">
+            <div className="sticky top-24">
+              <div className="mb-5 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/10">
+                <p className="flex items-center gap-2 text-[15px] font-semibold text-marino dark:text-white"><IconFiltros className="h-[18px] w-[18px]" /> Filtrar</p>
+                {nFiltros > 0 && <button type="button" onClick={limpiar} className="text-[13.5px] font-semibold text-acento hover:underline">Limpiar</button>}
+              </div>
+              <PanelFiltros {...panelProps} />
+            </div>
+          </aside>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative min-w-0 flex-[1_1_100%] sm:flex-[1_1_280px] sm:max-w-md">
+                <IconBuscar className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
+                <input type="search" aria-label="Buscar modelo" className="field-input !pl-10 !pr-10" placeholder="Buscar: 4V, Crom Plus, GNV, 250…" value={q} onChange={(e) => setQ(e.target.value)} />
+                {q && <button type="button" onClick={() => setQ("")} aria-label="Borrar búsqueda" className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-marino dark:hover:bg-white/10"><IconClose className="h-4 w-4" /></button>}
+              </div>
+              <button type="button" onClick={() => setPanel(true)} className="btn btn-secondary !px-4 !py-2.5 !text-[14px] lg:hidden" aria-haspopup="dialog">
+                <IconFiltros className="h-[18px] w-[18px]" /> Filtros{nFiltros > 0 && <span className="cifra grid h-5 min-w-5 place-items-center rounded-full bg-marino px-1.5 text-[11.5px] text-white dark:bg-white dark:text-marino">{nFiltros}</span>}
+              </button>
+              <label className="ml-auto flex items-center gap-2 text-[14px]">
+                <span className="hidden text-slate-500 sm:inline">Ordenar por</span>
+                <select aria-label="Ordenar modelos" className="field-input !w-auto !py-2.5 !pr-9" value={orden} onChange={(e) => setOrden(e.target.value)}>
+                  {ORDENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                </select>
+              </label>
+            </div>
+
+            {/* Filtros rápidos por combustible y uso + guía 2T vs 4T */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-bold uppercase tracking-wider text-slate-500">Combustible:</span>
+              <button type="button" onClick={() => setSel((p) => ({ ...p, combustible: [] }))} aria-pressed={sel.combustible.length === 0}
+                className={`rounded-full border px-3 py-1 text-[12.5px] font-semibold transition ${sel.combustible.length === 0 ? "border-acento bg-acento text-white" : "border-slate-200 bg-white text-slate-600 hover:border-marino/40 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"}`}>Todos</button>
+              {FILTROS_CATALOGO.combustible.map((c) => {
+                const on = sel.combustible.includes(c);
+                return (
+                  <button key={c} type="button" onClick={() => alternar("combustible", c)} aria-pressed={on}
+                    className={`rounded-full border px-3 py-1 text-[12.5px] font-semibold transition ${on ? "border-acento bg-acento text-white" : "border-slate-200 bg-white text-slate-600 hover:border-marino/40 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"}`}>{c}</button>
+                );
+              })}
+              <span className="ml-1 text-[12px] font-bold uppercase tracking-wider text-slate-500 sm:ml-2">Uso:</span>
+              {FILTROS_CATALOGO.uso.map((u) => {
+                const on = sel.uso.includes(u);
+                return (
+                  <button key={u} type="button" onClick={() => alternar("uso", u)} aria-pressed={on}
+                    className={`rounded-full border px-3 py-1 text-[12.5px] font-semibold transition ${on ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino" : "border-slate-200 bg-white text-slate-600 hover:border-marino/40 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"}`}>{u}</button>
+                );
+              })}
+              <button type="button" onClick={() => navigate("/", { state: { scrollTo: "comparer-section" } })} className="ml-auto text-[12.5px] font-semibold text-acento hover:underline">
+                Comparar 2 modelos →
+              </button>
+            </div>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+              <p className="rounded-xl border border-slate-200 bg-escenario/70 px-3.5 py-2.5 text-[12.5px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"><strong className="text-marino dark:text-white">2T:</strong> menor precio de entrada y mantenimiento sencillo.</p>
+              <p className="rounded-xl border border-slate-200 bg-escenario/70 px-3.5 py-2.5 text-[12.5px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"><strong className="text-marino dark:text-white">4T / 4V:</strong> más potencia, suavidad y ahorro diario en GLP/GNV.</p>
+            </div>
+
+            {/* Filtros activos */}
+            <div className="mt-5 flex min-h-[32px] flex-wrap items-center gap-2" aria-live="polite">
+              <p className="mr-2 text-[14.5px] font-semibold text-marino dark:text-white">{catalogo?.estado === "cargando" ? "Cargando modelos…" : catalogo?.estado === "error" ? "" : nModelos(lista.length)}</p>
+              {activos.map((a) => (
+                <button key={a.id} type="button" onClick={a.quitar} aria-label={`Quitar filtro ${a.texto}`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-marino-50 py-1 pl-3 pr-2 text-[13px] font-medium text-marino transition hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/15">
+                  {a.texto}<IconClose className="h-3.5 w-3.5 opacity-60" />
+                </button>
+              ))}
+              {activos.length > 1 && <button type="button" onClick={limpiar} className="ml-1 text-[13px] font-semibold text-acento hover:underline">Limpiar todo</button>}
+            </div>
+
+            {/* Resultados */}
+            {catalogo?.estado !== "listo" ? (
+              <BloqueCatalogo n={3} className="mt-6 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">{null}</BloqueCatalogo>
+            ) : lista.length === 0 ? (
+              <div className="mt-6 rounded-2xl border border-dashed border-slate-300 px-6 py-16 text-center dark:border-white/15">
+                <MotoIllustration className="mx-auto w-28 opacity-40" />
+                <h3 className="mt-4 text-lg font-semibold">{publicos.length === 0 ? "Por ahora no hay modelos publicados" : "Ningún modelo coincide con estos filtros"}</h3>
+                <p className="mt-1 text-slate-500">{publicos.length === 0 ? "Vuelve pronto o escríbenos por WhatsApp." : "Quita algún filtro o prueba con otra búsqueda."}</p>
+                {activos.length > 0 && <button type="button" onClick={limpiar} className="btn btn-secondary mt-5">Limpiar filtros</button>}
+              </div>
+            ) : (
+              <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+                {lista.map((m) => <TarjetaModelo key={m.id} m={m} />)}
+              </div>
+            )}
+            <p className="mt-14 text-[12.5px] text-slate-400">Precios de la moto sin techo: el techo de fibra es un adicional que eliges en la ficha o al cotizar. No incluyen matrícula ni SOAT. Fotos referenciales.</p>
+          </div>
         </div>
       </section>
-
-      <div className="wrap grid gap-10 pb-16 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-14 lg:pb-24">
-        {/* Filtros (escritorio) */}
-        <aside className="hidden lg:block" aria-label="Filtros del catálogo">
-          <div className="sticky top-24">
-            <div className="mb-5 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/10">
-              <p className="flex items-center gap-2 text-[15px] font-semibold text-marino dark:text-white"><IconFiltros className="h-[18px] w-[18px]" /> Filtrar</p>
-              {nFiltros > 0 && <button onClick={limpiar} className="text-[13.5px] font-semibold text-acento hover:underline">Limpiar</button>}
-            </div>
-            <PanelFiltros {...panelProps} />
-          </div>
-        </aside>
-
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-0 flex-[1_1_100%] sm:flex-[1_1_280px] sm:max-w-md">
-              <IconBuscar className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
-              <input type="search" aria-label="Buscar modelo" className="field-input !pl-10 !pr-10" placeholder="Buscar: Crom Plus, GNV, 250…" value={q} onChange={(e) => setQ(e.target.value)} />
-              {q && <button type="button" onClick={() => setQ("")} aria-label="Borrar búsqueda" className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-marino dark:hover:bg-white/10"><IconClose className="h-4 w-4" /></button>}
-            </div>
-            <button type="button" onClick={() => setPanel(true)} className="btn btn-secondary !px-4 !py-2.5 !text-[14px] lg:hidden" aria-haspopup="dialog">
-              <IconFiltros className="h-[18px] w-[18px]" /> Filtros{nFiltros > 0 && <span className="cifra grid h-5 min-w-5 place-items-center rounded-full bg-marino px-1.5 text-[11.5px] text-white dark:bg-white dark:text-marino">{nFiltros}</span>}
-            </button>
-            <label className="ml-auto flex items-center gap-2 text-[14px]">
-              <span className="hidden text-slate-500 sm:inline">Ordenar por</span>
-              <select aria-label="Ordenar modelos" className="field-input !w-auto !py-2.5 !pr-9" value={orden} onChange={(e) => setOrden(e.target.value)}>
-                {ORDENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-              </select>
-            </label>
-          </div>
-
-          {/* Filtros activos */}
-          <div className="mt-5 flex min-h-[32px] flex-wrap items-center gap-2" aria-live="polite">
-            <p className="mr-2 text-[14.5px] font-semibold text-marino dark:text-white">{nModelos(lista.length)}</p>
-            {activos.map((a) => (
-              <button key={a.id} type="button" onClick={a.quitar} aria-label={`Quitar filtro ${a.texto}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-marino-50 py-1 pl-3 pr-2 text-[13px] font-medium text-marino transition hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/15">
-                {a.texto}<IconClose className="h-3.5 w-3.5 opacity-60" />
-              </button>
-            ))}
-            {activos.length > 1 && <button type="button" onClick={limpiar} className="ml-1 text-[13px] font-semibold text-acento hover:underline">Limpiar todo</button>}
-          </div>
-
-          {/* Resultados */}
-          {lista.length === 0 ? (
-            <div className="mt-6 rounded-2xl border border-dashed border-slate-300 px-6 py-16 text-center dark:border-white/15">
-              <MotoIllustration className="mx-auto w-28 opacity-40" />
-              <h2 className="mt-4 text-lg font-semibold">{publicos.length === 0 ? "Por ahora no hay modelos publicados" : "Ningún modelo coincide con estos filtros"}</h2>
-              <p className="mt-1 text-slate-500">{publicos.length === 0 ? "Vuelve pronto o escríbenos por WhatsApp." : "Quita algún filtro o prueba con otra búsqueda."}</p>
-              {activos.length > 0 && <button onClick={limpiar} className="btn btn-secondary mt-5">Limpiar filtros</button>}
-            </div>
-          ) : (
-            <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
-              {lista.map((m) => <TarjetaModelo key={m.id} m={m} />)}
-            </div>
-          )}
-          <p className="mt-14 text-[12.5px] text-slate-400">Precios de la moto sin techo: el techo de fibra es un adicional que eliges en la ficha o al cotizar. No incluyen matrícula ni SOAT. Fotos referenciales.</p>
-        </div>
-      </div>
 
       {/* Filtros (móvil) */}
       {panel && (
@@ -268,33 +356,6 @@ export default function Modelos() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-// Tres motos de la línea, una delante y dos detrás (solo decorativo)
-function VitrinaMotos({ publicos }) {
-  const usadas = new Set();
-  const trio = VITRINA.map(([id, color]) => {
-    const m = publicos.find((x) => x.id === id && !usadas.has(x.id));
-    if (m) usadas.add(m.id);
-    return m ? { m, color } : null;
-  });
-  for (let i = 0; i < trio.length; i++) {
-    if (!trio[i]) { const m = publicos.find((x) => !usadas.has(x.id)); if (m) { usadas.add(m.id); trio[i] = { m, color: "" }; } }
-  }
-  if (trio.some((x) => !x)) return null;
-  const pos = [
-    "left-[2%] top-[6%] w-[40%] opacity-90",
-    "right-[0%] top-[2%] w-[38%] opacity-90",
-    "left-1/2 bottom-0 w-[54%] -translate-x-1/2",
-  ];
-  return (
-    <div className="relative hidden h-[250px] lg:block" aria-hidden="true" data-vitrina-modelos>
-      <div className="absolute inset-x-[18%] bottom-1 h-6 rounded-[50%] bg-marino/15 blur-lg dark:bg-black/50" />
-      {trio.map(({ m, color }, i) => (
-        <ModeloImg key={m.id} modelo={m} color={color || undefined} alt="" className={`absolute h-auto max-h-[78%] object-contain drop-shadow-[0_18px_22px_rgba(7,30,61,.18)] ${pos[i]}`} />
-      ))}
     </div>
   );
 }

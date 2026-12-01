@@ -11,11 +11,10 @@ import { Aviso, Campo, Card, PageHeader, useConfirm, useToast } from "../../comp
 import ModeloImg from "../../components/ModeloImg";
 import { ESTADO_COMPRA } from "./Compras.HU-034";
 import { COLOR_HEX } from "../../data/mockData";
-import { fechaLocal, soloDigitos } from "../../lib/validar";
+import { fechaLocal, horaLima, soloDigitos } from "../../lib/validar";
 import { emparejarModelos } from "../../lib/modelos";
 import useAutoRefresco from "../../hooks/useAutoRefresco";
 import { REFRESCO_MS } from "../../servicios/central";
-import { pedidoCompraApi } from "../../servicios/central";
 
 const PALETA = Object.keys(COLOR_HEX);
 
@@ -81,7 +80,7 @@ export default function RegistrarCompra() {
     }
     const ahora = new Date();
     const codcom = String(locales.reduce((a, c) => Math.max(a, Number(c.codcom)), 0) + 1);
-    agregar("compras", { id: Date.now(), codcom, codmod: cuerpo.codmod, nommod: modelo.nombre, colcom: cuerpo.colcom, cancom: cuerpo.cancom, cantidad_pendiente: cuerpo.cancom, estcom: "Pendiente de factura", feccom: fechaLocal(ahora), horcom: ahora.toTimeString().slice(0, 5), codusu: user.nombre, idem: clave.current, factura: null, unidades: [] }, `Compra registrada: ${modelo.nombre} ${cuerpo.colcom} x${cuerpo.cancom}`);
+    agregar("compras", { id: Date.now(), codcom, codmod: cuerpo.codmod, nommod: modelo.nombre, colcom: cuerpo.colcom, cancom: cuerpo.cancom, cantidad_pendiente: cuerpo.cancom, estcom: "Pendiente de factura", feccom: fechaLocal(ahora), horcom: horaLima(ahora), codusu: user.nombre, idem: clave.current, factura: null, unidades: [] }, `Compra registrada: ${modelo.nombre} ${cuerpo.colcom} x${cuerpo.cancom}`);
     return { status: 201, data: { codcom } };
   }
 
@@ -94,9 +93,9 @@ export default function RegistrarCompra() {
     setEnviando(true);
     try {
       const r = MODO_REAL ? await api.crearCompra(cuerpo, clave.current) : registrarLocal(cuerpo);
-      // HU-030: el pedido de Asiri permite vincular la factura que llegue por correo sin duplicar la compra
+      // El N° de pedido de Asiri se guarda con la compra (guardarPedidoApi, docs/supabase-sprint2-final.sql)
       if (MODO_REAL && f.pedido.trim() && r.data?.codcom) {
-        try { await pedidoCompraApi(r.data.codcom, f.pedido.trim()); }
+        try { await api.guardarPedidoApi(r.data.codcom, f.pedido.trim()); }
         catch (er) { toast(`Compra registrada, pero el N° de pedido no se guardó: ${mensajeError(er)} Agrégalo desde la compra.`, "error"); }
       }
       toast(r.status === 200 ? "Esa compra ya estaba registrada (mismo reintento): se muestra la misma." : MODO_REAL ? "Compra registrada como respaldo. Cuando llegue la factura por correo se completará sola si coincide el pedido y la cantidad." : "Compra registrada. Siguiente paso: registrar la factura y adjuntar el PDF.");

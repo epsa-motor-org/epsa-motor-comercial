@@ -1,15 +1,16 @@
 // HU-030 · Facturas recibidas (gerente y administradora)
-// Las facturas de Crosland llegan a Gmail y el proceso automático (Apps Script cada 15 minutos → API) las registra
+// Las facturas de Crosland llegan a Gmail y el proceso automático (Apps Script cada 5 minutos → API) las registra
 // solas: compra, una ficha por moto en Almacén Crosland Ancón y sin duplicados. Aquí se ven todas, sus motos y lo
-// que quedó por revisar; también se puede subir una factura (XML y PDF) y asignar los códigos de producto de
+// que quedó por revisar; también se puede subir el XML de una factura y asignar los códigos de producto de
 // Crosland a cada modelo. Todo se lee y guarda en la base central (docs/supabase-sprint2-mejoras.sql).
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Link } from "../../components/dashboard/LinkPanel";
 import { MODO_REAL } from "../../lib/config";
-import { codigosCroslandApi, desactivarCodigoCroslandApi, documentosRecibidosApi, guardarCodigoCroslandApi, modelosAdminApi, recepcionesConErrorApi } from "../../lib/api";
+import { codigosCroslandApi, correosRecibidosApi, desactivarCodigoCroslandApi, documentosRecibidosApi, guardarCodigoCroslandApi, modelosAdminApi, recepcionesConErrorApi } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { useConsultaCentral } from "../../servicios/central";
+import { formatoDia } from "../../lib/validar";
 import { ESTADO_DOCUMENTO, TONO_DOCUMENTO, leerFactura, prepararFactura, registrarFactura, textoCodigo } from "../../servicios/facturas";
 import { Aviso, Campo, Card, Modal, PageHeader, Stat, Tabla, Vacio, btnMini, useConfirm, useToast } from "../../components/ui";
 import { Pestanas, Pill } from "../../components/dashboard/Sprint2";
@@ -20,7 +21,7 @@ export { TONO_DOCUMENTO };
 const soles = (n) => (n == null || n === "" ? "—" : `S/ ${Number(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 // Avisos para la persona (la diferencia de codificación del XML de Crosland es normal y no se muestra)
 const avisos = (lista = []) => lista.filter((c) => c !== "ENCODING_DECLARADO_NO_COINCIDE").map(textoCodigo).join(" ");
-const fecha = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" }).replace(".", "") : "—");
+const fecha = (d) => (d ? formatoDia(d, { day: "numeric", month: "short", year: "numeric" }).replace(".", "") || "—" : "—");
 
 export default function FacturasRecibidas() {
   const [params, setParams] = useSearchParams();
@@ -36,13 +37,14 @@ export default function FacturasRecibidas() {
   }
   return (
     <div data-hu030>
-      <PageHeader titulo="Facturas recibidas" subtitulo="Las facturas de Crosland llegan al correo y cada 15 minutos se registran solas: la compra y una ficha por moto en Almacén Crosland Ancón. También puedes subir una factura aquí." />
+      <PageHeader titulo="Facturas recibidas" subtitulo="Las facturas de Crosland llegan al correo y cada 5 minutos se registran solas: la compra y una ficha por moto en Almacén Crosland Ancón. Esta lista se actualiza sola. También puedes subir una factura aquí." />
       <div className="mb-5">
         <Pestanas etiqueta="Secciones" valor={pestana} onCambio={cambiar} opciones={[
-          { id: "facturas", label: "Facturas" }, { id: "subir", label: "Subir factura" }, { id: "codigos", label: "Códigos de Crosland" },
+          { id: "facturas", label: "Facturas" }, { id: "correos", label: "Correos recibidos" }, { id: "subir", label: "Subir factura" }, { id: "codigos", label: "Códigos de Crosland" },
         ]} />
       </div>
       {pestana === "facturas" && <Facturas />}
+      {pestana === "correos" && <CorreosRecibidos />}
       {pestana === "subir" && <SubirFactura />}
       {pestana === "codigos" && <CodigosCrosland codigoInicial={params.get("codigo") || ""} />}
     </div>
@@ -84,7 +86,7 @@ function Facturas() {
         </div>
       </Card>
       {consulta.data && lista.length === 0 ? (
-        <Vacio titulo={docs.length ? "No hay facturas con ese filtro" : "Todavía no hay facturas recibidas"} texto={docs.length ? "Cambia el filtro o la búsqueda." : "Llegan solas desde el correo cada 15 minutos. También puedes subir una en «Subir factura»."} />
+        <Vacio titulo={docs.length ? "No hay facturas con ese filtro" : "Todavía no hay facturas recibidas"} texto={docs.length ? "Cambia el filtro o la búsqueda." : "Llegan solas desde el correo cada 5 minutos. También puedes subir una en «Subir factura»."} />
       ) : consulta.data && (
         <Tabla columnas={["Recibida", "Factura", "Origen", "Motos", "Total", "Estado", ""]}>
           {lista.map((d) => (
@@ -114,18 +116,68 @@ function Facturas() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Subir una factura (XML obligatorio, PDF opcional): se revisa antes de registrar
+// Correos recibidos: cada correo con factura que leyó el proceso automático y cómo quedó
+// (los mismos estados que el proceso marca como etiquetas en Gmail)
+// ---------------------------------------------------------------------------------------------
+const TONO_CORREO = { Procesado: "verde", "En revisión": "naranja", Pendiente: "celeste", Error: "rojo" };
+const NOTA_CORREO = {
+  Procesado: "La factura se registró con su compra y sus motos.",
+  "En revisión": "La factura se registró, pero hay líneas o motos por revisar.",
+  Pendiente: "Se está procesando; el proceso lo vuelve a revisar solo.",
+  Error: "No se pudo procesar. El proceso lo reintenta; si sigue, revisa el correo.",
+};
+function CorreosRecibidos() {
+  const consulta = useConsultaCentral(async () => {
+    try { return { lista: await correosRecibidosApi(), completo: true }; }
+    catch (e) {
+      if (!e?.detalle?.faltaSql) throw e;
+      const errores = await recepcionesConErrorApi();
+      return { lista: (errores || []).map((r) => ({ ...r, recibido: r.recibida, estado: "Error" })), completo: false };
+    }
+  }, [], { clave: "hu030-correos" });
+  const lista = consulta.data?.lista || [];
+  const cuenta = (e) => lista.filter((c) => c.estado === e).length;
+  return (
+    <div data-correos>
+      <AvisoConexion consulta={consulta} que="los correos recibidos" />
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {["Procesado", "En revisión", "Pendiente", "Error"].map((e) => <Stat key={e} etiqueta={e} valor={consulta.data ? cuenta(e) : "—"} tono={{ Procesado: "verde", "En revisión": "ambar", Error: "rojo" }[e] || "marino"} nota={NOTA_CORREO[e]} />)}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-slate-500">El proceso revisa el correo de compras cada 5 minutos y deja cada correo con una de estas etiquetas.{lista[0] ? ` Último correo: ${fechaCompleta(lista[0].recibido)}.` : ""}</p>
+        <BarraActualizacion consulta={consulta} />
+      </div>
+      {consulta.data && !consulta.data.completo && <div className="mb-3"><Aviso tipo="aviso">Se muestran solo los correos con error. Para ver todos, ejecuta en Supabase el SQL de mejoras finales.</Aviso></div>}
+      {consulta.data && lista.length === 0 ? <Vacio titulo="Todavía no llegan correos con facturas" texto="Cuando llegue un correo con el XML y el PDF de una factura de Crosland, aparecerá aquí en unos minutos." /> : consulta.data && (
+        <Tabla columnas={["Recibido", "Etiqueta", "Factura", "Motos", "Archivos", "Detalle"]}>
+          {lista.map((c) => (
+            <tr key={c.codrec} className="align-top" data-correo={c.estado}>
+              <td className="whitespace-nowrap px-4 py-3 text-slate-500">{fechaCompleta(c.recibido)}{Number(c.revisiones) > 1 && <span className="block text-[12px] text-slate-400">Revisado {c.revisiones} veces, sin duplicar</span>}</td>
+              <td className="px-4 py-3"><Pill tono={TONO_CORREO[c.estado] || "gris"}>{c.estado}</Pill></td>
+              <td className="px-4 py-3">{c.coddoc ? <Link className="font-semibold text-marino hover:underline dark:text-white" to={`/admin/facturas-recibidas/${c.coddoc}`}>{c.factura}</Link> : <span className="text-slate-400">—</span>}</td>
+              <td className="px-4 py-3">{c.coddoc ? `${c.motos || 0} ingresada${Number(c.motos) === 1 ? "" : "s"}` : "—"}</td>
+              <td className="px-4 py-3 text-[12.5px]">{c.xml ? "XML" : ""}{c.xml && c.pdf ? " y " : ""}{c.pdf ? "PDF" : ""}{!c.xml && !c.pdf ? <span className="text-slate-400">Sin archivos</span> : ""}</td>
+              <td className="max-w-[22rem] px-4 py-3 text-[12.5px] text-slate-500">{c.error ? textoCodigo(c.error) : NOTA_CORREO[c.estado]}</td>
+            </tr>
+          ))}
+        </Tabla>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Subir una factura: solo el XML, que es de donde salen modelos, motores, chasis y cantidades; se revisa antes de registrar
 // ---------------------------------------------------------------------------------------------
 function SubirFactura() {
   const toast = useToast();
   const nav = useNavigate();
-  const [xml, setXml] = useState(null); const [pdf, setPdf] = useState(null);
   const [revision, setRevision] = useState({ estado: "vacio" }); // vacio | leyendo | listo | error
   const [registrando, setRegistrando] = useState(false);
   const [resultado, setResultado] = useState(null);
 
   async function revisar(archivo) {
-    setXml(archivo); setResultado(null);
+    setResultado(null);
     if (!archivo) { setRevision({ estado: "vacio" }); return; }
     if (!/\.xml$/i.test(archivo.name) && !/xml/i.test(archivo.type)) { setRevision({ estado: "error", error: "Elige el archivo .xml de la factura." }); return; }
     setRevision({ estado: "leyendo" });
@@ -138,10 +190,9 @@ function SubirFactura() {
 
   async function registrar() {
     if (registrando || revision.estado !== "listo") return;
-    if (pdf && !/\.pdf$/i.test(pdf.name) && pdf.type !== "application/pdf") { toast("El PDF debe ser un archivo .pdf.", "error"); return; }
     setRegistrando(true);
     try {
-      const r = await registrarFactura(revision.lectura, revision.preparada, pdf);
+      const r = await registrarFactura(revision.lectura, revision.preparada);
       setResultado(r);
       toast(r.estadoDocumento === "Importado" ? `Factura registrada: ${r.conteos?.importados || 0} moto(s) ingresada(s)` : `Factura registrada como «${ESTADO_DOCUMENTO[r.estadoDocumento] || r.estadoDocumento}»`);
     } catch (e) { toast(mensajeError(e), "error"); }
@@ -149,15 +200,14 @@ function SubirFactura() {
   }
 
   const doc = revision.lectura?.documento;
-  const lineas = doc ? doc.lineas.map((l, i) => ({ ...l, ...(revision.preparada?.clasificacion[i] || {}) })) : [];
+  const lineas = doc ? doc.lineas.map((l, i) => ({ ...l, ...revision.preparada?.clasificacion[i] })) : [];
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" data-subir-factura>
       <Card>
-        <p className="font-semibold text-marino dark:text-white">Archivos de la factura</p>
-        <p className="mb-4 text-[13px] text-slate-500">Sube el XML que Crosland envía con la factura. El PDF es opcional y queda guardado para consultarlo.</p>
+        <p className="font-semibold text-marino dark:text-white">Archivo de la factura</p>
+        <p className="mb-4 text-[13px] text-slate-500">Sube el XML que Crosland envía con la factura: de ahí se leen los modelos, motores, chasis y cantidades.</p>
         <div className="space-y-4">
           <Campo etiqueta="XML de la factura"><input id="fac-xml" type="file" accept=".xml,text/xml,application/xml" className="field-input" onChange={(e) => revisar(e.target.files?.[0] || null)} /></Campo>
-          <Campo etiqueta="PDF (opcional)"><input id="fac-pdf" type="file" accept=".pdf,application/pdf" className="field-input" onChange={(e) => setPdf(e.target.files?.[0] || null)} /></Campo>
           {revision.estado === "leyendo" && <Aviso>Leyendo la factura…</Aviso>}
           {revision.estado === "error" && <div data-error-factura><Aviso tipo="error">{revision.error}</Aviso></div>}
           {revision.estado === "listo" && !revision.lectura.validacion.valido && (

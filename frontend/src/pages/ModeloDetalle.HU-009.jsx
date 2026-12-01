@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useApp } from "../store/appStore.jsx";
+import { BloqueCatalogo } from "../components/EstadoCatalogo";
 import { useCotizar } from "../components/CotizarModal";
-import { OPCIONES_TECHO, SIN_TECHO, CUOTAS_INICIAL, PLAZOS, COLOR_HEX, formatoSoles } from "../data/mockData";
+import { SIN_TECHO, CUOTAS_INICIAL, PLAZOS, COLOR_HEX, formatoSoles } from "../data/mockData";
+import { useTechos } from "../servicios/techos";
 import ModeloImg from "../components/ModeloImg";
 import FichaTecnica from "../components/FichaTecnica";
 import WhatsAppButton from "../components/WhatsAppButton.HU-013";
@@ -13,7 +15,6 @@ import { TarjetaModelo } from "./Modelos.HU-008";
 import { MODO_REAL } from "../lib/config";
 import { modeloPublicadoApi } from "../lib/api";
 
-const TECHOS = [SIN_TECHO, ...OPCIONES_TECHO];
 const INCLUYE = [
   ["Garantía oficial", "Unidad nueva con la garantía de la marca."],
   ["Trámite de placa", "Te acompañamos con la placa y la tarjeta de propiedad."],
@@ -29,15 +30,18 @@ export default function ModeloDetalleRuta() {
 
 // Página del modelo
 function ModeloDetalle({ id }) {
-  const { modelo: buscar, publicos } = useApp();
+  const { modelo: buscar, publicos, catalogo } = useApp();
   const cotizar = useCotizar();
   const m = publicos.find((x) => x.id === id);
-  const retirado = !m ? buscar(id) : null;
+  // Con la base conectada, el nombre de un modelo retirado no se toma de los datos de demostración
+  const retirado = !m && !MODO_REAL ? buscar(id) : null;
   const [color, setColor] = useState("");
   const [foto, setFoto] = useState(null);
   const [techo, setTecho] = useState(SIN_TECHO.id);
+  const TECHOS = useTechos();
   const [inicial, setInicial] = useState(30);
   const [plazo, setPlazo] = useState(24);
+  const [kmDia, setKmDia] = useState(120);
   const [ficha, setFicha] = useState(null); const [despublicado, setDespublicado] = useState(false);
   useEffect(() => {
     if (!MODO_REAL || !m?.codmodApi) return undefined;
@@ -46,6 +50,8 @@ function ModeloDetalle({ id }) {
     return () => { vivo = false; };
   }, [m?.codmodApi]); // eslint-disable-line
 
+  // Mientras llega el catálogo de la base (o si falla), no se dice todavía que el modelo no está disponible
+  if (!m && catalogo?.estado !== "listo") return <div className="wrap py-16"><BloqueCatalogo n={1} className="mx-auto grid max-w-xl gap-6">{null}</BloqueCatalogo></div>;
   if (!m || despublicado) return <ProductoNoDisponible nombre={m?.nombre || retirado?.nombre} />;
 
   const desc = ficha?.desmod && !m.editadoEnPanel ? ficha.desmod : m.descripcion;
@@ -56,6 +62,14 @@ function ModeloDetalle({ id }) {
   const total = (Number(m.precioDesde) || 0) + (t?.precio || 0);
   const montoInicial = Math.round((total * inicial) / 100);
   const cuota = Math.round((total - montoInicial) / plazo);
+  // EMT-185: estimador referencial de ahorro de combustible (GLP/GNV vs Gasolina) y rentabilidad vs cuota
+  const COSTO_KM = { Gasolina: 0.24, GLP: 0.14, GNV: 0.09 };
+  const diasMes = 26;
+  const costoKmModelo = COSTO_KM[m.combustible] ?? COSTO_KM.Gasolina;
+  const gastoMensualComb = Math.round(kmDia * diasMes * costoKmModelo);
+  const ahorroMensualVsGsl = Math.max(0, Math.round(kmDia * diasMes * (COSTO_KM.Gasolina - costoKmModelo)));
+  const ingresoNetoDiaEst = Math.max(60, Math.round(kmDia * 0.95 - kmDia * costoKmModelo));
+  const diasParaCuota = conPrecio && cuota > 0 ? Math.max(1, Math.ceil(cuota / ingresoNetoDiaEst)) : null;
   const relacionados = publicos.filter((x) => x.id !== m.id && x.familia === m.familia).concat(publicos.filter((x) => x.id !== m.id && x.familia !== m.familia)).slice(0, 4);
   const pedir = () => cotizar({ modeloId: m.id, color: colorSel, techo });
 
@@ -73,7 +87,7 @@ function ModeloDetalle({ id }) {
               <div className="relative overflow-hidden rounded-3xl bg-escenario p-4 sm:p-8 dark:bg-escenario-oscuro">
                 <div className="pointer-events-none absolute inset-x-[15%] bottom-[10%] h-[12%] rounded-[50%] bg-marino/10 blur-2xl dark:bg-black/40" aria-hidden="true" />
                 {foto ? <img src={foto.src} alt={`${m.nombre}${foto.color ? ` color ${foto.color}` : ""}`} referrerPolicy="no-referrer" className="relative mx-auto aspect-[4/3] w-full object-contain" />
-                  : <ModeloImg modelo={m} color={colorSel} className="relative mx-auto aspect-[4/3] w-full object-contain" />}
+                  : <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="relative mx-auto aspect-[4/3] w-full object-contain" />}
               </div>
               {(m.galeria || []).length > 1 && (
                 <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="list" aria-label="Más fotos" data-galeria-web>
@@ -113,7 +127,7 @@ function ModeloDetalle({ id }) {
                 <p className="max-w-[16rem] pb-1 text-[12px] leading-snug text-slate-400">{conPrecio ? "Precio de la moto sin techo. No incluye matrícula ni SOAT; puede variar por zona." : "Pide tu cotización y un asesor te confirma el precio."}</p>
               </div>
               <div className="mt-6 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
-                <p className="text-[13.5px] font-semibold text-marino dark:text-white">Techo de fibra <span className="font-normal text-slate-500">· adicional, se suma al precio</span></p>
+                <p className="text-[13.5px] font-semibold text-marino dark:text-white">Techo <span className="font-normal text-slate-500">· adicional referencial, se suma al precio</span></p>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Techo adicional">
                   {TECHOS.map((o) => (
                     <button key={o.id} type="button" role="radio" aria-checked={techo === o.id} onClick={() => setTecho(o.id)}
@@ -206,6 +220,39 @@ function ModeloDetalle({ id }) {
             <div className="flex items-baseline justify-between pt-2"><dt className="font-semibold">Cuota mensual aprox.</dt><dd className="cifra font-display text-[2.2rem] font-bold leading-none text-acento">{formatoSoles(cuota)}</dd></div>
           </dl> : <p className="mt-6 border-t border-slate-200 pt-5 text-[14.5px] text-slate-500 dark:border-white/10">Este modelo aún no tiene precio publicado. Cotízalo y un asesor te envía el precio y la cuota.</p>}
           <p className="mt-2 text-[12px] text-slate-400">Cálculo referencial sin intereses ni gastos. La cuota real la confirma un asesor.</p>
+
+          {/* Estimador de ahorro y rentabilidad vs cuota (EMT-185) */}
+          <div className="mt-5 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4 dark:border-emerald-500/25 dark:bg-emerald-500/10" data-estimador-rentabilidad>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-emerald-900 dark:text-emerald-200">Ahorro y rentabilidad estimada</p>
+              <div className="flex gap-1">
+                {[80, 120, 160].map((km) => (
+                  <button key={km} type="button" onClick={() => setKmDia(km)} aria-pressed={kmDia === km}
+                    className={`rounded-lg px-2 py-0.5 text-[11.5px] font-semibold transition ${kmDia === km ? "bg-emerald-700 text-white" : "bg-white/80 text-emerald-900 hover:bg-white dark:bg-white/10 dark:text-emerald-100"}`}>
+                    {km} km/día
+                  </button>
+                ))}
+              </div>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-[13px]">
+              <div className="rounded-xl bg-white/85 p-3 dark:bg-[#0f1c33]">
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">{ahorroMensualVsGsl > 0 ? `Ahorro mensual (${m.combustible} vs Gasolina)` : `Gasto estimado (${m.combustible})`}</dt>
+                <dd className="cifra mt-1 font-display text-[1.35rem] font-bold leading-none text-emerald-700 dark:text-emerald-300">
+                  {ahorroMensualVsGsl > 0 ? `+ ${formatoSoles(ahorroMensualVsGsl)}/mes` : `${formatoSoles(gastoMensualComb)}/mes`}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-white/85 p-3 dark:bg-[#0f1c33]">
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">Días de ruta para cubrir la cuota</dt>
+                <dd className="cifra mt-1 font-display text-[1.35rem] font-bold leading-none text-marino dark:text-white">
+                  {diasParaCuota ? `~${diasParaCuota} días/mes` : "Según cuota"}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-[11.5px] text-emerald-900/75 dark:text-emerald-200/75">
+              Estimación referencial sobre {kmDia} km/día (26 días/mes). {ahorroMensualVsGsl > 0 ? `Con ${m.combustible} tu gasto mensual estimado es ${formatoSoles(gastoMensualComb)}.` : "Evalúa también nuestras versiones GLP y GNV para reducir tu gasto diario."}
+            </p>
+          </div>
+
           <button onClick={pedir} className="btn btn-primary mt-6 w-full">Cotizar con estos datos</button>
         </div>
       </section>

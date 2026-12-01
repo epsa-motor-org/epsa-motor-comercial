@@ -1,29 +1,42 @@
 // Sprint 2 · Piezas de las vistas conectadas a la base central
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { mensajeError } from "../../lib/errores";
 import { useConsultaCentral } from "../../servicios/central";
 import { listarCompras } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { Link } from "./LinkPanel";
-import { TONO_COMERCIAL, preparacionDe, techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
+import { TONO_COMERCIAL, etapaConEntrega, preparacionDe, techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
 import { Aviso, btnMini } from "../ui";
+import { ZONA_LIMA, fechaLocal, formatoDia, horaLima, hoyLocal } from "../../lib/validar";
 import { ColorPunto, Pill } from "./Sprint2";
 
-// Vuelve a pintar los textos «hace X min»
-export function useReloj(ms = 15000) {
-  const [, setN] = useState(0);
-  useEffect(() => { const t = setInterval(() => setN((x) => x + 1), ms); return () => clearInterval(t); }, [ms]);
-}
+// Hora en Lima (la base guarda los instantes en UTC)
+export const hora = horaLima;
 
-export const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+// Hora de una lectura: «15:32:10» si es de hoy, «29/10 15:32:10» si es de otro día
+export const momentoLectura = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const hms = d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: ZONA_LIMA });
+  return fechaLocal(d) === hoyLocal() ? hms : `${formatoDia(fechaLocal(d), { day: "2-digit", month: "2-digit" })} ${hms}`;
+};
 
-// Botón Actualizar (la vista también se actualiza sola y al volver a la pestaña)
+// Botón Actualizar con la hora de la última lectura correcta (la vista también se actualiza sola y al volver a la
+// pestaña). Si un intento falla, la hora no cambia: sigue mostrando la del último dato confirmado.
 export function BarraActualizacion({ consulta }) {
+  const hora = momentoLectura(consulta.actualizado);
   return (
-    <button className="btn btn-secondary ml-auto self-end !px-3.5 !py-2 text-[13px]" onClick={() => consulta.refrescar()} disabled={consulta.cargando} data-actualizar data-actualizado={consulta.actualizado || ""}>
-      {consulta.cargando ? "Actualizando…" : "Actualizar"}
-    </button>
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 self-end">
+      {hora && (
+        <span className={`text-[12.5px] ${consulta.fallo ? "font-semibold text-amber-700 dark:text-amber-300" : "text-slate-500"}`} data-ultima-lectura={consulta.actualizado} role="status">
+          {consulta.fallo ? `Último dato de las ${hora}` : `Actualizado a las ${hora}`}
+        </span>
+      )}
+      <button className="btn btn-secondary !px-3.5 !py-2 text-[13px]" onClick={() => consulta.refrescar()} disabled={consulta.cargando} data-actualizar data-actualizado={consulta.actualizado || ""}>
+        {consulta.cargando ? "Actualizando…" : "Actualizar"}
+      </button>
+    </div>
   );
 }
 
@@ -55,7 +68,7 @@ export function AvisoConexion({ consulta, que = "la información" }) {
     return (
       <div className="mb-4" data-desactualizado role="status">
         <Aviso tipo="aviso">
-          <b>No se pudo actualizar{consulta.fallo.status === 0 ? ": no hay conexión" : ""}.</b> Lo que ves puede estar desactualizado. Se vuelve a intentar sola, o usa Actualizar.
+          <b>No se pudo actualizar{consulta.fallo.status === 0 ? ": no hay conexión" : ""}.</b> Lo que ves es la última información confirmada{consulta.actualizado ? `, de las ${momentoLectura(consulta.actualizado)}` : ""}, y puede estar desactualizado. Se vuelve a intentar sola, o usa Actualizar.
         </Aviso>
       </div>
     );
@@ -91,8 +104,9 @@ export function PillComercial({ comercial }) {
   return <Pill tono={TONO_COMERCIAL[comercial] || "gris"}>{comercial === "Libre" ? "Libre para vender" : comercial || "Sin dato"}</Pill>;
 }
 
-export function PillPreparacion({ preparacion }) {
-  const p = preparacionDe(preparacion);
+// entrega (opcional): estado de entrega de la venta vigente (HU-032), para no anunciar «Lista para entrega» si falta algo
+export function PillPreparacion({ preparacion, entrega = null }) {
+  const p = etapaConEntrega(preparacionDe(preparacion), entrega);
   return <Pill tono={p.tono}>{p.etapa}</Pill>;
 }
 
@@ -112,8 +126,8 @@ export function TextoTecho({ preparacion }) {
   const t = techoDe(preparacion);
   return (
     <span className="block">
-      <span className={`block ${t.config === "Por definir" ? "text-slate-400" : ""}`}>{t.config}{t.proveedor ? <span className="text-slate-400">, {t.proveedor}</span> : null}</span>
-      {t.requiereInstalacion && <span className={`mt-0.5 block w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${t.avance === "Instalado" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>{t.avance === "Instalado" ? "Instalado" : t.avance === "En proceso" ? "Instalación en proceso" : "Falta instalar"}</span>}
+      <span className={`block ${t.config === "Sin techo" ? "text-slate-500" : t.config === "Por definir" ? "text-amber-700 dark:text-amber-300" : ""}`}>{t.config}{t.proveedor ? <span className="text-slate-400">, {t.proveedor}</span> : null}</span>
+      {t.requiereInstalacion && <span className={`mt-0.5 block w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${t.avance === "Instalado" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>{t.avance === "Instalado" ? "Instalado" : t.avance === "En proceso" ? "En armado" : "Por armar"}</span>}
     </span>
   );
 }
@@ -146,8 +160,7 @@ export function Paginador({ total, limite, offset, onCambio }) {
 // Fecha y hora completas para trazabilidad
 export function fechaCompleta(iso) {
   if (!iso) return "";
-  const d = new Date(iso);
-  return `${d.toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" }).replace(".", "")}, ${hora(iso)}`;
+  return `${formatoDia(fechaLocal(iso), { day: "numeric", month: "short", year: "numeric" }).replace(".", "")}, ${hora(iso)}`;
 }
 
 // HU-001 · Motos compradas que todavía no entran al inventario

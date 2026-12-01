@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { MODO_REAL } from "./lib/config";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import { WhatsAppFlotante } from "./components/WhatsAppButton.HU-013";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { CotizarProvider } from "./components/CotizarModal";
 import { ToastProvider, ConfirmProvider } from "./components/ui";
@@ -36,6 +37,7 @@ const Inventario = diferido(() => import("./pages/dashboard/Inventario.HU-004"))
 const Facturas = diferido(() => import("./pages/dashboard/Facturas"));
 const FichaUnidad = diferido(() => import("./pages/dashboard/FichaUnidad.HU-004"));
 const RegistrarCompra = diferido(() => import("./pages/dashboard/RegistrarCompra.HU-034"));
+const RegistrarCompraCarrito = diferido(() => import("./pages/dashboard/RegistrarCompraCarrito.HU-034"));
 const Ubicaciones = diferido(() => import("./pages/dashboard/Ubicaciones.HU-026"));
 const Compras = diferido(() => import("./pages/dashboard/Compras.HU-034"));
 const CompraDetalle = diferido(() => import("./pages/dashboard/CompraDetalle.HU-002"));
@@ -43,6 +45,7 @@ const Equipo = diferido(() => import("./pages/dashboard/Equipo"));
 const RolesPermisos = diferido(() => import("./pages/dashboard/RolesPermisos"));
 const SeguimientoCentral = diferido(() => import("./components/dashboard/SeguimientoCentral"));
 const VentasCentral = diferido(() => import("./components/dashboard/VentasCentral"));
+const PedidosCentral = diferido(() => import("./components/dashboard/PedidosCentral"));
 const Disponibilidad = diferido(() => import("./pages/dashboard/Disponibilidad.HU-001"));
 const Movimientos = diferido(() => import("./pages/dashboard/Movimientos.HU-003"));
 const Separaciones = diferido(() => import("./pages/dashboard/Separaciones.HU-005"));
@@ -55,20 +58,37 @@ const PreparacionCentral = diferido(() => import("./pages/dashboard/PreparacionC
 const FacturasRecibidas = diferido(() => import("./pages/dashboard/FacturasRecibidas.HU-030"));
 const FacturaRecibida = diferido(() => import("./pages/dashboard/FacturaRecibida.HU-030"));
 
-// Al cambiar de página, vuelve arriba
+// Al cambiar de página, vuelve arriba o desplaza hacia la sección solicitada por el Navbar
 function SubirArriba() {
-  const { pathname } = useLocation();
-  useEffect(() => { try { window.scrollTo(0, 0); } catch {} }, [pathname]);
+  const { pathname, state } = useLocation();
+  useEffect(() => {
+    const objetivo = state?.scrollTo;
+    if (objetivo && pathname === "/") {
+      const t = window.setTimeout(() => {
+        if (objetivo === "hero-section") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          document.getElementById(objetivo)?.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 90);
+      return () => window.clearTimeout(t);
+    }
+    try { window.scrollTo(0, 0); } catch {}
+    return undefined;
+  }, [pathname, state]);
   return null;
 }
 
-// Web pública: menú, páginas y pie de página
+// Web pública: menú fixed igual a epsamotor.com.pe, páginas y pie de página
 function SitioPublico() {
+  const { pathname } = useLocation();
+  const esInicio = pathname === "/";
+
   return (
     <CotizarProvider>
       <div className="flex min-h-screen flex-col">
         <Navbar />
-        <main className="flex-1">
+        <main id="main-content" className={esInicio ? "flex-1" : "flex-1 pt-[4.6rem]"}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/modelos" element={<Modelos />} />
@@ -80,6 +100,7 @@ function SitioPublico() {
           </Routes>
         </main>
         <Footer />
+        <WhatsAppFlotante />
       </div>
     </CotizarProvider>
   );
@@ -107,6 +128,7 @@ export default function App() {
                   con la base conectada avisan que no están disponibles (sin datos de ejemplo) */}
               <Route path="seguimiento" element={<P s="seguimiento">{MODO_REAL ? <SeguimientoCentral /> : <Seguimiento />}</P>} />
               <Route path="ventas" element={<P s="ventas">{MODO_REAL ? <VentasCentral /> : <Ventas />}</P>} />
+              <Route path="pedidos" element={<P s="ventas"><PedidosCentral /></P>} />
               <Route path="disponibilidad" element={<P s="disponibilidad">{MODO_REAL ? <DisponibilidadCentral /> : <Disponibilidad />}</P>} />
               {/* HU-005 ya no es del Sprint 2: solo en la vista previa */}
               <Route path="separaciones" element={MODO_REAL ? <Navigate to="/admin/disponibilidad" replace /> : <P s="separaciones"><Separaciones /></P>} />
@@ -118,7 +140,7 @@ export default function App() {
               <Route path="inventario/:id" element={<P s="inventario">{MODO_REAL ? <FichaCentral /> : <FichaUnidad />}</P>} />
               <Route path="ubicaciones" element={<P s="ubicaciones"><Ubicaciones /></P>} />
               <Route path="compras" element={<P s="compras"><Compras /></P>} />
-              <Route path="compras/nueva" element={<P s="compras"><RegistrarCompra /></P>} />
+              <Route path="compras/nueva" element={<P s="compras">{MODO_REAL ? <RegistrarCompraCarrito /> : <RegistrarCompra />}</P>} />
               <Route path="compras/:id" element={<P s="compras"><CompraDetalle /></P>} />
               <Route path="equipo" element={<P s="equipo"><Equipo /></P>} />
               <Route path="permisos" element={<P s="permisos"><RolesPermisos /></P>} />

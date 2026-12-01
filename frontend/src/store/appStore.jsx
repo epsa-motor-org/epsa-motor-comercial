@@ -92,10 +92,32 @@ function unirSedes(api, ubicaciones) {
 }
 
 // Proveedor de datos
+// Último catálogo público confirmado (modelos y sedes): la web lo muestra al instante al volver a entrar y lo
+// actualiza en segundo plano. Así no espera a que la API despierte (Render tarda en la primera consulta).
+const CLAVE_CATALOGO = "epsa-catalogo-web-v1";
+const VIGENCIA_CATALOGO = 7 * 24 * 3600 * 1000;
+function catalogoGuardado() {
+  if (!MODO_REAL) return null;
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_CATALOGO) || "null");
+    if (g && Array.isArray(g.modelos) && Date.now() - Number(g.t || 0) < VIGENCIA_CATALOGO) return g;
+  } catch { /* sin almacenamiento local */ }
+  return null;
+}
+function guardarCatalogo(parte) {
+  try {
+    const previo = JSON.parse(localStorage.getItem(CLAVE_CATALOGO) || "null") || {};
+    localStorage.setItem(CLAVE_CATALOGO, JSON.stringify({ ...previo, ...parte, t: Date.now() }));
+  } catch { /* sin almacenamiento local o lleno: se sigue sin copia */ }
+}
+
 export function AppProvider({ children }) {
   const [s, setS] = useState(cargar);
-  const [apiModelos, setApiModelos] = useState(null);
-  const [apiSedes, setApiSedes] = useState(null);
+  const [apiModelos, setApiModelos] = useState(() => catalogoGuardado()?.modelos ?? null);
+  // Estado del catálogo central en la web: «cargando» hasta la primera respuesta, «error» si la primera lectura falla
+  // (después de una lectura correcta, un fallo deja el último catálogo confirmado y se reintenta solo)
+  const [catalogoError, setCatalogoError] = useState(null);
+  const [apiSedes, setApiSedes] = useState(() => catalogoGuardado()?.sedes ?? null);
   const guardado = useRef("");
 
   // Guardar cambios en el navegador
@@ -123,8 +145,8 @@ export function AppProvider({ children }) {
   const refrescarWeb = useCallback(() => {
     if (!MODO_REAL) return Promise.resolve();
     return Promise.all([
-      modelosPublicos().then((r) => setApiModelos(r.data)).catch(() => {}),
-      sedesPublicasApi().then((r) => setApiSedes(Array.isArray(r.data) ? r.data : null)).catch(() => {}),
+      modelosPublicos().then((r) => { const lista = Array.isArray(r.data) ? r.data : []; setApiModelos(lista); setCatalogoError(null); guardarCatalogo({ modelos: lista }); }).catch((e) => setCatalogoError(e || new Error("Sin respuesta"))),
+      sedesPublicasApi().then((r) => { const lista = Array.isArray(r.data) ? r.data : null; setApiSedes(lista); if (lista) guardarCatalogo({ sedes: lista }); }).catch(() => {}),
     ]);
   }, []);
   useEffect(() => { refrescarWeb(); }, [refrescarWeb]);
@@ -169,7 +191,9 @@ export function AppProvider({ children }) {
 
   // Catálogo público (modelos publicados). Con la API conectada, toda la información sale de la base (HU-036):
   // precio, colores, descripción, ficha técnica (carmod) y fotos de GET /api/modelos, sin datos guardados en el front.
-  let publicos = modelosConFotos.filter((m) => m.estado === "Publicado");
+  // Mientras llega la primera respuesta (o si falla) el catálogo queda vacío: los modelos de demostración del front
+  // solo se usan en el modo sin base.
+  let publicos = MODO_REAL ? [] : modelosConFotos.filter((m) => m.estado === "Publicado");
   const sinFicha = [];
   if (apiModelos) {
     const ocupados = new Set();
@@ -181,8 +205,10 @@ export function AppProvider({ children }) {
   // Sedes de la web
   const sedes = apiSedes?.length ? unirSedes(apiSedes, s.ubicaciones) : s.ubicaciones.filter((u) => u.tipo === "Sede propia" && u.activo);
 
+  const catalogo = { estado: !MODO_REAL || apiModelos ? "listo" : catalogoError ? "error" : "cargando", reintentar: refrescarWeb };
+
   const api = {
-    ...s, publicos, apiModelos, sinFicha, apiSedes,
+    ...s, publicos, apiModelos, sinFicha, apiSedes, catalogo,
     agregar, actualizar, eliminar, reemplazar, restablecer, registrar, configurar,
     sedes, refrescarWeb, modelosConFotos, urlsFotos,
     modelo: (id) => s.modelos.find((m) => m.id === id),

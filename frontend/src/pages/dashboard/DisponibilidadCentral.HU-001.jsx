@@ -1,18 +1,25 @@
 // HU-001 · Consultar disponibilidad compartida (base central)
 // La misma lectura para gerente, administradora y vendedores: ubicación, modelo, color, techo, preparación y
-// situación comercial, cada una por separado. Sin clientes, costos ni boletas. Ubicación y modelo se filtran en el
-// servidor; la vista se actualiza sola, con «Actualizar» y al volver a la pestaña.
+// situación comercial, cada una por separado. Sin clientes, costos ni boletas. La ubicación se filtra en el servidor
+// y el modelo aquí (con la lista de modelos que tienen motos); la vista se actualiza sola, con «Actualizar» y al volver
+// a la pestaña. HU-005: desde aquí se separa una moto libre (sin mostrar clientes en esta vista).
+// HU-006: también se registra la venta de una moto libre o separada (la venta convierte la separación).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "../../components/dashboard/LinkPanel";
 import { useApp } from "../../store/appStore.jsx";
+import { useAuth } from "../../context/AuthContext";
 import { COLORES } from "../../data/mockData";
 import { inventarioApi, useConsultaCentral } from "../../servicios/central";
-import { ETAPAS_FILTRO, FILTRO_INICIAL, GRUPOS_LUGAR_API, TONO_COMERCIAL, contar, filtrarUnidades, ubicacionDe } from "../../servicios/inventarioCentral";
+import { sePuedeSeparar } from "../../servicios/separacionCentral";
+import SepararMotoCentral from "../../components/dashboard/SepararCentral";
+import VenderMotoCentral from "../../components/dashboard/VenderCentral";
+import { sePuedeVender } from "../../servicios/ventaCentral";
+import { ETAPAS_FILTRO_CENTRAL as ETAPAS_FILTRO, FILTRO_INICIAL, GRUPOS_LUGAR_API, TONO_COMERCIAL, contar, filtrarUnidades, modelosDeUnidades, techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
 import ModeloImg from "../../components/ModeloImg";
 import MotoIllustration from "../../components/MotoIllustration";
 import { Card, PageHeader, Stat, Tabla, btnMini } from "../../components/ui";
 import { ColorPunto, EstadoConexion, Pestanas, Pill } from "../../components/dashboard/Sprint2";
-import { AvisoConexion, MotosPorIdentificar, nombreUnidad, sinApi, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, TextoTecho, TextoUbicacion, capital } from "../../components/dashboard/Central";
+import { AvisoConexion, nombreUnidad, sinApi, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, TextoTecho, TextoUbicacion, capital } from "../../components/dashboard/Central";
 
 const CLAVE_FILTROS = "epsa-filtros-disponibilidad";
 const SERVIDOR_INICIAL = { codubi: "", codmod: "" };
@@ -22,10 +29,18 @@ function leerFiltros() {
 }
 
 // Texto de la situación comercial con su cantidad (libre, no disponible, separada o vendida)
+// HU-005 · Botón principal para separar (se distingue de «Ver ficha»)
+const btnSeparar = "rounded-md bg-marino-700 px-3 py-1 text-[12.5px] font-semibold text-white shadow-sm transition hover:bg-marino focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marino-700 dark:bg-white dark:text-marino dark:hover:bg-white/90";
+// HU-006 · Botón para registrar la venta (secundario: se distingue de «Separar»)
+const btnVender = "rounded-md border border-emerald-600 px-3 py-1 text-[12.5px] font-semibold text-emerald-700 transition hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-500/10";
 const textoComercial = (c, k) => ({ Libre: k === 1 ? "libre" : "libres", "No disponible": k === 1 ? "no disponible" : "no disponibles", Separada: k === 1 ? "separada" : "separadas", Vendida: k === 1 ? "vendida" : "vendidas" }[c] || String(c).toLowerCase());
 
 export default function DisponibilidadCentral() {
   const { publicos = [] } = useApp();
+  const { puede } = useAuth();
+  const separa = puede("separaciones.registrar");
+  const [separar, setSeparar] = useState(null);
+  const [vender, setVender] = useState(null);
   const guardado = useMemo(leerFiltros, []);
   const [servidor, setServidor] = useState({ ...SERVIDOR_INICIAL, ...guardado.servidor });
   const [f, setF] = useState({ ...FILTRO_INICIAL, ...guardado.f });
@@ -33,13 +48,16 @@ export default function DisponibilidadCentral() {
   const [abierto, setAbierto] = useState({});
   useEffect(() => { try { sessionStorage.setItem(CLAVE_FILTROS, JSON.stringify({ servidor, f, vista })); } catch {} }, [servidor, f, vista]);
 
-  // Lectura central (ubicación y modelo los filtra el servidor)
-  const consulta = useConsultaCentral(() => inventarioApi(servidor), [servidor.codubi, servidor.codmod], { clave: `inventario:${servidor.codubi || ""}:${servidor.codmod || ""}` });
+  // Lectura central: la ubicación la filtra el servidor; el modelo se filtra aquí, para que la lista de modelos
+  // muestre todos los que tienen motos en esa ubicación y se pueda combinar con los demás filtros
+  const consulta = useConsultaCentral(() => inventarioApi({ codubi: servidor.codubi }), [servidor.codubi], { clave: `inventario:${servidor.codubi || ""}:` });
   const datos = consulta.data;
-  const unidades = datos?.unidades || [];
+  const todas = useMemo(() => datos?.unidades || [], [datos]);
+  const unidades = useMemo(() => (servidor.codmod ? todas.filter((u) => String(u.codmod) === String(servidor.codmod)) : todas), [todas, servidor.codmod]);
   const lista = useMemo(() => filtrarUnidades(unidades, f), [unidades, f]);
   const ubicaciones = datos?.ubicaciones || [];
-  const modelos = datos?.modelos || [];
+  // Cantidad por modelo sin contar las vendidas (igual que el indicador «Unidades»)
+  const modelos = useMemo(() => modelosDeUnidades(todas, servidor.codmod, (u) => u.comercial !== "Vendida"), [todas, servidor.codmod]);
   const provisionales = servidor.codubi ? [] : datos?.provisionales || [];
 
   const cambiar = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -50,7 +68,7 @@ export default function DisponibilidadCentral() {
   const filtrosActivos = [
     nombreLugar && `Ubicación: ${nombreLugar}`, nombreModelo && `Modelo: ${nombreModelo}`, f.prep && `Preparación: ${f.prep}`,
     f.comercial === "" ? "Incluye vendidas" : f.comercial !== "activas" && `Situación: ${f.comercial}`,
-    f.color && `Color: ${f.color}`, f.techo && { sin: "Sin techo", con: "Con techo", definir: "Techo por definir" }[f.techo], f.q && `Búsqueda: «${f.q.trim()}»`,
+    f.color && `Color: ${f.color}`, f.techo && { sin: "Sin techo", con: "Con techo" }[f.techo], f.q && `Búsqueda: «${f.q.trim()}»`,
   ].filter(Boolean);
   const colores = [...new Set([...COLORES, ...unidades.map((u) => capital(u.coluni)).filter(Boolean)])];
   const modeloWeb = (codmod) => publicos.find((m) => String(m.codmodApi || "") === String(codmod));
@@ -73,10 +91,14 @@ export default function DisponibilidadCentral() {
         </p>
         <p className="mt-0.5 text-[12.5px] text-slate-500">
           {(() => { const x = ubicacionDe(u); return <span className={x.transito ? "font-semibold text-sky-700 dark:text-sky-300" : x.sin ? "font-semibold text-amber-700 dark:text-amber-300" : ""}>{x.texto}{x.programado ? `, ${x.detalle.toLowerCase()}` : ""}</span>; })()}
-          {", "}techo: {u.preparacion?.techo?.configuracion || "por definir"}, chasis {u.chauni}
+          {", "}{(() => { const c = techoDe(u.preparacion).config; return c === "Por definir" ? "techo por definir" : c.toLowerCase(); })()}, chasis {u.chauni}
         </p>
       </div>
-      <Link className={btnMini} to={`/admin/inventario/${u.coduni}`}>Ver ficha</Link>
+      <span className="flex shrink-0 gap-2">
+        {separa && sePuedeSeparar(u) && <button type="button" className={btnSeparar} onClick={() => setSeparar(u)} data-separar={u.coduni}>Separar</button>}
+        {separa && sePuedeVender(u) && <button type="button" className={btnVender} onClick={() => setVender(u)} data-vender={u.coduni}>Vender</button>}
+        <Link className={btnMini} to={`/admin/inventario/${u.coduni}`}>Ver ficha</Link>
+      </span>
     </li>
   );
 
@@ -95,7 +117,6 @@ export default function DisponibilidadCentral() {
         <BarraActualizacion consulta={consulta} />
       </PageHeader>
       <AvisoConexion consulta={consulta} que="el inventario central" />
-      <MotosPorIdentificar />
 
       {/* Indicadores (siguen a los filtros) */}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4" data-indicadores>
@@ -115,16 +136,16 @@ export default function DisponibilidadCentral() {
             </select></div>
           <div><label className="field-label" htmlFor="disp-modelo">Modelo</label>
             <select id="disp-modelo" className="field-input" value={servidor.codmod} onChange={(e) => setServidor((s) => ({ ...s, codmod: e.target.value }))}>
-              <option value="">Todos</option>{modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod}</option>)}
+              <option value="">Todos los modelos</option>{modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod} ({m.n})</option>)}
             </select></div>
           <div><label className="field-label" htmlFor="disp-prep">Preparación</label>
             <select id="disp-prep" className="field-input" value={f.prep} onChange={(e) => cambiar("prep", e.target.value)}><option value="">Todas las etapas</option>{ETAPAS_FILTRO.map((e) => <option key={e}>{e}</option>)}</select></div>
           <div><label className="field-label" htmlFor="disp-comercial">Situación comercial</label>
             <select id="disp-comercial" className="field-input" value={f.comercial} onChange={(e) => cambiar("comercial", e.target.value)}>
-              <option value="activas">Libres y separadas</option><option value="Libre">Solo libres</option><option value="Separada">Solo separadas</option><option value="No disponible">Solo no disponibles</option><option value="Vendida">Solo vendidas</option><option value="">Todas, con vendidas</option>
+              <option value="activas">Libres y separadas</option><option value="Libre">Solo libres</option><option value="Separada">Solo separadas</option><option value="Vendida">Solo vendidas</option><option value="">Todas, con vendidas</option>
             </select></div>
           <div><label className="field-label" htmlFor="disp-techo">Techo</label>
-            <select id="disp-techo" className="field-input" value={f.techo} onChange={(e) => cambiar("techo", e.target.value)}><option value="">Con o sin techo</option><option value="sin">Sin techo</option><option value="con">Con techo</option><option value="definir">Por definir</option></select></div>
+            <select id="disp-techo" className="field-input" value={f.techo} onChange={(e) => cambiar("techo", e.target.value)}><option value="">Con o sin techo</option><option value="sin">Sin techo</option><option value="con">Con techo</option></select></div>
           <div><label className="field-label" htmlFor="disp-buscar">Buscar</label><input id="disp-buscar" className="field-input" value={f.q} maxLength={40} onChange={(e) => cambiar("q", e.target.value)} placeholder="Motor, chasis o N°" /></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Color">
@@ -264,12 +285,14 @@ export default function DisponibilidadCentral() {
               <td className="px-4 py-3"><TextoTecho preparacion={u.preparacion} /></td>
               <td className="px-4 py-3"><PillPreparacion preparacion={u.preparacion} /></td>
               <td className="px-4 py-3"><PillComercial comercial={u.comercial} /></td>
-              <td className="px-4 py-3"><Link className={btnMini} to={`/admin/inventario/${u.coduni}`}>Ficha</Link></td>
+              <td className="px-4 py-3"><span className="flex gap-2">{separa && sePuedeSeparar(u) && <button type="button" className={btnSeparar} onClick={() => setSeparar(u)} data-separar={u.coduni}>Separar</button>}{separa && sePuedeVender(u) && <button type="button" className={btnVender} onClick={() => setVender(u)} data-vender={u.coduni}>Vender</button>}<Link className={btnMini} to={`/admin/inventario/${u.coduni}`}>Ficha</Link></span></td>
             </tr>
           ))}
         </Tabla>
       )}
-      <p className="mt-4 text-[12.5px] text-slate-400">Ubicación, preparación y situación comercial se registran por separado: una moto comprada o en Ancón no figura como lista para entrega.</p>
+      <p className="mt-4 text-[12.5px] text-slate-400">Ubicación, preparación y situación comercial se registran por separado. Toda moto libre se puede separar o vender con o sin techo. La decisión de techo del comprador no cambia la configuración ni la preparación de la moto: su instalación se programa desde la ficha.</p>
+      {separar && <SepararMotoCentral unidad={separar} onClose={() => setSeparar(null)} onHecho={() => consulta.refrescar(true)} onConflicto={() => consulta.refrescar(true)} />}
+      {vender && <VenderMotoCentral unidad={vender} onClose={() => setVender(null)} onHecho={() => consulta.refrescar(true)} onConflicto={() => consulta.refrescar(true)} />}
     </div>
   );
 }

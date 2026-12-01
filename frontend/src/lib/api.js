@@ -14,7 +14,42 @@ function guardarSesion(s) {
 // Últimos datos de cada pantalla (solo en memoria y de la sesión actual): al volver a una pantalla se ven al
 // instante mientras se actualizan. Se vacía al entrar y al salir para que otra cuenta nunca vea datos ajenos.
 export const cacheConsultas = new Map();
-export const cerrarSesionApi = () => { cacheConsultas.clear(); guardarSesion(null); };
+// HU-032 · CP-032-11 (QA 19/11): «Salir» cierra esta sesión también en Supabase Auth, no solo en la pestaña. La API valida
+// cada token con Supabase Auth, así que otra pestaña que conserve esa misma sesión ya no puede operar. Además se avisa a
+// las otras pestañas de este navegador con la misma sesión para que vuelvan al inicio de sesión. Las sesiones abiertas
+// con otro inicio de sesión (otra cuenta u otro login) no se tocan. No se envía ningún token por el canal.
+const CANAL_SESION = "epsa-sesion";
+const idSesion = (s) => String(datosToken(s?.access_token || "").session_id || "");
+function canalSesion() { try { return typeof BroadcastChannel === "function" ? new BroadcastChannel(CANAL_SESION) : null; } catch { return null; } }
+async function revocarSesion(s) {
+  if (!MODO_REAL || !s?.access_token) return;
+  let token = s.access_token;
+  // Con el token vencido, Supabase no acepta el cierre: se renueva una vez y se cierra con el nuevo
+  const exp = Number(datosToken(token).exp || 0);
+  if (exp && exp * 1000 - Date.now() < 15000 && s.refresh_token) {
+    try { token = (await authFetch("refresh_token", { refresh_token: s.refresh_token })).access_token || token; } catch { /* ya no sirve */ }
+  }
+  try {
+    await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, { method: "POST", keepalive: true, headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } });
+  } catch { /* sin conexión: la pestaña igual sale; el token vence solo */ }
+}
+export const cerrarSesionApi = () => {
+  const s = leerSesion();
+  cacheConsultas.clear(); guardarSesion(null);
+  const sid = idSesion(s);
+  if (sid) { const c = canalSesion(); try { c?.postMessage({ tipo: "salir", sesion: sid }); } catch {} c?.close(); }
+  return revocarSesion(s);
+};
+// Otra pestaña cerró esta misma sesión: se limpia aquí también y se avisa (AuthContext vuelve al inicio de sesión)
+export function alCerrarseEnOtraPestana(cb) {
+  const c = canalSesion();
+  if (!c) return () => {};
+  c.onmessage = (ev) => {
+    const sid = idSesion(leerSesion());
+    if (ev?.data?.tipo === "salir" && sid && ev.data.sesion === sid) { cacheConsultas.clear(); guardarSesion(null); cb?.(); }
+  };
+  return () => c.close();
+}
 
 
 // Código de error de Supabase Auth (formato nuevo y antiguo)
@@ -99,6 +134,8 @@ export async function cambiarClaveApi(nueva) {
   if (!r.ok) {
     const c = codigoAuth(j);
     if (c === "same_password") throw new ApiError(422, "La nueva contraseña debe ser distinta a la anterior.");
+    // HU-016: con la protección de contraseñas filtradas de Supabase, una clave que aparece en filtraciones se rechaza
+    if (c === "weak_password" && (j.weak_password?.reasons || []).includes("pwned")) throw new ApiError(422, "Esa contraseña aparece en filtraciones de datos conocidas. Elige otra que no uses en otros sitios.");
     if (c === "weak_password") throw new ApiError(422, "Esa contraseña es muy débil. Usa al menos 8 caracteres con letras y números.");
     if (c === "reauthentication_needed" || r.status === 401) throw new ApiError(401, "Por seguridad, pide un código nuevo y vuelve a intentarlo.");
     if (r.status === 429) throw new ApiError(429, MUCHOS_INTENTOS);
@@ -149,10 +186,12 @@ export const equipoReiniciarClaveApi = (codusu, clave) => rpc("equipo_reiniciar_
 export const permisosListarApi = () => rpc("permisos_listar");
 export const permisosGuardarApi = (rol, seccion, activo) => rpc("permisos_guardar", { p_rol: rol, p_seccion: seccion, p_activo: activo });
 
-// Cotización o consulta de la web: queda como interesado en Leads (docs/supabase-sprint2-conexiones.sql)
+// HU-011: contrato público vigente en docs/HU-011.md y su migración versionada.
 export const registrarInteresadoWebApi = (d) => rpc("web_registrar_interesado", {
   p_nombre: d.nombre, p_telefono: d.telefono, p_codmod: d.codmod ? Number(d.codmod) : null, p_color: d.color || null,
   p_codsed: d.codsed ? Number(d.codsed) : null, p_detalle: d.detalle || null, p_tipo: d.tipo,
+  p_idempotencia: d.idempotencia, p_acepta: d.acepta === true,
+  p_version_aviso: d.versionAviso, p_contexto: d.contexto || null,
 }, { publica: true });
 
 // HU-036: página de torito.pe leída desde Supabase (docs/supabase-torito-en-vivo.sql)
@@ -175,7 +214,6 @@ export const seguimientoRegistrarApi = (d) => rpc("seguimiento_registrar", {
 // Mejoras del Sprint 2 (docs/supabase-sprint2-mejoras.sql)
 // HU-003: motivos de traslado y el motivo guardado de cada movimiento
 export const motivosTrasladoApi = () => rpc("hu003_motivos_traslado");
-export const motivosMovimientosApi = () => rpc("hu003_motivos_movimientos");
 // HU-015: última actualización de cada interesado y su historial completo
 export const ultimasActualizacionesApi = () => rpc("hu015_ultimas_actualizaciones");
 export const historialLeadApi = (codlea) => rpc("hu015_historial_lead", { p_codlea: Number(codlea) });
@@ -193,6 +231,37 @@ export const codigosCroslandApi = () => rpc("hu030_equivalencias_listar");
 export const guardarCodigoCroslandApi = (d) => rpc("hu030_guardar_equivalencia", { p_codigo: d.codigo, p_clasificacion: d.clasificacion, p_codmod: d.codmod ? Number(d.codmod) : null, p_observacion: d.observacion || null });
 export const desactivarCodigoCroslandApi = (codequ) => rpc("hu030_desactivar_equivalencia", { p_codequ: Number(codequ) });
 export const registrarSubidaPanelApi = (d) => rpc("hu030_registrar_subida_panel", { p_coddoc: Number(d.coddoc), p_rutaxml: d.rutaxml || null, p_sha256xml: d.sha256xml || null, p_rutapdf: d.rutapdf || null, p_sha256pdf: d.sha256pdf || null });
+export const correosRecibidosApi = () => rpc("hu030_correos_listar");
+
+// Mejoras finales del Sprint 2 (docs/supabase-sprint2-final.sql)
+// Compras a proveedor: proveedores, registro de varias compras a la vez, lista completa, pedido y compras del mismo registro
+export const proveedoresCompraApi = () => rpc("hu034_proveedores_compra");
+export const registrarCarritoApi = (codpro, items, clave) => rpc("hu034_registrar_carrito", {
+  p_codpro: Number(codpro), p_clave: clave,
+  p_items: items.map((x) => ({ codmod: Number(x.codmod), color: x.color, cantidad: Number(x.cantidad), pedido: x.pedido || null })),
+});
+export const comprasListarApi = () => rpc("hu034_compras_listar");
+export const compraExtraApi = (codcom) => rpc("hu034_compra_extra", { p_codcom: Number(codcom) });
+export const guardarPedidoApi = (codcom, pedido) => rpc("hu034_guardar_pedido", { p_codcom: Number(codcom), p_pedido: pedido || "" });
+// HU-001: poner una moto lista para entrega a la venta («Disponible») o retirarla («No disponible»)
+export const situacionComercialApi = (coduni, situacion) => rpc("hu001_cambiar_situacion_comercial", { p_coduni: Number(coduni), p_situacion: situacion });
+// Web y catálogo: eliminar un modelo (solo gerencia)
+export const eliminarModeloApi = (codmod) => rpc("hu012_eliminar_modelo", { p_codmod: Number(codmod) });
+// HU-023 (función de Michelle): compras pendientes sin depender de la ruta de Render
+export const comprasPendientesSqlApi = ({ origen, limite = 200, offset = 0 } = {}) => rpc("hu023_consultar_compras_pendientes", { p_origen: origen || null, p_limite: limite, p_offset: offset });
+// HU-033 (funciones de Michelle): preparación de cada moto, su historial y el registro de avances
+export const preparacionListaApi = () => rpc("hu033_preparacion_listar");
+// HU-006: decisión de techo del comprador de cada moto separada o vendida (CP-006-06)
+export const techoComercialUnidadesApi = () => rpc("hu006_techo_comercial_unidades");
+// HU-021 · Separaciones y ventas canceladas de una moto (solo lectura; el vendedor ve las suyas)
+export const cancelacionesUnidadApi = (coduni) => rpc("hu021_cancelaciones_unidad", { p_coduni: Number(coduni) });
+// HU-022 · Correcciones de comprador o moto de una venta o de una moto, con nombres (solo lectura; gerente y administradora)
+export const correccionesDetalleApi = ({ codven, coduni } = {}) => rpc("hu022_correcciones_detalle", { p_codven: codven ? Number(codven) : null, p_coduni: coduni ? Number(coduni) : null });
+export const preparacionUnidadApi = (coduni) => rpc("hu033_consultar_preparacion_unidad", { p_coduni: Number(coduni) });
+export const actualizarPreparacionApi = (coduni, d, clave) => rpc("hu033_actualizar_preparacion_unidad", {
+  p_coduni: Number(coduni), p_etapa: d.etapa, p_estado: d.estado, p_version_esperada: Number(d.version),
+  p_observacion: d.observacion || null, p_fuente: d.fuente || "Interno", p_idempotencia: clave,
+});
 
 // Renovar la sesión
 async function refrescar() {
@@ -231,27 +300,7 @@ export async function pedir(ruta, { metodo = "GET", cuerpo, formulario, headers 
   }
   if (r.status === 404 && !esJson(r)) throw sinRuta(metodo, ruta);
   if (!r.ok || j.ok === false) throw new ApiError(r.status, j.message || "Error", j);
-  return { data: j.data, message: j.message, status: r.status };
-}
-
-// Archivo privado (PDF o XML de una factura): se pide con la sesión y se recibe como Blob, sin enlace público
-export async function pedirBinario(ruta, reintento = true) {
-  if (!MODO_REAL) throw new ApiError(0, "Esta función necesita conexión.");
-  let r;
-  try {
-    r = await fetch(`${API_URL}${ruta}`, { headers: { Authorization: `Bearer ${leerSesion()?.access_token || ""}` } });
-  } catch { throw new ApiError(0, "No se pudo conectar. Revisa tu internet e inténtalo de nuevo."); }
-  if (r.status === 401 && reintento) {
-    try { await refrescar(); return pedirBinario(ruta, false); } catch {}
-  }
-  if (r.status === 404 && !esJson(r)) throw sinRuta("GET", ruta);
-  if (!r.ok) {
-    const j = await r.json().catch(() => ({}));
-    throw new ApiError(r.status, j.message || "No se pudo abrir el archivo.", j);
-  }
-  const disposicion = r.headers.get("content-disposition") || "";
-  const nombre = (/filename="([^"]+)"/i.exec(disposicion) || [])[1] || "";
-  return { blob: await r.blob(), nombre, tipo: r.headers.get("content-type") || "" };
+  return { data: j.data, message: j.message, status: r.status, ...(j.warning ? { warning: j.warning } : {}) };
 }
 
 // HU-036 · Almacenamiento central de Supabase (bucket «modelos», diseño de Michelle)

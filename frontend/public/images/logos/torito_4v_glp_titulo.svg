@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12.0 3 399.0 92.0" width="2400" height="553">
+  <defs>
+    <linearGradient id="nuevoGrad" x1="0%" y1="55%" x2="100%" y2="35%">
+      <stop offset="0%" stop-color="#960f16"/>
+      <stop offset="40%" stop-color="#d4151f"/>
+      <stop offset="100%" stop-color="#f21c26"/>
+    </linearGradient>
+    <linearGradient id="chromeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#aeb3b8"/>
+      <stop offset="22%" stop-color="#d3d7dc"/>
+      <stop offset="44%" stop-color="#f5f7f9"/>
+      <stop offset="52%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#e3e6ea"/>
+      <stop offset="82%" stop-color="#f3f5f7"/>
+      <stop offset="100%" stop-color="#a8adb3"/>
+    </linearGradient>
+    <linearGradient id="chromeGradT" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#aab0b5"/>
+      <stop offset="24%" stop-color="#dadfe4"/>
+      <stop offset="46%" stop-color="#ffffff"/>
+      <stop offset="58%" stop-color="#eef1f4"/>
+      <stop offset="82%" stop-color="#dce0e5"/>
+      <stop offset="100%" stop-color="#989da3"/>
+    </linearGradient>
+    <linearGradient id="red4Grad" x1="15%" y1="0%" x2="25%" y2="100%">
+      <stop offset="0%" stop-color="#b51118"/>
+      <stop offset="32%" stop-color="#e51c24"/>
+      <stop offset="56%" stop-color="#d8171f"/>
+      <stop offset="82%" stop-color="#a60f16"/>
+      <stop offset="100%" stop-color="#78090e"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#d0d5db"/>
+      <stop offset="38%" stop-color="#f4f6f9"/>
+      <stop offset="68%" stop-color="#d8dde3"/>
+      <stop offset="100%" stop-color="#bdc3ca"/>
+    </linearGradient>
+    <filter id="softShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0.35" dy="0.65" stdDeviation="0.35" flood-color="#550408" flood-opacity="0.42"/>
+    </filter>
+    <linearGradient id="fuelGrad" x1="0%" y1="60%" x2="100%" y2="30%">
+      <stop offset="0%" stop-color="#116932"/>
+      <stop offset="48%" stop-color="#16a34a"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+    <filter id="fuelShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0.3" dy="0.6" stdDeviation="0.35" flood-color="#063b1b" flood-opacity="0.5"/>
+    </filter>
+    <g id="union-shapes">
+      <path d="M 46.60,35.00 L 90.80,35.00 L 84.80,46.00 L 74.00,46.00 L 59.80,70.80 L 40.00,77.80 L 56.60,46.00 L 40.50,46.00 Z"/> <path d="M 90.40,40.00 L 122.80,40.00 Q 125.60,40.00 124.20,42.50 L 111.50,63.20 Q 110.20,65.00 107.80,65.00 L 76.80,65.00 Q 74.20,65.00 75.50,62.60 L 88.20,41.80 Q 89.20,40.00 90.40,40.00 Z M 97.20,46.80 L 110.50,46.80 L 103.60,58.20 L 90.20,58.20 Z"/> <path d="M 130.20,40.00 L 159.90,40.00 Q 162.90,40.00 161.30,42.80 L 155.50,52.60 Q 153.70,55.20 149.90,55.40 L 146.50,55.50 L 157.90,69.50 L 147.30,69.50 L 135.10,55.60 L 129.70,65.00 L 117.90,65.00 Z M 136.70,46.50 L 147.90,46.50 L 145.30,50.80 L 134.10,50.80 Z"/> <path d="M 167.10,40.00 L 178.70,40.00 L 163.70,65.00 L 152.20,65.00 Z"/> <path d="M 183.30,40.00 L 211.90,40.00 L 207.80,47.00 L 199.30,47.00 L 188.30,65.00 L 176.80,65.00 L 187.80,47.00 L 179.30,47.00 Z"/> <path d="M 214.90,40.00 L 247.30,40.00 Q 250.10,40.00 248.70,42.50 L 236.00,63.20 Q 234.70,65.00 232.30,65.00 L 201.30,65.00 Q 198.70,65.00 200.00,62.60 L 212.70,41.80 Q 213.70,40.00 214.90,40.00 Z M 221.70,46.80 L 235.00,46.80 L 228.10,58.20 L 214.70,58.20 Z"/> <path d="M 284.00,26.50 L 306.00,26.50 L 296.00,50.50 L 303.00,50.50 L 296.50,65.00 L 289.00,65.00 L 286.00,73.00 L 267.50,73.00 L 270.50,65.00 L 242.50,65.00 L 249.70,51.20 Z M 282.50,40.50 L 267.50,51.50 L 278.50,51.50 Z"/> <path d="M 310.00,34.50 L 324.50,34.50 L 317.10,53.50 L 336.50,34.50 L 352.00,34.50 L 319.70,69.50 L 299.00,69.50 Z"/> <path d="M 339.0,47.0 L 395.0,47.0 L 381.5,69.5 L 325.5,69.5 Z"/>
+    </g>
+  </defs>
+
+  <!-- 1. NUEVO Badge -->
+  <g id="layer-nuevo" transform="translate(0.0,0)">
+    <polygon points="27.6,10.5 112.2,7.3 100.3,30.2 16.4,31.7" fill="url(#nuevoGrad)"/>
+    <polyline points="27.6,10.8 111.7,7.6" fill="none" stroke="#ff7379" stroke-width="0.55" stroke-opacity="0.5"/>
+    <g fill="#ffffff" filter="url(#softShadow)">
+      <path d="M 29.0,26.8 L 34.4,13.6 L 38.0,13.5 L 39.2,21.2 L 42.3,13.3 L 45.7,13.2 L 40.3,26.5 L 36.8,26.6 L 35.6,19.1 L 32.5,26.7 Z"/>
+      <path d="M 48.6,13.1 L 52.1,13.0 L 49.0,20.6 C 48.4,22.1 48.8,23.3 50.5,23.3 C 52.2,23.3 53.2,22.1 53.9,20.5 L 56.9,12.8 L 60.5,12.7 L 57.2,20.8 C 55.6,24.7 53.0,26.7 49.2,26.7 C 45.4,26.7 44.1,24.6 45.6,20.9 Z"/>
+      <path d="M 62.7,12.6 L 73.2,12.2 L 72.1,15.1 L 65.2,15.4 L 64.1,18.0 L 70.4,17.8 L 69.3,20.6 L 63.0,20.8 L 61.8,23.6 L 69.0,23.4 L 67.8,26.3 L 57.2,26.6 Z"/>
+      <path d="M 74.2,12.2 L 77.8,12.1 L 77.3,21.6 L 83.9,11.9 L 87.5,11.7 L 77.4,26.2 L 73.8,26.3 Z"/>
+      <path fill-rule="evenodd" d="M 93.3,11.4 C 97.3,11.3 98.9,13.9 97.2,18.5 C 95.5,23.1 92.0,26.0 87.7,26.1 C 83.6,26.2 82.0,23.6 83.7,19.0 C 85.4,14.4 89.0,11.5 93.3,11.4 Z M 92.3,14.3 C 89.9,14.4 88.2,16.2 87.2,18.8 C 86.2,21.5 86.9,23.2 89.0,23.1 C 91.3,23.0 93.1,21.3 94.0,18.6 C 95.0,16.0 94.4,14.2 92.3,14.3 Z"/>
+    </g>
+  </g>
+
+  <!-- 2. Unified Outer Silver Rim + Pure Black Border -->
+  <g id="layer-outline">
+    <use href="#union-shapes" fill="url(#rimGrad)" stroke="url(#rimGrad)" stroke-width="14.2" stroke-linejoin="miter" stroke-miterlimit="2.4"/>
+    <use href="#union-shapes" fill="#050608" stroke="#050608" stroke-width="10.4" stroke-linejoin="miter" stroke-miterlimit="2.4"/>
+  </g>
+
+  <!-- 3. Metallic Wordmark -->
+  <g id="layer-wordmark">
+    <path fill-rule="evenodd" d="M 46.60,35.00 L 90.80,35.00 L 84.80,46.00 L 74.00,46.00 L 59.80,70.80 L 40.00,77.80 L 56.60,46.00 L 40.50,46.00 Z" fill="url(#chromeGradT)" stroke="#ffffff" stroke-width="0.72" stroke-linejoin="round"/> <path fill-rule="evenodd" d="M 90.40,40.00 L 122.80,40.00 Q 125.60,40.00 124.20,42.50 L 111.50,63.20 Q 110.20,65.00 107.80,65.00 L 76.80,65.00 Q 74.20,65.00 75.50,62.60 L 88.20,41.80 Q 89.20,40.00 90.40,40.00 Z M 97.20,46.80 L 110.50,46.80 L 103.60,58.20 L 90.20,58.20 Z" fill="url(#chromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/> <path fill-rule="evenodd" d="M 130.20,40.00 L 159.90,40.00 Q 162.90,40.00 161.30,42.80 L 155.50,52.60 Q 153.70,55.20 149.90,55.40 L 146.50,55.50 L 157.90,69.50 L 147.30,69.50 L 135.10,55.60 L 129.70,65.00 L 117.90,65.00 Z M 136.70,46.50 L 147.90,46.50 L 145.30,50.80 L 134.10,50.80 Z" fill="url(#chromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/> <path fill-rule="evenodd" d="M 167.10,40.00 L 178.70,40.00 L 163.70,65.00 L 152.20,65.00 Z" fill="url(#chromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/> <path fill-rule="evenodd" d="M 183.30,40.00 L 211.90,40.00 L 207.80,47.00 L 199.30,47.00 L 188.30,65.00 L 176.80,65.00 L 187.80,47.00 L 179.30,47.00 Z" fill="url(#chromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/> <path fill-rule="evenodd" d="M 214.90,40.00 L 247.30,40.00 Q 250.10,40.00 248.70,42.50 L 236.00,63.20 Q 234.70,65.00 232.30,65.00 L 201.30,65.00 Q 198.70,65.00 200.00,62.60 L 212.70,41.80 Q 213.70,40.00 214.90,40.00 Z M 221.70,46.80 L 235.00,46.80 L 228.10,58.20 L 214.70,58.20 Z" fill="url(#chromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 4. Red Metallic 4 -->
+  <g id="layer-4">
+    <path fill-rule="evenodd" d="M 284.00,26.50 L 306.00,26.50 L 296.00,50.50 L 303.00,50.50 L 296.50,65.00 L 289.00,65.00 L 286.00,73.00 L 267.50,73.00 L 270.50,65.00 L 242.50,65.00 L 249.70,51.20 Z M 282.50,40.50 L 267.50,51.50 L 278.50,51.50 Z" fill="url(#red4Grad)" stroke="#f2b3b8" stroke-width="0.85" stroke-linejoin="miter"/>
+  </g>
+
+  <!-- 5. Metallic Chrome V -->
+  <g id="layer-v">
+    <path d="M 310.00,34.50 L 324.50,34.50 L 317.10,53.50 L 336.50,34.50 L 352.00,34.50 L 319.70,69.50 L 299.00,69.50 Z" fill="url(#chromeGradT)" stroke="#ffffff" stroke-width="0.75" stroke-linejoin="miter"/>
+  </g>
+  <!-- Fuel badge (GLP) -->
+  <g id="layer-fuel">
+    <polygon points="339.0,47.0 395.0,47.0 381.5,69.5 325.5,69.5" fill="url(#fuelGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="miter"/>
+    <polyline points="339.6,47.7 394.4,47.7" fill="none" stroke="#86efac" stroke-width="0.6" stroke-opacity="0.6"/>
+    <g fill="#ffffff" fill-rule="evenodd" filter="url(#fuelShadow)">
+      <path transform="translate(342.15,52.35)" d="M 7.8,0.0 C 11.4,0.0 13.0,1.9 12.6,4.2 L 9.5,4.2 C 9.6,3.0 8.8,2.4 7.3,2.4 C 5.1,2.4 3.6,3.9 2.9,6.0 C 2.1,8.1 2.9,9.5 5.1,9.5 C 6.4,9.5 7.5,8.9 8.1,7.8 L 5.6,7.8 L 6.4,5.6 L 11.8,5.6 L 10.2,11.6 L 8.0,11.6 L 8.1,10.5 C 7.0,11.4 5.5,11.9 3.9,11.9 C 0.5,11.9 -1.1,9.5 0.1,6.0 C 1.3,2.4 4.3,0.0 7.8,0.0 Z"/>
+      <path transform="translate(356.95,52.35)" d="M 3.9,0.2 L 7.0,0.2 L 3.8,9.1 L 9.2,9.1 L 8.3,11.6 L -0.2,11.6 Z"/>
+      <path transform="translate(368.55,52.35)" d="M 3.8,0.2 L 9.4,0.2 C 12.2,0.2 13.4,1.7 12.6,4.2 C 11.7,6.7 9.5,8.2 6.6,8.2 L 4.0,8.2 L 2.8,11.6 L -0.3,11.6 Z M 4.8,5.8 L 6.8,5.8 C 8.1,5.8 9.1,5.1 9.5,4.1 C 9.8,3.1 9.3,2.5 8.0,2.5 L 5.9,2.5 Z"/>
+    </g>
+  </g>
+</svg>
