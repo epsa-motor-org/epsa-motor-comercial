@@ -291,7 +291,7 @@ function ResumenCentral() {
   }, [todasVentas, desde]);
   const montoVentasPeriodo = useMemo(() => ventasPeriodo.reduce((acc, v) => acc + Number(v.total || 0), 0), [ventasPeriodo]);
   const ventasPorModelo = useMemo(
-    () => cuentaPor(ventasPeriodo, (v) => v.unidad?.nommod || v.modelo || "Sin modelo").slice(0, 6),
+    () => cuentaPor(ventasPeriodo, (v) => v.modelo?.nombre || v.unidad?.nommod || (typeof v.modelo === "string" ? v.modelo : "") || "Sin modelo").slice(0, 6),
     [ventasPeriodo],
   );
 
