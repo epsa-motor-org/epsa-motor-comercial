@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
-      url: ${{ github.ref == 'refs/heads/main' && 'https://epsa-isil.189-24-26-250.sslip.io' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
+      url: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
     steps:
       - name: Descargar artefacto dist
         uses: actions/download-artifact@v4
@@ -92,7 +92,7 @@ jobs:
 
       - name: Verificar sitio en vivo
         env:
-          LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsa-isil.189-24-26-250.sslip.io' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
+          LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
           curl -fsSI "$LIVE_URL" | head -n 5
