@@ -4,6 +4,7 @@
 // lead.detactlea y lead.codusuact. En Leads y Seguimiento la «Última actualización» abre ese historial.
 import { useEffect, useMemo, useState } from "react";
 import { historialLeadApi, ultimasActualizacionesApi } from "../../lib/api";
+import { esAvance, textoTipo } from "../../lib/avances";
 import { mensajeError } from "../../lib/errores";
 import { useConsultaCentral } from "../../servicios/central";
 import { Aviso, Modal } from "../ui";
@@ -37,9 +38,11 @@ export function UltimaActualizacion({ act, respaldo, onAbrir }) {
 // Ventana con el historial completo, del cambio más reciente al más antiguo
 export function ModalHistorialLead({ lead, respaldo = [], onClose }) {
   const [estado, setEstado] = useState({ cargando: true, datos: null, error: "" });
+  const [soloAvances, setSoloAvances] = useState(false);
   useEffect(() => {
     if (!lead) return undefined;
     let vigente = true;
+    setSoloAvances(false);
     setEstado({ cargando: true, datos: null, error: "" });
     historialLeadApi(lead.codlea)
       .then((datos) => { if (vigente) setEstado({ cargando: false, datos, error: "" }); })
@@ -50,6 +53,9 @@ export function ModalHistorialLead({ lead, respaldo = [], onClose }) {
   // Sin el SQL de mejoras se muestran los contactos del seguimiento
   const items = estado.datos?.historial || (estado.faltaSql ? respaldo.map((h) => ({ codhle: h.codsle, fecha: h.fecha, tipo: h.tipo === "Venta" ? "Venta concretada" : h.tipo, detalle: h.detalle, proximo: h.proximo, usuario: h.usuario })) : []);
   const ultima = estado.datos?.actualizado;
+  // HU-016: los avances con el interesado (llamadas, WhatsApp, visitas, cotizaciones…) se pueden ver solos
+  const avances = items.filter((h) => esAvance(h.tipo));
+  const visibles = soloAvances ? avances : items;
   return (
     <Modal abierto onClose={onClose} titulo={`Historial · ${lead.nomlea}`} ancho="max-w-xl" sinAvisoCambios confirmarGuardar={false}
       pie={<button className="btn btn-secondary !py-2" onClick={onClose}>Cerrar</button>}>
@@ -64,13 +70,22 @@ export function ModalHistorialLead({ lead, respaldo = [], onClose }) {
         {estado.cargando && <p className="text-[13.5px] text-slate-500">Cargando el historial…</p>}
         {estado.error && <Aviso tipo="error">{estado.error}</Aviso>}
         {!estado.cargando && !estado.error && items.length === 0 && <p className="text-[13.5px] text-slate-500">Todavía no hay cambios registrados.</p>}
+        {items.length > 0 && (
+          <div className="mb-3 flex gap-1.5" role="group" aria-label="Qué mostrar" data-filtro-historial>
+            {[[false, `Todo (${items.length})`], [true, `Solo avances (${avances.length})`]].map(([v, t]) => (
+              <button key={t} type="button" aria-pressed={soloAvances === v} onClick={() => setSoloAvances(v)}
+                className={`rounded-full px-3 py-1 text-[12.5px] font-semibold ${soloAvances === v ? "bg-marino text-white dark:bg-white dark:text-marino" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300"}`}>{t}</button>
+            ))}
+          </div>
+        )}
+        {soloAvances && avances.length === 0 && <p className="text-[13.5px] text-slate-500">Todavía no hay avances registrados con este interesado.</p>}
         <ol className="space-y-3 border-l-2 border-slate-200 pl-4 dark:border-white/15">
-          {items.map((h) => (
+          {visibles.map((h) => (
             <li key={h.codhle} className="relative" data-historial-item={h.tipo}>
               <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-marino dark:bg-white" />
               <p className="text-[12.5px] text-slate-400">{fechaCompleta(h.fecha)} · {h.usuario || "Web"}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[14px]">
-                <b className="text-marino dark:text-white">{h.tipo}</b>
+                <b className="text-marino dark:text-white">{textoTipo(h.tipo)}</b>
                 {h.estadoNuevo && h.estadoAnterior && <Pill tono="marino">{estadoTexto(h.estadoAnterior)} → {estadoTexto(h.estadoNuevo)}</Pill>}
               </p>
               {h.detalle && <p className="mt-0.5 whitespace-pre-line text-[13.5px] text-slate-600 dark:text-slate-300">{h.detalle}</p>}
