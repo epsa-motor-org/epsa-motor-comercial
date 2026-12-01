@@ -52,7 +52,7 @@ export default function Movimientos() {
 
   return (
     <div>
-      <PageHeader titulo="Movimientos de motos" subtitulo="Recepciones desde Crosland y traslados entre sedes, almacenes y proveedores de techo. Cada movimiento queda en el historial de la moto.">
+      <PageHeader titulo="Movimientos" subtitulo="Recepciones y traslados de unidades." ayuda="Registra recepciones desde Crosland y traslados entre sedes, almacenes y talleres con historial completo.">
         <EstadoConexion hu="HU-003" />
         {traslada && <button id="btn-nuevo-traslado" className="btn btn-primary !py-2.5" onClick={() => setModal({ tipo: "traslado" })}>Registrar traslado</button>}
       </PageHeader>

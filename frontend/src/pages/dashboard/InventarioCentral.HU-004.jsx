@@ -59,7 +59,7 @@ export default function InventarioCentral() {
   // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Inventario" subtitulo="Todas las motos identificadas, con su ubicación, preparación, techo y situación comercial." />
+      <PageHeader titulo="Inventario" subtitulo="Unidades identificadas y estado actual." ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada." />
       <AvisoConexion consulta={consulta} que="el inventario central" />
       <div className="mt-5"><AbrirPorNumero texto="Mientras tanto, abre una compra para ver sus motos, o una moto por su número, para consultar su ubicación, sus movimientos y su techo." /></div>
     </div>
@@ -67,7 +67,7 @@ export default function InventarioCentral() {
 
   return (
     <div>
-      <PageHeader titulo="Inventario" subtitulo="Todas las motos identificadas, con su ubicación, preparación, techo y situación comercial.">
+      <PageHeader titulo="Inventario" subtitulo="Unidades identificadas y estado actual." ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada.">
         <EstadoConexion hu="HU-001" consulta={consulta} />
         <BarraActualizacion consulta={consulta} />
         {puede("compras.registrar") && <Link className="btn btn-primary !py-2.5" to="/admin/compras">Compras e identificación</Link>}

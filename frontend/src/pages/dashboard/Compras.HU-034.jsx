@@ -49,7 +49,7 @@ export default function Compras() {
 
   return (
     <div>
-      <PageHeader titulo="Compras a proveedor" subtitulo={MODO_REAL ? "Compras a Crosland: las facturas que llegan por correo registran la compra y sus motos; la compra manual queda como respaldo." : "Compras a Crosland: primero se registran pendientes de factura y luego se adjunta la factura y se identifican las motos."}>
+      <PageHeader titulo="Compras a proveedor" subtitulo="Compras a Crosland y unidades." ayuda={MODO_REAL ? "Las facturas recibidas por correo crean la compra y sus unidades automáticamente; la compra manual queda como respaldo." : "Registra primero la compra pendiente de factura y luego adjunta la factura para identificar sus unidades."}>
         {vista !== "todas" && <EstadoConexion hu="HU-023" />}
         {MODO_REAL && vista === "todas" && <button className="btn btn-secondary !py-2.5" onClick={cargar}>Actualizar</button>}
         {MODO_REAL && puede("compras.factura") && <Link className="btn btn-secondary !py-2.5" to="/admin/facturas-recibidas">Facturas recibidas</Link>}

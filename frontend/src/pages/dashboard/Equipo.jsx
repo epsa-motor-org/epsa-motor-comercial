@@ -118,7 +118,7 @@ function EquipoConectado() {
   const propia = modal?.fila && esYo(modal.fila);
   return (
     <div>
-      <PageHeader titulo="Equipo" subtitulo="Cuentas que ingresan al panel y el rol de cada persona.">
+      <PageHeader titulo="Equipo" subtitulo="Cuentas, roles y turnos de atención." ayuda="Administra las cuentas activas del panel, su rol, sede asignada y turnos de reparto.">
         {gestiona && !falla && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Agregar usuario</button>}
       </PageHeader>
       {!gestiona && <div className="mb-4"><Aviso tipo="aviso">Solo la gerencia agrega usuarios y administra accesos. Aquí puedes consultar el equipo.</Aviso></div>}
@@ -255,7 +255,7 @@ function EquipoLocal() {
 
   return (
     <div>
-      <PageHeader titulo="Equipo" subtitulo="Usuarios del panel, su rol y su sede, y el orden de turnos para repartir los leads de la web.">
+      <PageHeader titulo="Equipo" subtitulo="Cuentas, roles y turnos de atención." ayuda="Gestiona usuarios del panel, su rol, sede y el orden de turnos para repartir leads web.">
         {gestiona && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Agregar usuario</button>}
       </PageHeader>
       {!gestiona && <div className="mb-4"><Aviso tipo="aviso">Solo la gerencia agrega usuarios y administra accesos. Aquí puedes consultar el equipo.</Aviso></div>}

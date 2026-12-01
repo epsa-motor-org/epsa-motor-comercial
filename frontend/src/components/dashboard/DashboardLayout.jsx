@@ -1,4 +1,4 @@
-// Diseño del panel: barra superior y menú lateral
+// Diseño del panel: barra superior y menú lateral en 3 bloques (HU-028 / EMT-33)
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import { IconMenu, IconClose, IconSun, IconMoon } from "../Icons";
@@ -15,6 +15,7 @@ const IC = {
   leads: "M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM4 20a8 8 0 0 1 16 0",
   seguimiento: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   ventas: "M3 17l5-5 4 4 8-9M15 7h5v5",
+  pedidos: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4",
   metas: "M12 3v3m0 12v3M3 12h3m12 0h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
   modelos: "M3 14l2-5h9l4 3h3v4H3Zm4 4a2 2 0 1 0 0-4m10 4a2 2 0 1 0 0-4",
   inventario: "M3 7l9-4 9 4v10l-9 4-9-4V7Zm9 4v10M3 7l9 4 9-4",
@@ -31,7 +32,7 @@ const IC = {
   permisos: "M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Zm-3 9 2 2 4-4",
 };
 const Ico = ({ n }) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={IC[n]} /></svg>
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={IC[n] || IC.resumen} /></svg>
 );
 
 export default function DashboardLayout() {
@@ -68,7 +69,7 @@ export default function DashboardLayout() {
 
       <div className="flex flex-1">
         {open && <div className="fixed inset-0 top-16 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
-        {/* Menú lateral */}
+        {/* Menú lateral en 3 bloques */}
         <aside className={`${open ? "translate-x-0" : "-translate-x-full"} fixed bottom-0 top-16 z-30 w-64 overflow-y-auto border-r border-slate-200 bg-white transition-transform dark:border-white/10 dark:bg-[#0f1830] lg:static lg:translate-x-0`}>
           <nav className="flex min-h-full flex-col px-3 py-4" aria-label="Secciones del panel">
             {GRUPOS_PANEL.map((g) => {
@@ -76,11 +77,11 @@ export default function DashboardLayout() {
               if (!items.length) return null;
               return (
                 <div key={g.titulo} className="mb-5">
-                  <p className="px-3 pb-1.5 text-[11.5px] font-semibold text-slate-400">{g.titulo}</p>
+                  <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{g.titulo}</p>
                   {items.map((it) => (
                     <NavLink key={it.to} to={it.to} end={it.end}
                       className={({ isActive }) => `mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors ${isActive ? "bg-marino text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"}`}>
-                      <Ico n={it.seccion} />{it.label}
+                      <Ico n={it.icono || it.seccion} />{it.label}
                     </NavLink>
                   ))}
                 </div>
