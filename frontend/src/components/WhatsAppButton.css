@@ -1,0 +1,126 @@
+/* EMT-185 · Dock flotante WhatsApp replicado exactamente de epsamotor.com.pe (.contact-dock__trigger) */
+
+.contact-dock {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.contact-dock__trigger {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem 0.5rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.38);
+  border-radius: 999px;
+  background: #25d366;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow:
+    0 16px 34px -14px rgb(18 140 126 / 0.9),
+    0 0 0 1px rgb(255 255 255 / 0.08) inset;
+  isolation: isolate;
+  transition:
+    transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 180ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.contact-dock__trigger::before {
+  content: "";
+  position: absolute;
+  inset: -0.28rem;
+  z-index: -1;
+  border: 1px solid rgb(37 211 102 / 0.48);
+  border-radius: inherit;
+  animation: contact-whatsapp-pulse 2.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.contact-dock__trigger:hover {
+  background: #1fb355;
+  transform: translateY(-2px);
+  box-shadow:
+    0 20px 40px -14px rgb(18 140 126 / 0.95),
+    0 0 0 1px rgb(255 255 255 / 0.12) inset;
+}
+
+.contact-dock__trigger:focus-visible {
+  outline: 3px solid rgb(37 211 102 / 0.45);
+  outline-offset: 4px;
+}
+
+.contact-dock__trigger svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 auto;
+}
+
+.contact-dock__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  text-align: left;
+}
+
+.contact-dock__copy strong,
+.contact-dock__copy small {
+  display: block;
+  line-height: 1.05;
+}
+
+.contact-dock__copy strong {
+  color: #052e1a;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.contact-dock__copy small {
+  color: #06351e;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+
+@media (max-width: 639px) {
+  .contact-dock {
+    right: 0.85rem;
+    bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .contact-dock__trigger {
+    width: 3.5rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .contact-dock__copy {
+    display: none;
+  }
+}
+
+@keyframes contact-whatsapp-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-dock__trigger::before {
+    animation: none;
+  }
+}

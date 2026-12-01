@@ -39,8 +39,23 @@ export function modeloDesdeApi(a, idsOcupados = new Set()) {
   const motor = dato(/^motor/i);
   const tipoMotor = g.tipoMotor || (/2\s*tiempos|\b2t\b/i.test(`${motor} ${nombre}`) ? "2 tiempos" : /4\s*tiempos|\b4v\b|v[aá]lvulas/i.test(`${motor} ${nombre}`) ? "4 tiempos" : "Por confirmar");
   const familia = g.familia || FAMILIA_TMO[a.codtmo] || (/crom/i.test(nombre) ? "Motores Crom Plus" : /\b2t\b|2\s*tiempos/i.test(nombre) ? "Motores 2 Tiempos" : /\b4v\b|v[aá]lvulas/i.test(nombre) ? "Motores 4 Válvulas" : "Otros modelos");
-  const resumen = Object.keys(ficha.resumen).length ? ficha.resumen
+  // EMT-185: corrige inconsistencias de combustible (Gasolina/GSL en modelos GLP/GNV) y RPM entre cabecera y tabla
+  const corregirComb = (txt) => {
+    if (!txt || (combustible !== "GLP" && combustible !== "GNV")) return txt;
+    return String(txt).replace(/\b(Gasolina|GSL)\b/gi, combustible);
+  };
+  const specsNormalizados = {
+    ...ficha.specs,
+    motor: (ficha.specs.motor || []).map(([k, v]) => [k, /^motor$/i.test(k) ? corregirComb(v) : v]),
+  };
+  const potenciaTabla = (specsNormalizados.motor.find(([k]) => /potencia/i.test(k)) || (specsNormalizados.consumo || []).find(([k]) => /potencia/i.test(k)))?.[1] || "";
+  const resumenBase = Object.keys(ficha.resumen).length ? { ...ficha.resumen }
     : Object.fromEntries([["Motor", motor], ["Cilindrada", dato(/cilindrada/i)], ["Llantas", dato(/llanta|neum/i)], ["Potencia", dato(/potencia/i)], ["Torque", dato(/torque/i)]].filter(([, v]) => v));
+  if (resumenBase.Motor) resumenBase.Motor = corregirComb(resumenBase.Motor);
+  if (resumenBase.Potencia && potenciaTabla && /4[,.]?500\s*rpm/i.test(resumenBase.Potencia) && /5[,.]?000/i.test(potenciaTabla)) {
+    resumenBase.Potencia = potenciaTabla;
+  }
+  const resumen = resumenBase;
   const fotos = [...(a.imagenes || [])].filter((i) => i.estimo !== false).sort((x, y) => (x.ordimo ?? 0) - (y.ordimo ?? 0)).map((i) => i.urlimo).filter(Boolean);
   const colores = Array.isArray(a.colores) ? a.colores : [];
   const colorFoto = g.colorFoto || colores[0] || "";
@@ -52,7 +67,7 @@ export function modeloDesdeApi(a, idsOcupados = new Set()) {
     id, codmod: String(a.codmod), codmodApi: String(a.codmod), nombre, marca: a.marmod || "Bajaj", familia, tipoMotor, combustible, uso: g.uso || "Pasajeros", tipoTecho: g.tipoTecho || "",
     estado: a.estmod === "Publicado" || !a.estmod ? "Publicado" : "Borrador", soloBackend: true, precioDesde: a.premod == null || a.premod === "" ? null : Number(a.premod), colores,
     badges: ficha.badges, destacados: ficha.destacados, descripcion: a.desmod || "", imagen: oficial, imagenApi: fotos[0] || undefined, fotos,
-    colorFoto, fotosColor: ficha.fotosColor, resumen, specs: ficha.specs, fichaCompleta: esFichaCompleta(a.carmod),
+    colorFoto, fotosColor: ficha.fotosColor, resumen, specs: specsNormalizados, fichaCompleta: esFichaCompleta(a.carmod),
     // Vínculo con torito.pe (por su página, no por el nombre) y origen del registro; se conservan al editar
     paginaTorito: g.paginaTorito || "", origen: g.origen || "",
   };

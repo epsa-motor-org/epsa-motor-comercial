@@ -44,21 +44,25 @@ export default function Carousel({ slides, onCotizar }) {
           const clicable = activo && idx === visible;
           return (
             <div key={s.modeloId} aria-hidden={!activo} data-modelo={m.id} className={`col-start-1 row-start-1 transition-opacity duration-500 ${activo ? "opacity-100" : "opacity-0"} ${clicable ? "" : "pointer-events-none"}`}>
-              <div className="wrap grid h-full items-center gap-5 pb-16 pt-6 sm:gap-6 sm:px-20 sm:pb-20 sm:pt-10 lg:grid-cols-[1fr_1.1fr] lg:px-24 lg:pb-16">
+              <div className="wrap grid h-full items-center gap-3 pb-14 pt-4 sm:gap-6 sm:px-20 sm:pb-20 sm:pt-10 lg:grid-cols-[1fr_1.1fr] lg:px-24 lg:pb-16">
                 <div className={`order-2 min-w-0 lg:order-1 ${activo ? "animate-[subir_.7s_ease_both]" : ""}`}>
-                  <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[12.5px] font-semibold uppercase tracking-[0.14em] text-white/80 ring-1 ring-white/15 backdrop-blur-sm">
-                    <span className="h-1.5 w-1.5 rounded-full bg-acento" />{s.etiqueta || m.familia}
+                  <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11.5px] font-semibold uppercase tracking-[0.13em] text-white/85 ring-1 ring-white/15 backdrop-blur-sm sm:text-[12.5px]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-acento" />{s.etiqueta || m.familia} · Rinde más, gasta menos
                   </p>
-                  <h2 className="mt-3 font-display text-[2.5rem] font-bold uppercase leading-[0.9] tracking-tight min-[380px]:text-[2.9rem] sm:text-[4.5rem] lg:text-[5.4rem]">{m.nombre}</h2>
-                  <p className="mt-3 max-w-md text-[15.5px] leading-relaxed text-white/75 sm:mt-4 sm:text-[17px]">{s.texto}</p>
-                  <div className="mt-5 flex items-baseline gap-2 sm:mt-6">
-                    <span className="text-[13px] text-white/60">Desde</span>
-                    <span className="cifra font-display text-[2.1rem] font-bold leading-none sm:text-[2.5rem]">{formatoSoles(m.precioDesde)}</span>
-                    <span className="text-[12px] text-white/50">sin techo</span>
+                  {activo ? (
+                    <h1 className="mt-2.5 font-display text-[2.3rem] font-bold uppercase leading-[0.9] tracking-tight min-[380px]:text-[2.7rem] sm:mt-3 sm:text-[4.3rem] lg:text-[5.2rem]">{m.nombre}</h1>
+                  ) : (
+                    <h2 className="mt-2.5 font-display text-[2.3rem] font-bold uppercase leading-[0.9] tracking-tight min-[380px]:text-[2.7rem] sm:mt-3 sm:text-[4.3rem] lg:text-[5.2rem]">{m.nombre}</h2>
+                  )}
+                  <p className="mt-2 max-w-md text-[14.5px] leading-snug text-white/80 sm:mt-4 sm:text-[17px] sm:leading-relaxed">{s.texto}</p>
+                  <div className="mt-3.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:mt-6">
+                    <span className="text-[13px] text-white/65">Desde</span>
+                    <span className="cifra font-display text-[2rem] font-bold leading-none sm:text-[2.5rem]">{formatoSoles(m.precioDesde)}</span>
+                    <span className="text-[12px] text-white/55">sin techo · Crédito directo con DNI</span>
                   </div>
-                  <div className="mt-6 flex flex-wrap gap-3 sm:mt-7">
+                  <div className="mt-4 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3">
+                    <button type="button" tabIndex={clicable ? 0 : -1} onClick={() => { setPausa(true); onCotizar?.(m.id); }} className="btn btn-acento flex-1 shadow-lg shadow-acento/30 sm:flex-none">Cotizar ahora</button>
                     <Link to={`/modelos/${m.id}`} tabIndex={clicable ? 0 : -1} className="btn flex-1 bg-white text-marino hover:bg-white/90 sm:flex-none">Ver modelo</Link>
-                    <button type="button" tabIndex={clicable ? 0 : -1} onClick={() => { setPausa(true); onCotizar?.(m.id); }} className="btn btn-acento flex-1 shadow-lg shadow-acento/30 sm:flex-none">Cotizar</button>
                   </div>
                 </div>
                 <div className="order-1 flex items-end justify-center lg:order-2">

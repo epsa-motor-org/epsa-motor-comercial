@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { MODO_REAL } from "./lib/config";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import { WhatsAppFlotante } from "./components/WhatsAppButton.HU-013";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { CotizarProvider } from "./components/CotizarModal";
 import { ToastProvider, ConfirmProvider } from "./components/ui";
@@ -57,20 +58,37 @@ const PreparacionCentral = diferido(() => import("./pages/dashboard/PreparacionC
 const FacturasRecibidas = diferido(() => import("./pages/dashboard/FacturasRecibidas.HU-030"));
 const FacturaRecibida = diferido(() => import("./pages/dashboard/FacturaRecibida.HU-030"));
 
-// Al cambiar de página, vuelve arriba
+// Al cambiar de página, vuelve arriba o desplaza hacia la sección solicitada por el Navbar
 function SubirArriba() {
-  const { pathname } = useLocation();
-  useEffect(() => { try { window.scrollTo(0, 0); } catch {} }, [pathname]);
+  const { pathname, state } = useLocation();
+  useEffect(() => {
+    const objetivo = state?.scrollTo;
+    if (objetivo && pathname === "/") {
+      const t = window.setTimeout(() => {
+        if (objetivo === "hero-section") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          document.getElementById(objetivo)?.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 90);
+      return () => window.clearTimeout(t);
+    }
+    try { window.scrollTo(0, 0); } catch {}
+    return undefined;
+  }, [pathname, state]);
   return null;
 }
 
-// Web pública: menú, páginas y pie de página
+// Web pública: menú fixed igual a epsamotor.com.pe, páginas y pie de página
 function SitioPublico() {
+  const { pathname } = useLocation();
+  const esInicio = pathname === "/";
+
   return (
     <CotizarProvider>
       <div className="flex min-h-screen flex-col">
         <Navbar />
-        <main className="flex-1">
+        <main id="main-content" className={esInicio ? "flex-1" : "flex-1 pt-[4.6rem]"}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/modelos" element={<Modelos />} />
@@ -82,6 +100,7 @@ function SitioPublico() {
           </Routes>
         </main>
         <Footer />
+        <WhatsAppFlotante />
       </div>
     </CotizarProvider>
   );

@@ -41,6 +41,7 @@ function ModeloDetalle({ id }) {
   const TECHOS = useTechos();
   const [inicial, setInicial] = useState(30);
   const [plazo, setPlazo] = useState(24);
+  const [kmDia, setKmDia] = useState(120);
   const [ficha, setFicha] = useState(null); const [despublicado, setDespublicado] = useState(false);
   useEffect(() => {
     if (!MODO_REAL || !m?.codmodApi) return undefined;
@@ -61,6 +62,14 @@ function ModeloDetalle({ id }) {
   const total = (Number(m.precioDesde) || 0) + (t?.precio || 0);
   const montoInicial = Math.round((total * inicial) / 100);
   const cuota = Math.round((total - montoInicial) / plazo);
+  // EMT-185: estimador referencial de ahorro de combustible (GLP/GNV vs Gasolina) y rentabilidad vs cuota
+  const COSTO_KM = { Gasolina: 0.24, GLP: 0.14, GNV: 0.09 };
+  const diasMes = 26;
+  const costoKmModelo = COSTO_KM[m.combustible] ?? COSTO_KM.Gasolina;
+  const gastoMensualComb = Math.round(kmDia * diasMes * costoKmModelo);
+  const ahorroMensualVsGsl = Math.max(0, Math.round(kmDia * diasMes * (COSTO_KM.Gasolina - costoKmModelo)));
+  const ingresoNetoDiaEst = Math.max(60, Math.round(kmDia * 0.95 - kmDia * costoKmModelo));
+  const diasParaCuota = conPrecio && cuota > 0 ? Math.max(1, Math.ceil(cuota / ingresoNetoDiaEst)) : null;
   const relacionados = publicos.filter((x) => x.id !== m.id && x.familia === m.familia).concat(publicos.filter((x) => x.id !== m.id && x.familia !== m.familia)).slice(0, 4);
   const pedir = () => cotizar({ modeloId: m.id, color: colorSel, techo });
 
@@ -211,6 +220,39 @@ function ModeloDetalle({ id }) {
             <div className="flex items-baseline justify-between pt-2"><dt className="font-semibold">Cuota mensual aprox.</dt><dd className="cifra font-display text-[2.2rem] font-bold leading-none text-acento">{formatoSoles(cuota)}</dd></div>
           </dl> : <p className="mt-6 border-t border-slate-200 pt-5 text-[14.5px] text-slate-500 dark:border-white/10">Este modelo aún no tiene precio publicado. Cotízalo y un asesor te envía el precio y la cuota.</p>}
           <p className="mt-2 text-[12px] text-slate-400">Cálculo referencial sin intereses ni gastos. La cuota real la confirma un asesor.</p>
+
+          {/* Estimador de ahorro y rentabilidad vs cuota (EMT-185) */}
+          <div className="mt-5 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4 dark:border-emerald-500/25 dark:bg-emerald-500/10" data-estimador-rentabilidad>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-emerald-900 dark:text-emerald-200">Ahorro y rentabilidad estimada</p>
+              <div className="flex gap-1">
+                {[80, 120, 160].map((km) => (
+                  <button key={km} type="button" onClick={() => setKmDia(km)} aria-pressed={kmDia === km}
+                    className={`rounded-lg px-2 py-0.5 text-[11.5px] font-semibold transition ${kmDia === km ? "bg-emerald-700 text-white" : "bg-white/80 text-emerald-900 hover:bg-white dark:bg-white/10 dark:text-emerald-100"}`}>
+                    {km} km/día
+                  </button>
+                ))}
+              </div>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-[13px]">
+              <div className="rounded-xl bg-white/85 p-3 dark:bg-[#0f1c33]">
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">{ahorroMensualVsGsl > 0 ? `Ahorro mensual (${m.combustible} vs Gasolina)` : `Gasto estimado (${m.combustible})`}</dt>
+                <dd className="cifra mt-1 font-display text-[1.35rem] font-bold leading-none text-emerald-700 dark:text-emerald-300">
+                  {ahorroMensualVsGsl > 0 ? `+ ${formatoSoles(ahorroMensualVsGsl)}/mes` : `${formatoSoles(gastoMensualComb)}/mes`}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-white/85 p-3 dark:bg-[#0f1c33]">
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">Días de ruta para cubrir la cuota</dt>
+                <dd className="cifra mt-1 font-display text-[1.35rem] font-bold leading-none text-marino dark:text-white">
+                  {diasParaCuota ? `~${diasParaCuota} días/mes` : "Según cuota"}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-[11.5px] text-emerald-900/75 dark:text-emerald-200/75">
+              Estimación referencial sobre {kmDia} km/día (26 días/mes). {ahorroMensualVsGsl > 0 ? `Con ${m.combustible} tu gasto mensual estimado es ${formatoSoles(gastoMensualComb)}.` : "Evalúa también nuestras versiones GLP y GNV para reducir tu gasto diario."}
+            </p>
+          </div>
+
           <button onClick={pedir} className="btn btn-primary mt-6 w-full">Cotizar con estos datos</button>
         </div>
       </section>

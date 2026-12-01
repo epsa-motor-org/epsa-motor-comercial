@@ -1,0 +1,148 @@
+/* EMT-185 · Cinta continua «Historias de Éxito Comercial» estilo epsamotor.com.pe (sin botón de pausa y sin pausa en hover) */
+
+.epsa-stories-section {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid #21466f;
+  border-bottom: 1px solid #21466f;
+  background:
+    radial-gradient(48rem 26rem at 15% 20%, rgb(11 59 130 / 0.28), transparent 65%),
+    radial-gradient(44rem 24rem at 85% 80%, rgb(237 17 29 / 0.14), transparent 65%),
+    #041328;
+  padding-block: 4rem;
+}
+
+@media (min-width: 1024px) {
+  .epsa-stories-section {
+    padding-block: 5.25rem;
+  }
+}
+
+.epsa-stories-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-block: 0.5rem;
+}
+
+.epsa-stories-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 4rem;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .epsa-stories-edge {
+    width: 10rem;
+  }
+}
+
+.epsa-stories-edge--left {
+  left: 0;
+  background: linear-gradient(to right, #041328, transparent);
+}
+
+.epsa-stories-edge--right {
+  right: 0;
+  background: linear-gradient(to left, #041328, transparent);
+}
+
+.epsa-stories-row {
+  display: flex;
+  width: max-content;
+}
+
+.epsa-stories-track {
+  display: flex;
+  gap: 1.1rem;
+  padding-right: 1.1rem;
+  will-change: transform;
+}
+
+.epsa-stories-track--forward {
+  animation: epsaStoriesScroll 44s linear infinite;
+}
+
+.epsa-stories-track--reverse {
+  animation: epsaStoriesScroll 48s linear infinite reverse;
+}
+
+@keyframes epsaStoriesScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.epsa-story-card {
+  display: flex;
+  width: 20rem;
+  flex-shrink: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.15rem;
+  border: 1px solid #21466f;
+  border-radius: 0.9rem;
+  background: linear-gradient(155deg, rgb(12 49 95 / 0.82), rgb(7 30 61 / 0.95));
+  padding: 1.25rem;
+  box-shadow: 0 18px 36px -26px rgb(0 0 0 / 0.85);
+}
+
+@media (min-width: 640px) {
+  .epsa-story-card {
+    width: 23.5rem;
+    padding: 1.4rem;
+  }
+}
+
+.epsa-story-tag {
+  border: 1px solid rgb(237 17 29 / 0.4);
+  border-radius: 999px;
+  background: rgb(237 17 29 / 0.14);
+  padding: 0.2rem 0.65rem;
+  color: #ff989d;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.epsa-story-copy {
+  color: #dce5f2;
+  font-size: 0.9rem;
+  font-style: italic;
+  line-height: 1.55;
+}
+
+.epsa-story-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid rgb(33 70 111 / 0.75);
+  padding-top: 0.85rem;
+}
+
+.epsa-story-avatar {
+  display: flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #31577e;
+  border-radius: 999px;
+  background: #071e3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .epsa-stories-track--forward,
+  .epsa-stories-track--reverse {
+    animation: none;
+  }
+}
