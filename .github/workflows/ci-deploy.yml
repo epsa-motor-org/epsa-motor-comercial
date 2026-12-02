@@ -18,9 +18,6 @@ jobs:
   verificar:
     name: Lint y Build (Frontend)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - name: Checkout codigo
         uses: actions/checkout@v4
@@ -30,17 +27,44 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
 
-      - name: Instalar dependencias
+      - name: Instalar dependencias (Backend)
+        run: npm ci
+
+      - name: Compilar TypeScript (Backend)
+        run: npm run build
+
+      - name: Empaquetar bundle de produccion (Backend)
+        if: github.event_name != 'pull_request'
+        run: |
+          npm prune --omit=dev
+          mkdir -p _backend_bundle
+          cp -a dist package.json package-lock.json node_modules _backend_bundle/
+
+      - name: Guardar artefacto backend
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-bundle
+          path: _backend_bundle
+          retention-days: 1
+
+      - name: Instalar dependencias (Frontend)
+        working-directory: frontend
         run: npm ci
 
       - name: Ejecutar linter (oxlint)
+        working-directory: frontend
         run: npm run lint
 
       - name: Compilar produccion (Vite)
+        working-directory: frontend
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          API_URL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: npm run build
 
       - name: Guardar artefacto dist
@@ -60,11 +84,17 @@ jobs:
       name: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
       url: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
     steps:
-      - name: Descargar artefacto dist
+      - name: Descargar artefacto frontend
         uses: actions/download-artifact@v4
         with:
           name: frontend-dist
-          path: dist
+          path: frontend_dist
+
+      - name: Descargar artefacto backend
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-bundle
+          path: backend_bundle
 
       - name: Conectar a Tailscale (efimero)
         uses: tailscale/github-action@v3
@@ -73,26 +103,94 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Publicar archivos estaticos al VPS
+      - name: Publicar Backend API y Frontend al VPS
         env:
           VPS_DEPLOY_SSH_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
-          VPS_TARGET: ${{ github.ref == 'refs/heads/main' && '/srv/apps/isil-epsa/prod/www/' || '/srv/apps/isil-epsa/staging/www/' }}
+          ENV_DIR: ${{ github.ref == 'refs/heads/main' && 'prod' || 'staging' }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          HU030_HMAC_CURRENT_KEY_ID: ${{ secrets.HU030_HMAC_CURRENT_KEY_ID }}
+          HU030_HMAC_CURRENT_SECRET: ${{ secrets.HU030_HMAC_CURRENT_SECRET }}
+          LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
           printf '%s\n' "$VPS_DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -t ed25519 100.83.39.27 >> ~/.ssh/known_hosts
+          SSH_CMD="ssh -i ~/.ssh/deploy_key -o BatchMode=yes"
+
+          # 1. Generar api.env de forma segura desde secretos (sin imprimir valores)
+          install -d -m 700 _api_env
+          {
+            printf 'NODE_ENV=production\n'
+            printf 'PORT=3000\n'
+            printf 'SUPABASE_URL=https://scydgghoucqlnpyxlczg.supabase.co\n'
+            printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY"
+            printf 'SUPABASE_SECRET_KEY=%s\n' "$SUPABASE_SECRET_KEY"
+            if [ -n "$HU030_HMAC_CURRENT_KEY_ID" ]; then
+              printf 'HU030_HMAC_CURRENT_KEY_ID=%s\n' "$HU030_HMAC_CURRENT_KEY_ID"
+            fi
+            if [ -n "$HU030_HMAC_CURRENT_SECRET" ]; then
+              printf 'HU030_HMAC_CURRENT_SECRET=%s\n' "$HU030_HMAC_CURRENT_SECRET"
+            fi
+          } > _api_env/api.env
+          chmod 600 _api_env/api.env
 
           rsync -az --delete \
-            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
-            -e "ssh -i ~/.ssh/deploy_key -o BatchMode=yes" \
-            dist/ \
-            "deploy-isil@100.83.39.27:${VPS_TARGET}"
+            --chmod=Du=rwx,Dg=rx,Do=,Fu=rw,Fg=r,Fo= \
+            -e "$SSH_CMD" \
+            _api_env/ \
+            "deploy-isil@100.83.39.27:/srv/apps/isil-epsa/${ENV_DIR}/api-env/"
 
-      - name: Verificar sitio en vivo
+          # 2. Sincronizar codigo compilado del backend
+          rsync -az --delete \
+            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+            -e "$SSH_CMD" \
+            backend_bundle/ \
+            "deploy-isil@100.83.39.27:/srv/apps/isil-epsa/${ENV_DIR}/api/"
+
+          # 3. Escribir marcador .release-id al final para disparar recarga segura del contenedor
+          mkdir -p _marker
+          printf '%s-%s\n' "${GITHUB_SHA}" "${GITHUB_RUN_ID}" > _marker/.release-id
+          rsync -az \
+            --chmod=Fu=rw,Fg=r,Fo=r \
+            -e "$SSH_CMD" \
+            _marker/.release-id \
+            "deploy-isil@100.83.39.27:/srv/apps/isil-epsa/${ENV_DIR}/api/"
+
+          # 4. Esperar y verificar API Docker viva antes de publicar frontend
+          ok=0
+          for i in $(seq 1 15); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "${LIVE_URL}/api/modelos" || echo "000")
+            if [ "$code" = "200" ]; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ok" != "1" ]; then
+            echo "ERROR: API no respondio HTTP 200 en ${LIVE_URL}/api/modelos (ultimo: ${code})" >&2
+            exit 1
+          fi
+          auth_code=$(curl -sS -o /dev/null -w '%{http_code}' "${LIVE_URL}/api/leads/reparto/ausencia" || echo "000")
+          echo "API /api/modelos=200 | /api/leads/reparto/ausencia=${auth_code}"
+          if [ "$auth_code" != "401" ]; then
+            echo "ERROR: Ruta protegida /api/leads/reparto/ausencia no devolvio 401 (${auth_code})" >&2
+            exit 1
+          fi
+
+          # 5. Publicar archivos estaticos del frontend apuntando ya al API Docker
+          rsync -az --delete \
+            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+            -e "$SSH_CMD" \
+            frontend_dist/ \
+            "deploy-isil@100.83.39.27:/srv/apps/isil-epsa/${ENV_DIR}/www/"
+
+      - name: Verificar sitio y API en vivo
         env:
           LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
           curl -fsSI "$LIVE_URL" | head -n 5
+          curl -fsS "${LIVE_URL}/api/modelos" | head -c 160
