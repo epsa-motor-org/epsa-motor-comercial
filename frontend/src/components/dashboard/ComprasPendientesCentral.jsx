@@ -10,10 +10,10 @@ import { Pill } from "./Sprint2";
 import { AvisoConexion, BarraActualizacion, ColorUnidad, fechaCompleta } from "./Central";
 
 const SITUACIONES = [
-  { id: "Pendiente de factura", corto: "Sin factura", tono: "rojo", nota: "Compra manual que espera su factura" },
-  { id: "Pendiente de identificación", corto: "Por identificar", tono: "ambar", nota: "Faltan motores y chasis" },
-  { id: "Pendiente de recepción", corto: "Por recibir", tono: "celeste", nota: "Identificadas, aún en Ancón o sin ubicación" },
-  { id: "Incidencia documental", corto: "Incidencia", tono: "rojo", nota: "Factura por revisar o con error" },
+  { id: "Pendiente de factura", corto: "Sin factura", tono: "rojo", nota: "Manuales" },
+  { id: "Pendiente de identificación", corto: "Por identificar", tono: "ambar", nota: "Sin series" },
+  { id: "Pendiente de recepción", corto: "Por recibir", tono: "celeste", nota: "En Ancón" },
+  { id: "Incidencia documental", corto: "Incidencia", tono: "rojo", nota: "Por revisar" },
 ];
 const TONO = Object.fromEntries(SITUACIONES.map((s) => [s.id, s.tono]));
 
@@ -49,7 +49,7 @@ export default function ComprasPendientesCentral({ onSinApi }) {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Situación">
-          {[{ id: "", corto: "Todas las pendientes" }, ...SITUACIONES].map((s) => (
+          {[{ id: "", corto: "Todas" }, ...SITUACIONES].map((s) => (
             <button key={s.id || "todas"} type="button" aria-pressed={situacion === s.id} onClick={() => setSituacion(s.id)} data-situacion={s.id || "todas"}
               className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold transition ${situacion === s.id ? "border-marino-700 bg-marino-700 text-white dark:border-white dark:bg-white dark:text-marino" : "border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/15 dark:text-white/70"}`}>
               {s.corto}{s.id ? <span className="cifra ml-1.5 opacity-70">{cuenta(s.id)}</span> : null}
@@ -59,14 +59,14 @@ export default function ComprasPendientesCentral({ onSinApi }) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="text-[13px] font-semibold" htmlFor="pend-origen">Origen</label>
           <select id="pend-origen" className="field-input !w-auto !py-2" value={origen} onChange={(e) => setOrigen(e.target.value)}>
-            <option value="">Manual y automático</option><option value="Manual">Registro manual</option><option value="Automático">Factura importada</option>
+            <option value="">Todos</option><option value="Manual">Manual</option><option value="Automático">Importada</option>
           </select>
           <BarraActualizacion consulta={consulta} />
         </div>
       </div>
 
       {datos && compras.length === 0 && sinCompra.length === 0 && (
-        <Vacio titulo={situacion || origen ? "No hay compras pendientes con este filtro" : "No hay compras pendientes"} texto={situacion || origen ? "Prueba con otra situación u origen." : "Todas las compras tienen su factura, sus motos identificadas y recibidas."} />
+        <Vacio titulo={situacion || origen ? "No hay compras pendientes con este filtro" : "No hay compras pendientes"} texto={situacion || origen ? "Prueba con otro filtro." : "Todo al día."} />
       )}
 
       {compras.length > 0 && (
@@ -74,21 +74,21 @@ export default function ComprasPendientesCentral({ onSinApi }) {
           {compras.map((c) => (
             <tr key={c.codcom} className="align-top" data-compra-pendiente={c.codcom}>
               <td className="px-4 py-3"><Link className="font-semibold text-marino hover:underline dark:text-white" to={`/admin/compras/${c.codcom}`}>N° {c.codcom}</Link><span className="block text-[12px] text-slate-400">{c.feccom}</span>{c.refcom && <span className="block text-[12px] text-slate-400">Pedido {c.refcom}</span>}</td>
-              <td className="px-4 py-3"><Pill tono={c.origen === "Automático" ? "celeste" : "gris"}>{c.origen === "Automático" ? "Factura importada" : "Registro manual"}</Pill></td>
+              <td className="px-4 py-3"><Pill tono={c.origen === "Automático" ? "celeste" : "gris"}>{c.origen === "Automático" ? "Importada" : "Manual"}</Pill></td>
               <td className="px-4 py-3">{c.nommod}<span className="block text-[12px] text-slate-400"><ColorUnidad color={c.colcom} /></span></td>
               <td className="px-4 py-3 text-[12.5px]" data-cantidades>
-                <span className="block"><b className="cifra text-marino dark:text-white">{c.cantidad_comprada}</b> comprada{c.cantidad_comprada === 1 ? "" : "s"}, <b className="cifra text-marino dark:text-white">{c.cantidad_identificada}</b> identificada{c.cantidad_identificada === 1 ? "" : "s"}</span>
-                {c.cantidad_pendiente_identificacion > 0 && <span className="block font-semibold text-amber-700 dark:text-amber-300">{c.cantidad_pendiente_identificacion} por identificar</span>}
-                {c.cantidad_pendiente_recepcion > 0 && <span className="block font-semibold text-sky-700 dark:text-sky-300">{c.cantidad_pendiente_recepcion} por recibir{c.cantidad_sin_ubicacion ? ` (${c.cantidad_sin_ubicacion} sin ubicación)` : ""}</span>}
-                {c.cantidad_en_traslado > 0 && <span className="block text-slate-500">{c.cantidad_en_traslado} en traslado</span>}
-                {c.cantidad_recibida > 0 && <span className="block text-slate-500">{c.cantidad_recibida} ya en sede, fibrera u otra ubicación</span>}
+                <span className="block"><b className="cifra text-marino dark:text-white">{c.cantidad_comprada}</b> ud{c.cantidad_comprada === 1 ? "" : "s"}{c.cantidad_identificada !== c.cantidad_comprada ? ` · ${c.cantidad_identificada} id.` : ""}</span>
+                {c.cantidad_pendiente_identificacion > 0 && <span className="block font-semibold text-amber-700 dark:text-amber-300">{c.cantidad_pendiente_identificacion} sin serie</span>}
+                {c.cantidad_pendiente_recepcion > 0 && <span className="block font-semibold text-sky-700 dark:text-sky-300">{c.cantidad_pendiente_recepcion} en Ancón{c.cantidad_sin_ubicacion ? ` (${c.cantidad_sin_ubicacion} sin ubic.)` : ""}</span>}
+                {c.cantidad_en_traslado > 0 && <span className="block text-slate-500 dark:text-slate-400">{c.cantidad_en_traslado} en traslado</span>}
+                {c.cantidad_recibida > 0 && <span className="block text-slate-500 dark:text-slate-400">{c.cantidad_recibida} en sede</span>}
               </td>
               <td className="px-4 py-3 text-[12.5px]">
                 {c.factura ? <>
                   <span className="block font-semibold text-marino dark:text-white">{c.factura.numero}</span>
-                  <span className="block text-slate-400">{c.factura.tipo === "Importada" ? `Importada${c.factura.fecha_importacion ? ` el ${fechaCompleta(c.factura.fecha_importacion)}` : ""}` : "Registrada a mano"}, emitida {c.factura.fecha_emision}</span>
+                  <span className="block text-slate-400">{c.factura.tipo === "Importada" ? "Importada" : "Manual"} · {c.factura.fecha_emision}</span>
                   {c.factura.tipo === "Importada" && c.factura.estado && c.factura.estado !== "Importado" && <span className="mt-1 block font-semibold text-acento">{c.factura.estado}{c.factura.motivo ? `: ${c.factura.motivo}` : ""}</span>}
-                </> : <span className="text-slate-400">Sin factura todavía</span>}
+                </> : <span className="text-slate-400">Sin factura</span>}
               </td>
               <td className="px-4 py-3"><div className="flex flex-col gap-1">{c.situaciones.map((s) => <Pill key={s} tono={TONO[s]}>{s}</Pill>)}</div></td>
               <td className="px-4 py-3"><div className="flex flex-col gap-1.5">
@@ -102,8 +102,7 @@ export default function ComprasPendientesCentral({ onSinApi }) {
 
       {sinCompra.length > 0 && (
         <section className="mt-6" data-documentos-sin-compra>
-          <h3 className="mb-1 text-[15px] font-bold text-marino dark:text-white">Facturas recibidas con incidencia y sin compra registrada</h3>
-          <p className="mb-3 text-[12.5px] text-slate-500">No se creó ninguna compra a partir de estos documentos. Revísalos en su registro documental.</p>
+          <h3 className="mb-2 text-[15px] font-bold text-marino dark:text-white">Facturas con incidencia</h3>
           <Tabla columnas={["Factura", "Emisor", "Recibida", "Estado", "Motivo", ""]}>
             {sinCompra.map((d) => (
               <tr key={d.coddoc} className="align-top" data-documento={d.coddoc}>
@@ -118,7 +117,6 @@ export default function ComprasPendientesCentral({ onSinApi }) {
           </Tabla>
         </section>
       )}
-      <p className="mt-4 text-[12.5px] text-slate-400">Esta consulta no lee el correo ni mueve motos: las facturas se importan en Facturas recibidas y la llegada de cada moto se registra en Movimientos.</p>
     </div>
   );
 }

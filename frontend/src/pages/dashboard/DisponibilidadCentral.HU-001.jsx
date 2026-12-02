@@ -105,14 +105,14 @@ export default function DisponibilidadCentral() {
   // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Disponibilidad" subtitulo="Stock libre compartido por sede." ayuda="Inventario central visible en vivo para gerencia, administración y vendedores con ubicación, preparación y situación comercial." />
+      <PageHeader titulo="Disponibilidad" ayuda="Stock libre y separado en tiempo real por sede, preparación y techo." />
       <AvisoConexion consulta={consulta} que="el inventario central" />
     </div>
   );
 
   return (
     <div>
-      <PageHeader titulo="Disponibilidad" subtitulo="Stock libre compartido por sede." ayuda="Inventario central visible en vivo para gerencia, administración y vendedores con ubicación, preparación y situación comercial.">
+      <PageHeader titulo="Disponibilidad" ayuda="Stock libre y separado en tiempo real por sede, preparación y techo.">
         <EstadoConexion hu="HU-001" consulta={consulta} />
         <BarraActualizacion consulta={consulta} />
       </PageHeader>
@@ -121,9 +121,9 @@ export default function DisponibilidadCentral() {
       {/* Indicadores (siguen a los filtros) */}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4" data-indicadores>
         <Stat etiqueta="Unidades" valor={lista.length} nota={hayFiltro ? "Con estos filtros" : "Identificadas, sin contar vendidas"} />
-        <Stat etiqueta="Libres para vender" valor={n((u) => u.comercial === "Libre")} tono="verde" nota="Sin separación ni venta" />
-        <Stat etiqueta="Listas para entrega" valor={n((u) => u.preparacion?.lista_para_entrega)} tono="verde" nota="Preparación terminada" />
-        <Stat etiqueta="En traslado" valor={n((u) => u.movimiento_activo)} tono="ambar" nota="En camino o programadas" />
+        <Stat etiqueta="Libres para vender" valor={n((u) => u.comercial === "Libre")} tono="verde" nota="Disponibles" />
+        <Stat etiqueta="Listas para entrega" valor={n((u) => u.preparacion?.lista_para_entrega)} tono="verde" nota="Armadas" />
+        <Stat etiqueta="En traslado" valor={n((u) => u.movimiento_activo)} tono="ambar" nota="En camino" />
       </div>
 
       {/* Filtros */}
@@ -163,7 +163,7 @@ export default function DisponibilidadCentral() {
       {sinProvisionales > 0 && (
         <div className="mb-5 rounded-xl2 border border-dashed border-slate-300 bg-slate-50 p-4 dark:border-white/15 dark:bg-white/5" data-provisionales>
           <p className="text-[14px] font-semibold text-marino dark:text-white">{sinProvisionales} moto{sinProvisionales === 1 ? "" : "s"} comprada{sinProvisionales === 1 ? "" : "s"} sin identificar</p>
-          <p className="mt-0.5 text-[12.5px] text-slate-500">Se cuentan aparte: todavía no tienen motor ni chasis, ni ubicación, y no están listas para entrega. No se suman a las unidades de arriba.</p>
+          <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">Pendientes de motor y chasis (no incluidas en el stock de arriba).</p>
           <ul className="mt-2 flex flex-wrap gap-2 text-[12.5px]">
             {provisionales.map((p) => <li key={`${p.codmod}-${p.color}`} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 font-semibold text-marino shadow-sm dark:bg-white/10 dark:text-white"><ColorPunto color={capital(p.color)} className="h-2.5 w-2.5" /><span>{p.nommod}, {capital(p.color)}: <span className="cifra">{p.cantidad}</span>{p.sin_factura ? <span className="font-normal text-slate-400">, sin factura</span> : null}</span></li>)}
           </ul>
@@ -290,7 +290,6 @@ export default function DisponibilidadCentral() {
           ))}
         </Tabla>
       )}
-      <p className="mt-4 text-[12.5px] text-slate-400">Ubicación, preparación y situación comercial se registran por separado. Toda moto libre se puede separar o vender con o sin techo. La decisión de techo del comprador no cambia la configuración ni la preparación de la moto: su instalación se programa desde la ficha.</p>
       {separar && <SepararMotoCentral unidad={separar} onClose={() => setSeparar(null)} onHecho={() => consulta.refrescar(true)} onConflicto={() => consulta.refrescar(true)} />}
       {vender && <VenderMotoCentral unidad={vender} onClose={() => setVender(null)} onHecho={() => consulta.refrescar(true)} onConflicto={() => consulta.refrescar(true)} />}
     </div>

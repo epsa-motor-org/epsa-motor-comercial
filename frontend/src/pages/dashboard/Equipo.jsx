@@ -118,10 +118,9 @@ function EquipoConectado() {
   const propia = modal?.fila && esYo(modal.fila);
   return (
     <div>
-      <PageHeader titulo="Equipo" subtitulo="Cuentas, roles y turnos de atención." ayuda="Administra las cuentas activas del panel, su rol, sede asignada y turnos de reparto.">
+      <PageHeader titulo="Equipo" ayuda="Cuentas activas del panel, roles, sedes y turnos de reparto.">
         {gestiona && !falla && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Agregar usuario</button>}
       </PageHeader>
-      {!gestiona && <div className="mb-4"><Aviso tipo="aviso">Solo la gerencia agrega usuarios y administra accesos. Aquí puedes consultar el equipo.</Aviso></div>}
 
       {falla ? (
         <div className="space-y-4" data-equipo-falla>
@@ -149,7 +148,6 @@ function EquipoConectado() {
           ))}
         </Tabla>
       )}
-      <p className="mt-3 text-[12.5px] text-slate-400">Las cuentas no se eliminan: se les quita el acceso y su historial se conserva.</p>
 
       {/* Agregar / editar cuenta */}
       <Modal abierto={!!modal} onClose={() => setModal(null)} titulo={modal?.fila ? `Editar a ${modal.fila.nombre}` : "Agregar usuario"} ancho="max-w-xl"
@@ -255,10 +253,9 @@ function EquipoLocal() {
 
   return (
     <div>
-      <PageHeader titulo="Equipo" subtitulo="Cuentas, roles y turnos de atención." ayuda="Gestiona usuarios del panel, su rol, sede y el orden de turnos para repartir leads web.">
+      <PageHeader titulo="Equipo" ayuda="Usuarios del panel, roles, sedes y reparto de leads web.">
         {gestiona && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Agregar usuario</button>}
       </PageHeader>
-      {!gestiona && <div className="mb-4"><Aviso tipo="aviso">Solo la gerencia agrega usuarios y administra accesos. Aquí puedes consultar el equipo.</Aviso></div>}
 
       <div>
         <div className="min-w-0">
@@ -288,7 +285,7 @@ function EquipoLocal() {
         {MODO_REAL && (
           <Card className="mt-6">
             <h2 className="font-bold text-marino dark:text-white">Cuentas con acceso al panel</h2>
-            <p className="mb-3 text-[12.5px] text-slate-500">Usuarios que pueden iniciar sesión y su rol.</p>
+            
             {errCuentas ? <Aviso tipo="aviso">{errCuentas}</Aviso> : !cuentas ? <p className="text-[13.5px] text-slate-400">Cargando…</p> : cuentas.length === 0 ? <p className="text-[13.5px] text-slate-400">No hay cuentas para mostrar.</p> : (
               <ul className="divide-y divide-slate-100 text-[13.5px] dark:divide-white/10">
                 {cuentas.map((c) => (
@@ -304,7 +301,7 @@ function EquipoLocal() {
         <div className="mt-6 grid gap-6">
           <Card>
             <h2 className="font-bold text-marino dark:text-white">Orden de turnos</h2>
-            <p className="mb-3 text-[12.5px] text-slate-500">Cada lead nuevo de la web va al vendedor de la sede con menos leads abiertos, saltando ausentes.</p>
+            <p className="mb-3 text-[12px] text-slate-400">Asignación automática al vendedor disponible con menos leads abiertos.</p>
             {turnos.length === 0 ? <p className="text-[13.5px] text-slate-400">No hay vendedores disponibles: los leads quedarán «Sin asignar».</p> : (
               <ol className="space-y-2">{[...turnos].sort((a, b) => abiertos(a) - abiertos(b)).map((p, i) => <li key={p.id} className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-[14px] dark:bg-white/5"><span className="grid h-6 w-6 place-items-center rounded-full bg-marino text-[12px] font-bold text-white">{i + 1}</span>{p.nombre}<span className="ml-auto text-[12px] text-slate-400">{p.sede} · {abiertos(p)} abiertos</span></li>)}</ol>
             )}

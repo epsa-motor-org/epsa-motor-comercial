@@ -56,12 +56,11 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
     <div data-hu015>
       {sinLista ? <RecienRegistrados recientes={recientes} endpoint={consulta.error.detalle.endpoint} /> : <AvisoConexion consulta={consulta} que="los interesados" />}
       {!sinLista && <>
-      {!gestiona && <div className="mb-4"><Aviso>Ves los interesados que tienes asignados. La gerencia y la administración los asignan o transfieren.</Aviso></div>}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat etiqueta={gestiona ? "Interesados" : "Mis interesados"} valor={datos ? filtrados.length : "—"} nota={hayFiltro ? "Con estos filtros" : "Registrados en total"} />
-        {gestiona ? <Stat etiqueta="Sin responsable" valor={datos ? todos.filter((l) => !l.responsable).length : "—"} tono={todos.some((l) => !l.responsable) ? "ambar" : "marino"} nota="Esperan asignación" />
+        {gestiona ? <Stat etiqueta="Sin responsable" valor={datos ? todos.filter((l) => !l.responsable).length : "—"} tono={todos.some((l) => !l.responsable) ? "ambar" : "marino"} nota="Pendientes" />
           : <Stat etiqueta="Abiertos" valor={todos.filter((l) => ABIERTOS.includes(l.estlea)).length} />}
-        <Stat etiqueta="Abiertos" valor={datos ? todos.filter((l) => ABIERTOS.includes(l.estlea)).length : "—"} nota="Nuevos, contactados o en seguimiento" />
+        <Stat etiqueta="Abiertos" valor={datos ? todos.filter((l) => ABIERTOS.includes(l.estlea)).length : "—"} nota="En proceso" />
         <Stat etiqueta="Registrados hoy" valor={todos.filter((l) => l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy).length} />
       </div>
 
@@ -102,7 +101,6 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
           <Paginador total={filtrados.length} limite={LIMITE} offset={offset} onCambio={setOffset} />
         </>
       )}
-      <p className="mt-3 text-[12.5px] text-slate-400">Asignar no marca al interesado como atendido ni cambia su etapa; no se envían mensajes automáticos.</p>
 
       </>}
       <Modal abierto={!!detalleWeb} onClose={() => setDetalleWeb(null)} titulo="Consulta recibida desde la web">
@@ -175,7 +173,6 @@ function ModalAsignar({ lead: inicial, responsables, abiertosDe, onClose, onHech
         <Campo etiqueta={transferencia ? "Motivo de la transferencia" : "Motivo (opcional)"} error={err.motivo} ayuda={`${largo}/250. Un texto breve; no transcribas conversaciones.`}>
           <input id="asig-motivo" className="field-input" maxLength={270} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={transferencia ? "Ej: vacaciones del vendedor" : ""} />
         </Campo>
-        <p className="text-[12.5px] text-slate-500">No cambia la etapa, el canal ni el número que recibió la consulta, y no envía WhatsApp.</p>
         {aviso && <Aviso tipo={aviso.tipo}>{aviso.t}</Aviso>}
       </form>
     </Modal>

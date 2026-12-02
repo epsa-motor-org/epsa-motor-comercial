@@ -76,7 +76,7 @@ function Bienvenida({ children }) {
         <div>
           <p className="text-[13px] text-white/60 first-letter:uppercase">{formatoDia(hoyLocal(), { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1 className="mt-1 font-display text-[2.2rem] font-bold leading-none tracking-tight sm:text-[2.6rem]">{`Hola, ${String(user.nombre).split(" ")[0]}`}</h1>
-          <p className="mt-1.5 text-[14px] text-white/70">Indicadores operativos en tiempo real.</p>
+          
         </div>
         <div className="flex flex-wrap gap-2">
           {accesos.map(([, to, t]) => (
@@ -362,7 +362,7 @@ function ResumenCentral() {
             etiqueta="En tránsito"
             valor={valor(hayInventario, transito.length)}
             tono={transito.length ? "ambar" : "marino"}
-            nota="Por confirmar llegada"
+            nota="En traslado"
           />
         )}
         {motosOk && (
@@ -370,7 +370,7 @@ function ResumenCentral() {
             etiqueta="Listas entrega"
             valor={valor(hayInventario, listas.length)}
             tono="verde"
-            nota="Preparación completa"
+            nota="Armadas"
           />
         )}
         {ventasOk && (
@@ -394,7 +394,7 @@ function ResumenCentral() {
             etiqueta="Compras pendientes"
             valor={comprasPendientes.length}
             tono={comprasPendientes.length ? "ambar" : "marino"}
-            nota="Esperan factura"
+            nota="Sin factura"
           />
         )}
         {!ventasOk && (
@@ -409,7 +409,7 @@ function ResumenCentral() {
             etiqueta="Sin ubicación"
             valor={sinUbicacion.length}
             tono="rojo"
-            nota="Por regularizar"
+            nota="Con observación"
           />
         )}
       </div>
