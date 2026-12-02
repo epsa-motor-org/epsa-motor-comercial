@@ -11,20 +11,22 @@ import MotoIllustration from "../components/MotoIllustration";
 import { numero } from "../components/FichaTecnica";
 import { IconBuscar, IconClose, IconFiltros } from "../components/Icons";
 
-// Tarjeta minimalista de modelo (sin colores, con aviso sutil de foto referencial y grilla móvil de 2 columnas)
+// Tarjeta minimalista de modelo (sin colores, foto referencial sutil y diseño pulido en 2 columnas móvil)
 export function TarjetaModelo({ m }) {
   const cotizar = useCotizar();
   const esNuevo = (m.badges || []).some((b) => /^nuevo/i.test(b));
   const potenciaCorta = m.resumen?.Potencia && !/ver/i.test(m.resumen.Potencia)
     ? m.resumen.Potencia.replace(/\s*a\s+[\d,.\s±+-]+RPM/i, "").trim()
     : null;
-  const metaLinea = [m.combustible, m.tipoMotor, potenciaCorta].filter(Boolean).join(" · ");
+  const motorCorto = /2\s*tiempos/i.test(m.tipoMotor || "") ? "2T" : /4\s*tiempos/i.test(m.tipoMotor || "") ? "4T" : m.tipoMotor;
+  const metaMovil = [m.combustible, motorCorto].filter(Boolean).join(" · ");
+  const metaEscritorio = [m.combustible, m.tipoMotor, potenciaCorta].filter(Boolean).join(" · ");
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-marino/30 hover:shadow-cardHover dark:border-[#21466f] dark:bg-[#0c2344] dark:hover:border-[#3b82f6]/50 sm:rounded-2xl">
       <Link
         to={`/modelos/${m.id}`}
-        className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-b from-slate-100/90 to-slate-50/40 dark:from-[#081a36] dark:to-[#0c2344]"
+        className="relative block aspect-[4/3] overflow-hidden bg-gradient-to-b from-slate-100/90 to-slate-50/40 dark:from-[#081a36] dark:to-[#0c2344] sm:aspect-[16/10]"
         aria-label={`Ver ${m.nombre}`}
       >
         {esNuevo && (
@@ -34,47 +36,55 @@ export function TarjetaModelo({ m }) {
         )}
         <ModeloImg
           modelo={m}
-          className="h-full w-full object-contain p-2.5 transition duration-500 group-hover:scale-[1.04] sm:p-5"
+          className="h-full w-full object-contain p-2 transition duration-500 group-hover:scale-[1.04] sm:p-5"
         />
         <span className="pointer-events-none absolute bottom-1 right-1.5 text-[8.5px] font-medium tracking-wide text-slate-400/80 dark:text-white/35 sm:bottom-1.5 sm:right-2.5 sm:text-[9.5px]">
           *Foto referencial
         </span>
       </Link>
 
-      <div className="flex flex-1 flex-col p-3 sm:p-5">
-        <h3 className="font-display text-[1.05rem] font-bold uppercase leading-[1.05] tracking-tight text-marino dark:text-white sm:text-[1.55rem]">
-          <Link to={`/modelos/${m.id}`} className="transition hover:text-acento dark:hover:text-[#ff737a]">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:bg-white/10 dark:text-[#b8cbe0] sm:hidden">
+            {metaMovil}
+          </span>
+        </div>
+
+        <h3 className="mt-1 font-display text-[1rem] font-bold uppercase leading-[1.08] tracking-tight text-marino dark:text-white sm:mt-0 sm:text-[1.55rem]">
+          <Link to={`/modelos/${m.id}`} className="line-clamp-2 transition hover:text-acento dark:hover:text-[#ff737a]">
             {m.nombre}
           </Link>
         </h3>
 
-        <p className="mt-1 truncate text-[11px] font-medium text-slate-500 dark:text-[#9cb1ca] sm:mt-1.5 sm:text-[13px]">
-          {metaLinea}
+        <p className="mt-1.5 hidden truncate text-[13px] font-medium text-slate-500 dark:text-[#9cb1ca] sm:block">
+          {metaEscritorio}
         </p>
 
-        <div className="mt-auto flex flex-col gap-2.5 border-t border-slate-100 pt-3 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between sm:gap-3 sm:pt-4">
-          <div>
-            <span className="block text-[9.5px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
-              {m.precioDesde ? "Desde" : "Precio"}
-            </span>
-            <span className="cifra font-display text-[1.2rem] font-bold leading-none text-marino dark:text-white sm:text-[1.65rem]">
-              {formatoSoles(m.precioDesde)}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Link
-              to={`/modelos/${m.id}`}
-              className="flex-1 rounded-lg bg-marino px-2 py-1.5 text-center text-[10.5px] font-bold uppercase tracking-wider text-white transition hover:bg-marino-700 dark:bg-white/12 dark:hover:bg-white/20 sm:flex-none sm:px-3.5 sm:py-2 sm:text-[12.5px]"
-            >
-              Ficha
-            </Link>
-            <button
-              type="button"
-              onClick={() => cotizar({ modeloId: m.id })}
-              className="flex-1 rounded-lg border border-slate-200 px-2 py-1.5 text-center text-[10.5px] font-bold uppercase tracking-wider text-marino transition hover:border-acento hover:text-acento dark:border-white/20 dark:text-white/90 dark:hover:border-[#ed111d] dark:hover:text-white sm:flex-none sm:px-3 sm:py-2 sm:text-[12.5px]"
-            >
-              Cotizar
-            </button>
+        <div className="mt-auto pt-2.5 sm:pt-4">
+          <div className="flex flex-col gap-2 border-t border-slate-100 pt-2.5 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between sm:gap-3 sm:pt-4">
+            <div>
+              <span className="hidden text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:block">
+                {m.precioDesde ? "Desde" : "Precio"}
+              </span>
+              <span className="cifra font-display text-[1.2rem] font-bold leading-none text-marino dark:text-white sm:text-[1.65rem]">
+                {formatoSoles(m.precioDesde)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
+              <Link
+                to={`/modelos/${m.id}`}
+                className="rounded-lg bg-marino px-2 py-2 text-center text-[10.5px] font-bold uppercase tracking-wider text-white transition hover:bg-marino-700 dark:bg-white/12 dark:hover:bg-white/20 sm:px-3.5 sm:py-2 sm:text-[12.5px]"
+              >
+                Ver
+              </Link>
+              <button
+                type="button"
+                onClick={() => cotizar({ modeloId: m.id })}
+                className="rounded-lg border border-slate-200 px-2 py-2 text-center text-[10.5px] font-bold uppercase tracking-wider text-marino transition hover:border-acento hover:text-acento dark:border-white/20 dark:text-white/90 dark:hover:border-[#ed111d] dark:hover:text-white sm:px-3 sm:py-2 sm:text-[12.5px]"
+              >
+                Cotizar
+              </button>
+            </div>
           </div>
         </div>
       </div>
