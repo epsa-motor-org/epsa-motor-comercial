@@ -248,7 +248,7 @@ export default function Leads() {
 
   return (
     <div>
-      <PageHeader titulo="Leads" subtitulo="Interesados y asignación comercial." ayuda={MODO_REAL ? "Gerencia y administración asignan o transfieren leads; cada vendedor visualiza los suyos. Un mismo celular no se duplica." : "Interesados recibidos desde web, WhatsApp, redes y sedes sin duplicar celular."}>
+      <PageHeader titulo="Leads" ayuda={MODO_REAL ? "Gerencia y administración asignan o transfieren leads; cada vendedor visualiza los suyos. Un mismo celular no se duplica." : "Interesados recibidos desde web, WhatsApp, redes y sedes sin duplicar celular."}>
         {MODO_REAL && <EstadoConexion hu="HU-015" />}
         {!MODO_REAL && puede("leads.ausencia") && (
           <button type="button" onClick={alternarAusencia} aria-pressed={ausencia} className={`btn !py-2.5 border ${ausencia ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" : "border-slate-300 text-slate-600 dark:border-white/15 dark:text-white/80"}`}>
@@ -384,7 +384,7 @@ export default function Leads() {
           <Campo etiqueta="Notas" error={err.nota} className="sm:col-span-2"><textarea className="field-input" rows={2} maxLength={520} value={form.nota} onChange={set("nota")} placeholder="Qué preguntó, cuándo prefiere que lo llamen…" /></Campo>
           {!modal?.lead && !MODO_REAL && (
             form.responsable === SIN
-              ? <p className="text-[13px] text-slate-500 sm:col-span-2">Sin responsable no se agenda contacto: el lead quedará «Sin asignar» y «Sin próximo contacto», no como atendido.</p>
+              ? <p className="text-[12px] text-slate-400 sm:col-span-2">Sin responsable quedará pendiente de asignación.</p>
               : <label className="flex items-center gap-2 text-[13.5px] font-medium sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[#0e2c52]" checked={form.primerContacto} onChange={(e) => setForm({ ...form, primerContacto: e.target.checked })} />Agendar el primer contacto en Seguimiento para hoy</label>
           )}
         </form>

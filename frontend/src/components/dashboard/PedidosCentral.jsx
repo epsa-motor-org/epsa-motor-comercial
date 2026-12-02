@@ -16,7 +16,7 @@ export default function PedidosCentral() {
   const consulta = useConsultaCentral(() => P.pedidosApi({ q, offset }), [q, offset], { intervalo: 15000, clave: `pedidos-hu031:${q}:${offset}` });
   const d = consulta.data;
   return <div data-pedidos-central>
-    <PageHeader titulo="Pedidos" subtitulo="Solicitudes sin unidad asignada." ayuda="Solicitudes de clientes que aún no tienen moto vinculada. Un pedido no altera inventario ni separa una unidad hasta asignarla.">
+    <PageHeader titulo="Pedidos" ayuda="Solicitudes de clientes sin moto asignada todavía.">
       <Link to="/admin/ventas" className="btn btn-secondary">Ver ventas</Link>
       {puede("separaciones.registrar") && <button className="btn btn-primary" onClick={() => setNuevo(true)} data-nuevo-pedido>+ Nuevo pedido</button>}
     </PageHeader>
@@ -96,7 +96,7 @@ function NuevoPedido({ onClose, onHecho }) {
     {error && <Aviso tipo="error">{error}{!form && <button className="underline ml-2" onClick={cargar}>Reintentar</button>}</Aviso>}
     {form && <form id="pedido-nuevo" onSubmit={guardar} className="space-y-4">
       <fieldset disabled={guardando || incierto} className="space-y-4">
-        <Aviso>Registra la solicitud sin inventar una moto. El precio mostrado es referencial y el pedido no confirma compra, separación ni entrega.</Aviso>
+        <p className="text-[12.5px] text-slate-500 dark:text-slate-400">El precio es referencial hasta asignar unidad.</p>
         <div className="space-y-2">
           <label className="field-label" htmlFor="pedido-comprador-buscar">Buscar comprador existente</label>
           <div className="flex gap-2"><input id="pedido-comprador-buscar" className="field-input" value={buscar} maxLength={100} onChange={e => { setBuscar(e.target.value); setCoincidencias(null); }} placeholder="Nombre o celular" /><button type="button" className="btn btn-secondary" disabled={buscar.trim().length < 2} onClick={async () => { try { setCoincidencias(await P.compradoresPedidoApi(buscar)); setError(""); } catch(e) { setError(mensajeError(e)); } }}>Buscar</button></div>
@@ -146,7 +146,7 @@ function DetallePedido({ codped, onClose, onCambio }) {
         <p>{S.soles(p.operacion.venta.base)} + techo {S.soles(p.operacion.venta.adicional)} − descuento {S.soles(p.operacion.venta.descuento || 0)} = <strong>{S.soles(p.operacion.venta.total)}</strong></p>
         <p>Recibido en total: {S.soles(p.operacion.venta.recibido)} · Saldo: <strong>{S.soles(p.operacion.venta.saldo)}</strong></p>
       </div>}
-      {p.estado === "Vinculado" && <Aviso>El dinero del pedido se conserva como adelanto de la operación vinculada, sin un nuevo cobro. Cancelaciones y correcciones se gestionan desde la ficha de la moto.</Aviso>}
+      {p.estado === "Vinculado" && <p className="text-[12.5px] text-slate-500 dark:text-slate-400">El adelanto del pedido se traslada automáticamente a la operación vinculada.</p>}
       {p.estado === "Vinculado" && <Link to={`/admin/inventario/${p.operacion?.coduni || p.coduniPropuesta}`} onClick={onClose} className="btn btn-secondary">Ver operación en la ficha</Link>}
       {p.pagos?.length > 0 && <><h3 className="font-bold">Recibos originales del pedido</h3><ul className="space-y-2">{p.pagos.map(r => <li key={r.codpagped}>{S.soles(r.monto)} · {r.medioPago} · {r.fecha}{r.referencia && ` · ${r.referencia}`}{r.rutaEvidencia && <button className="ml-2 underline" onClick={async () => { try { const url = await P.verEvidenciaPedidoApi(r.rutaEvidencia); window.open(url, "_blank", "noopener,noreferrer"); } catch (e) { setErrorEvidencia(mensajeError(e)); } }}>Ver evidencia</button>}</li>)}</ul></>}
       {errorEvidencia && <Aviso tipo="error">{errorEvidencia}</Aviso>}

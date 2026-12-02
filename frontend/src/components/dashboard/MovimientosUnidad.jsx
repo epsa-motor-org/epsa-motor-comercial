@@ -89,7 +89,6 @@ export default function MovimientosUnidad({ unidad, gestiona, ubicaciones = [], 
             <p className="text-[12.5px] text-slate-500">{lugar ? `${TIPO_LUGAR[lugar.tipubi] || lugar.tipubi}. ` : ""}Ubicación confirmada.</p>
           </div>
           {gestiona && <button className="btn btn-secondary !px-3.5 !py-2 text-[13.5px]" onClick={() => setModal({ tipo: "traslado" })}>Registrar traslado</button>}
-          {lugar?.tipubi === "Proveedor" && <p className="w-full text-[12.5px] text-slate-500">Si el taller avisa por WhatsApp que está lista, la moto sigue aquí hasta que registres su traslado.</p>}
         </div>
       ) : (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -100,7 +99,6 @@ export default function MovimientosUnidad({ unidad, gestiona, ubicaciones = [], 
           {gestiona && <button className="btn btn-primary !px-3.5 !py-2 text-[13.5px]" onClick={() => setModal({ tipo: "inicial" })}>Registrar ubicación inicial</button>}
         </div>
       ))}
-      {!gestiona && d && <p className="mt-3 text-[12.5px] text-slate-400">Solo gerencia y administración registran movimientos.</p>}
 
       {d && (
         <div className="mt-5">
