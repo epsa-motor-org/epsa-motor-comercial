@@ -17,7 +17,7 @@ import { sePuedeVender } from "../../servicios/ventaCentral";
 import { ETAPAS_FILTRO_CENTRAL as ETAPAS_FILTRO, FILTRO_INICIAL, GRUPOS_LUGAR_API, TONO_COMERCIAL, contar, filtrarUnidades, modelosDeUnidades, techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
 import ModeloImg from "../../components/ModeloImg";
 import MotoIllustration from "../../components/MotoIllustration";
-import { Card, PageHeader, Stat, Tabla, btnMini } from "../../components/ui";
+import { FilterBar, FilterSelect, PageHeader, SearchInput, StatusStrip, Tabla, btnMini } from "../../components/ui";
 import { ColorPunto, EstadoConexion, Pestanas, Pill } from "../../components/dashboard/Sprint2";
 import { AvisoConexion, nombreUnidad, sinApi, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, TextoTecho, TextoUbicacion, capital } from "../../components/dashboard/Central";
 
@@ -72,7 +72,6 @@ export default function DisponibilidadCentral() {
   ].filter(Boolean);
   const colores = [...new Set([...COLORES, ...unidades.map((u) => capital(u.coluni)).filter(Boolean)])];
   const modeloWeb = (codmod) => publicos.find((m) => String(m.codmodApi || "") === String(codmod));
-  const n = (fn) => lista.filter(fn).length;
   const sinProvisionales = provisionales.reduce((a, p) => a + (Number(p.cantidad) || 0), 0);
 
   // Grupos por modelo
@@ -118,46 +117,46 @@ export default function DisponibilidadCentral() {
       </PageHeader>
       <AvisoConexion consulta={consulta} que="el inventario central" />
 
-      {/* Indicadores (siguen a los filtros) */}
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4" data-indicadores>
-        <Stat etiqueta="Unidades" valor={lista.length} nota={hayFiltro ? "Con estos filtros" : "Identificadas, sin contar vendidas"} />
-        <Stat etiqueta="Libres para vender" valor={n((u) => u.comercial === "Libre")} tono="verde" nota="Disponibles" />
-        <Stat etiqueta="Listas para entrega" valor={n((u) => u.preparacion?.lista_para_entrega)} tono="verde" nota="Armadas" />
-        <Stat etiqueta="En traslado" valor={n((u) => u.movimiento_activo)} tono="ambar" nota="En camino" />
-      </div>
+      {/* Pestañas interactivas de estado */}
+      <StatusStrip
+        valor={f.comercial}
+        onCambio={(v) => cambiar("comercial", v)}
+        items={[
+          { id: "activas", label: "Activas", count: unidades.filter((u) => u.comercial !== "Vendida").length },
+          { id: "Libre", label: "Libres", count: unidades.filter((u) => u.comercial === "Libre").length, tono: "verde" },
+          { id: "Separada", label: "Separadas", count: unidades.filter((u) => u.comercial === "Separada").length, tono: "ambar" },
+          { id: "Vendida", label: "Vendidas", count: unidades.filter((u) => u.comercial === "Vendida").length },
+          { id: "", label: "Todas", count: unidades.length },
+        ]}
+      />
 
-      {/* Filtros */}
-      <Card className="mb-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-          <div><label className="field-label" htmlFor="disp-lugar">Ubicación</label>
-            <select id="disp-lugar" className="field-input" value={servidor.codubi} onChange={(e) => setServidor((s) => ({ ...s, codubi: e.target.value }))}>
-              <option value="">Todas</option>
-              {GRUPOS_LUGAR_API.map((g) => { const ls = ubicaciones.filter((l) => l.tipubi === g.tipo); return ls.length ? <optgroup key={g.tipo} label={g.titulo}>{ls.map((l) => <option key={l.codubi} value={l.codubi}>{l.nomubi}{l.estubi ? "" : " (inactiva)"}</option>)}</optgroup> : null; })}
-            </select></div>
-          <div><label className="field-label" htmlFor="disp-modelo">Modelo</label>
-            <select id="disp-modelo" className="field-input" value={servidor.codmod} onChange={(e) => setServidor((s) => ({ ...s, codmod: e.target.value }))}>
-              <option value="">Todos los modelos</option>{modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod} ({m.n})</option>)}
-            </select></div>
-          <div><label className="field-label" htmlFor="disp-prep">Preparación</label>
-            <select id="disp-prep" className="field-input" value={f.prep} onChange={(e) => cambiar("prep", e.target.value)}><option value="">Todas las etapas</option>{ETAPAS_FILTRO.map((e) => <option key={e}>{e}</option>)}</select></div>
-          <div><label className="field-label" htmlFor="disp-comercial">Situación comercial</label>
-            <select id="disp-comercial" className="field-input" value={f.comercial} onChange={(e) => cambiar("comercial", e.target.value)}>
-              <option value="activas">Libres y separadas</option><option value="Libre">Solo libres</option><option value="Separada">Solo separadas</option><option value="Vendida">Solo vendidas</option><option value="">Todas, con vendidas</option>
-            </select></div>
-          <div><label className="field-label" htmlFor="disp-techo">Techo</label>
-            <select id="disp-techo" className="field-input" value={f.techo} onChange={(e) => cambiar("techo", e.target.value)}><option value="">Con o sin techo</option><option value="sin">Sin techo</option><option value="con">Con techo</option></select></div>
-          <div><label className="field-label" htmlFor="disp-buscar">Buscar</label><input id="disp-buscar" className="field-input" value={f.q} maxLength={40} onChange={(e) => cambiar("q", e.target.value)} placeholder="Motor, chasis o N°" /></div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Color">
-          <span className="text-[13px] font-semibold">Color</span>
-          {["", ...colores].map((c) => (
-            <button key={c || "todos"} type="button" aria-pressed={f.color === c} onClick={() => cambiar("color", c)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-semibold transition ${f.color === c ? "border-marino-700 bg-marino-700 text-white dark:border-white dark:bg-white dark:text-marino" : "border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/15 dark:text-white/70"}`}>
-              {c && <ColorPunto color={c} className="h-2.5 w-2.5" />}{c || "Todos"}
-            </button>
-          ))}
-          {hayFiltro && <button className="ml-auto text-[13px] font-semibold text-acento hover:underline" onClick={limpiar} data-limpiar>Limpiar filtros</button>}
-        </div>
-      </Card>
+      {/* Filtros en una sola barra */}
+      <FilterBar hayFiltro={hayFiltro} onLimpiar={limpiar} data-indicadores>
+        <SearchInput id="disp-buscar" value={f.q} maxLength={40} onChange={(v) => cambiar("q", v)} placeholder="Motor, chasis o N°…" className="min-w-[190px] flex-1" />
+        <FilterSelect id="disp-lugar" ariaLabel="Ubicación" value={servidor.codubi} onChange={(v) => setServidor((s) => ({ ...s, codubi: v }))}>
+          <option value="">Todas las sedes</option>
+          {GRUPOS_LUGAR_API.map((g) => { const ls = ubicaciones.filter((l) => l.tipubi === g.tipo); return ls.length ? <optgroup key={g.tipo} label={g.titulo}>{ls.map((l) => <option key={l.codubi} value={l.codubi}>{l.nomubi}{l.estubi ? "" : " (inactiva)"}</option>)}</optgroup> : null; })}
+        </FilterSelect>
+        <FilterSelect id="disp-modelo" ariaLabel="Modelo" value={servidor.codmod} onChange={(v) => setServidor((s) => ({ ...s, codmod: v }))}>
+          <option value="">Todos los modelos</option>
+          {modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod} ({m.n})</option>)}
+        </FilterSelect>
+        <FilterSelect id="disp-prep" ariaLabel="Preparación" value={f.prep} onChange={(v) => cambiar("prep", v)}>
+          <option value="">Preparación</option>
+          {ETAPAS_FILTRO.map((e) => <option key={e}>{e}</option>)}
+        </FilterSelect>
+        <FilterSelect id="disp-techo" ariaLabel="Techo" value={f.techo} onChange={(v) => cambiar("techo", v)}>
+          <option value="">Techo</option>
+          <option value="sin">Sin techo</option>
+          <option value="con">Con techo</option>
+        </FilterSelect>
+        {colores.length > 0 && (
+          <FilterSelect id="disp-color" ariaLabel="Color" value={f.color} onChange={(v) => cambiar("color", v)}>
+            <option value="">Color</option>
+            {colores.map((c) => <option key={c} value={c}>{c}</option>)}
+          </FilterSelect>
+        )}
+      </FilterBar>
 
       {/* Cantidades provisionales: compradas sin identificar, separadas de las unidades */}
       {sinProvisionales > 0 && (

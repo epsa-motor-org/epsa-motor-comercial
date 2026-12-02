@@ -7,8 +7,8 @@ import { Link } from "../../components/dashboard/LinkPanel";
 import { useAuth } from "../../context/AuthContext";
 import { inventarioApi, useConsultaCentral } from "../../servicios/central";
 import { etapaComercialDe, etapaOperativa, techoPorArmar } from "../../servicios/inventarioCentral";
-import { PageHeader, Stat, Tabla, Vacio, btnMini } from "../../components/ui";
-import { EstadoConexion, Pestanas, Pill } from "../../components/dashboard/Sprint2";
+import { FilterBar, PageHeader, SearchInput, StatusStrip, Tabla, Vacio, btnMini } from "../../components/ui";
+import { EstadoConexion, Pill } from "../../components/dashboard/Sprint2";
 import { AvisoConexion, sinApi, BarraActualizacion, ColorUnidad, PillComercial, TextoUbicacion } from "../../components/dashboard/Central";
 import { ModalAvancePreparacion, accionesPreparacion } from "../../components/dashboard/PreparacionUnidad";
 
@@ -52,23 +52,23 @@ export default function PreparacionCentral() {
       <AvisoConexion consulta={consulta} que="la preparación" />
       {sinDatos && <Vacio titulo="La preparación todavía no está habilitada" texto="Falta ejecutar en Supabase el SQL de mejoras finales (docs/supabase-sprint2-final.sql)." />}
 
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <Stat etiqueta="Techo por armar" valor={n("porArmar")} tono={n("porArmar") ? "ambar" : "marino"} nota="Techo por instalar" />
-        <Stat etiqueta="Techo en armado" valor={n("enArmado")} nota="En taller" />
-        <Stat etiqueta="Listas para entrega" valor={n("listas")} tono="verde" nota="Listas para entrega" />
-      </div>
+      <StatusStrip
+        valor={vista}
+        onCambio={setVista}
+        items={[
+          { id: "porArmar", label: "Techo por armar", count: n("porArmar"), tono: n("porArmar") ? "ambar" : undefined },
+          { id: "listas", label: "Listas para entrega", count: n("listas"), tono: "verde" },
+          { id: "todas", label: "Todas", count: todas.length },
+        ]}
+      />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Pestanas etiqueta="Etapa" valor={vista} onCambio={setVista} opciones={[
-          { id: "porArmar", label: "Techo por armar", n: n("porArmar"), alerta: n("porArmar") > 0 },
-          { id: "listas", label: "Listas para entrega", n: n("listas") },
-          { id: "todas", label: "Todas", n: todas.length },
-        ]} />
-        <div className="flex flex-wrap items-center gap-3">
-          <input className="field-input !w-60 !py-2" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Modelo, motor, chasis o ubicación" aria-label="Buscar moto" data-buscar-prep />
-          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" className="h-4 w-4 accent-[#0e2c52]" checked={conVendidas} onChange={(e) => setConVendidas(e.target.checked)} />Incluir vendidas</label>
-        </div>
-      </div>
+      <FilterBar hayFiltro={Boolean(q || conVendidas)} onLimpiar={() => { setQ(""); setConVendidas(false); }}>
+        <SearchInput value={q} onChange={setQ} placeholder="Buscar modelo, motor, chasis o sede…" className="min-w-[220px] flex-1" aria-label="Buscar moto" data-buscar-prep />
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
+          <input type="checkbox" className="h-3.5 w-3.5 accent-[#0e2c52]" checked={conVendidas} onChange={(e) => setConVendidas(e.target.checked)} />
+          Incluir vendidas
+        </label>
+      </FilterBar>
 
       {consulta.data && !sinDatos && (lista.length === 0 ? <Vacio titulo={vista === "porArmar" && !q ? "No hay techos por armar" : "No hay motos en esta etapa"} texto={q ? "Ninguna coincide con la búsqueda." : vista === "porArmar" ? "Cuando un cliente elija un techo al separar su moto, aparecerá aquí." : "Cambia de pestaña para ver las demás etapas."} /> : (
         <Tabla columnas={["Moto", "Modelo", "Ubicación", "Techo", "Preparación", "Situación", "Acciones"]}>

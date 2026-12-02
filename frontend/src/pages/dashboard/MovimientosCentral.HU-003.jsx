@@ -6,8 +6,8 @@ import { useMemo, useState } from "react";
 import { Link } from "../../components/dashboard/LinkPanel";
 import { useAuth } from "../../context/AuthContext";
 import { historialMovimientosApi, inventarioApi, momentoMov, useConsultaCentral } from "../../servicios/central";
-import { Card, PageHeader, Stat, Tabla, Vacio, btnMini } from "../../components/ui";
-import { EstadoConexion, Pestanas, Pill } from "../../components/dashboard/Sprint2";
+import { Card, FilterBar, FilterSelect, PageHeader, SearchInput, StatusStrip, Tabla, Vacio, btnMini } from "../../components/ui";
+import { EstadoConexion, Pill } from "../../components/dashboard/Sprint2";
 import { AbrirPorNumero, AvisoConexion, nombreUnidad, sinApi, BarraActualizacion, ColorUnidad, Paginador, PillComercial, PillPreparacion, fechaCompleta } from "../../components/dashboard/Central";
 import { ModalLlegadaCentral, ModalTrasladoCentral, ModalUbicacionInicial } from "../../components/dashboard/ModalesCentral";
 import { ESTADO_MOV, MotivoMov, RutaMov, TONO_MOV, cuandoMov } from "../../components/dashboard/MovimientosUnidad";
@@ -69,37 +69,30 @@ export default function MovimientosCentral() {
       <AvisoConexion consulta={enCurso} que="los movimientos" />
       {!enCurso.fallo && <AvisoConexion consulta={inventario} que="el inventario" />}
 
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat etiqueta="En tránsito" valor={activosTodos.length} tono={activosTodos.length ? "ambar" : "marino"} nota="Por confirmar" />
-        <Stat etiqueta="En almacén" valor={enAlmacenTodas.length} nota="En Ancón" />
-        <Stat etiqueta="En sedes" valor={unidades.filter((u) => u.ubicacion?.tipubi === "Sede" && !u.movimiento_activo).length} tono="verde" nota="En tienda" />
-        <Stat etiqueta="Sin ubicación" valor={sinUbicacionTodas.length} tono={sinUbicacionTodas.length ? "rojo" : "marino"} nota="Sin asignar" />
-      </div>
-
-      <div className="mb-4">
-        <Pestanas etiqueta="Movimientos" valor={vista} onCambio={(v) => { setVista(v); setOffset(0); }} opciones={[
-          { id: "curso", label: "En tránsito", n: activosTodos.length },
-          { id: "almacen", label: "En almacén", n: enAlmacenTodas.length },
-          { id: "sin", label: "Sin ubicación", n: sinUbicacionTodas.length, alerta: true },
+      <StatusStrip
+        valor={vista}
+        onCambio={(v) => { setVista(v); setOffset(0); }}
+        items={[
+          { id: "curso", label: "En tránsito", count: activosTodos.length, tono: activosTodos.length ? "ambar" : undefined },
+          { id: "almacen", label: "En almacén", count: enAlmacenTodas.length },
+          { id: "sin", label: "Sin ubicación", count: sinUbicacionTodas.length, tono: sinUbicacionTodas.length ? "rojo" : undefined },
           { id: "historial", label: "Historial" },
-        ]} />
-      </div>
+        ]}
+      />
 
-      {/* Buscador: sirve en todas las pestañas */}
-      <Card className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-buscador-movimientos>
-        <div className="sm:col-span-2"><label className="field-label" htmlFor="mov-buscar">Buscar moto</label>
-          <input id="mov-buscar" className="field-input" value={busca.q} maxLength={60} onChange={(e) => { setBusca({ ...busca, q: e.target.value }); setOffset(0); }} placeholder="Modelo, motor, chasis, N°, color o ubicación" /></div>
-        <div><label className="field-label" htmlFor="mov-modelo">Modelo</label>
-          <select id="mov-modelo" className="field-input" value={busca.modelo} onChange={(e) => setBusca({ ...busca, modelo: e.target.value })}>
-            <option value="">Todos los modelos</option>{modelosInv.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod}</option>)}
-          </select></div>
-        {vista === "almacen" ? <div><label className="field-label" htmlFor="mov-almacen">Almacén</label>
-          <select id="mov-almacen" className="field-input" value={busca.lugar} onChange={(e) => setBusca({ ...busca, lugar: e.target.value })}>
-            <option value="">Todos los almacenes</option>{almacenes.map((a) => <option key={a.codubi} value={a.codubi}>{a.nomubi} ({a.n})</option>)}
-          </select></div>
-          : <div className="flex items-end">{(busca.q || busca.modelo || busca.lugar) && <button className="pb-2 text-[13px] font-semibold text-acento hover:underline" onClick={() => setBusca({ q: "", lugar: "", modelo: "" })}>Limpiar búsqueda</button>}</div>}
-        {filtrando && vista !== "historial" && <p className="text-[12.5px] text-slate-500 sm:col-span-2 lg:col-span-4" data-resultado-busqueda>{vista === "curso" ? `${activos.length} de ${activosTodos.length} en tránsito` : vista === "almacen" ? `${enAlmacen.length} de ${enAlmacenTodas.length} en almacén` : `${sinUbicacion.length} de ${sinUbicacionTodas.length} sin ubicación`} coinciden con la búsqueda.</p>}
-      </Card>
+      <FilterBar hayFiltro={Boolean(busca.q || busca.modelo || busca.lugar)} onLimpiar={() => setBusca({ q: "", lugar: "", modelo: "" })} data-buscador-movimientos>
+        <SearchInput id="mov-buscar" value={busca.q} maxLength={60} onChange={(v) => { setBusca({ ...busca, q: v }); setOffset(0); }} placeholder="Buscar modelo, motor, chasis o ubicación…" className="min-w-[220px] flex-1" />
+        <FilterSelect id="mov-modelo" ariaLabel="Modelo" value={busca.modelo} onChange={(v) => setBusca({ ...busca, modelo: v })}>
+          <option value="">Todos los modelos</option>
+          {modelosInv.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod}</option>)}
+        </FilterSelect>
+        {vista === "almacen" && (
+          <FilterSelect id="mov-almacen" ariaLabel="Almacén" value={busca.lugar} onChange={(v) => setBusca({ ...busca, lugar: v })}>
+            <option value="">Todos los almacenes</option>
+            {almacenes.map((a) => <option key={a.codubi} value={a.codubi}>{a.nomubi} ({a.n})</option>)}
+          </FilterSelect>
+        )}
+      </FilterBar>
 
       {/* En tránsito: salieron y falta confirmar la llegada */}
       {vista === "curso" && enCurso.data && (activos.length === 0 ? <Vacio titulo={filtrando ? "Ninguna moto en tránsito coincide" : "Ninguna moto en tránsito"} texto={filtrando ? "Cambia o limpia la búsqueda." : "Cuando registres la salida de una moto, aparecerá aquí hasta que confirmes su llegada."} /> : (
