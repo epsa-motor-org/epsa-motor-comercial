@@ -1,4 +1,6 @@
 // HU-014 · Leads: registrar interesado · HU-015: asignar o transferir (base central) · HU-011: consultas web (vista previa)
+// HU-035 · Con el reparto automático activo, el servidor asigna por turnos a los interesados que se registran aquí:
+// el formulario no pide responsable ni primer contacto y el aviso final dice a quién quedó asignado.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../store/appStore.jsx";
@@ -12,7 +14,9 @@ import { listarCanalesWhatsapp, listarUsuariosSupabase, registrarLeadApi } from 
 import { mensajeError } from "../../lib/errores";
 import { EstadoConexion } from "../../components/dashboard/Sprint2";
 import LeadsCentral from "../../components/dashboard/LeadsCentral";
-import { inventarioApi } from "../../servicios/central";
+import { inventarioApi, useConsultaCentral } from "../../servicios/central";
+import { modoRepartoApi } from "../../servicios/reparto";
+import { registroRepartido } from "../../lib/reparto";
 
 const TONO = { Nuevo: "bg-sky-100 text-sky-700", "En seguimiento": "bg-amber-100 text-amber-700", Cotizado: "bg-violet-100 text-violet-700", "Cerrado ganado": "bg-emerald-100 text-emerald-700", Perdido: "bg-slate-200 text-slate-600" };
 const VACIO = { contacto: "", telefono: "", canal: "", modelo: "", color: "", sede: "Comas", responsable: "", codusu: "", proximo: "", estado: "Nuevo", nota: "", primerContacto: true, otraOportunidad: false };
@@ -52,6 +56,11 @@ export default function Leads() {
   const nombreModelo = (id) => (modelos.find((m) => m.id === id) || publicos.find((m) => m.id === id))?.nombre || "Sin modelo";
   const ausencia = !!config?.modoAusencia;
   const hoy = hoyISO();
+  // HU-035: gerencia y administración consultan si el reparto automático está activo (lo usan el recuadro de Leads
+  // y este formulario). El vendedor no puede consultarlo: se entera por la respuesta al registrar.
+  const gestionaReparto = MODO_REAL && puede("leads.ausencia");
+  const modoReparto = useConsultaCentral(() => modoRepartoApi(), [], { activo: gestionaReparto, clave: "reparto-modo" });
+  const repartoActivo = gestionaReparto && modoReparto.data?.activo === true;
 
   // Responsables, sedes y WhatsApp
   const [cuentas, setCuentas] = useState(null);
@@ -148,8 +157,9 @@ export default function Leads() {
       else if (!x.modelo && !modelosLead.some((m) => m.id === form.modelo)) x.modelo = "Ese modelo no está publicado. Elige otro.";
       if (form.canal === "WhatsApp" && !canalWa) x.canal = canalWa === undefined ? "Cargando el WhatsApp de la empresa… vuelve a intentar en un momento." : "El WhatsApp de la empresa aún no está registrado. Elige otro canal.";
       if (form.canal === "Visita a sede" && !codsedDe(form.sede)) x.sede = "Esta sede aún no está registrada. Elige otra sede u otro canal.";
-      if (!form.codusu) x.responsable = "Elige quién atenderá a este interesado.";
-      if (!form.proximo || form.proximo < hoy) x.proximo = "Elige hoy o una fecha futura.";
+      // Con el reparto activo el servidor elige al responsable y no se agenda primer contacto
+      if (!repartoActivo && !form.codusu) x.responsable = "Elige quién atenderá a este interesado.";
+      if (!repartoActivo && (!form.proximo || form.proximo < hoy)) x.proximo = "Elige hoy o una fecha futura.";
     }
     setErr(x); return Object.keys(x).length === 0;
   }
@@ -192,15 +202,28 @@ export default function Leads() {
         collea, codusu: datos.codusu, estlea: "Nuevo", fecprosle: instanteContacto(proximo), obslea: nota || null, nueva_oportunidad: otra,
       });
       const codlea = r.data?.codlea;
-      const nombre = resp?.nombre || datos.responsable;
+      // HU-035: si el reparto estaba activo, el servidor eligió al responsable (o lo dejó pendiente)
+      const repartido = registroRepartido(r.data, proximo);
+      const asignado = repartido?.codusu ? responsablesApi.find((x) => x.codusu === repartido.codusu)?.nombre || "un vendedor de la sede" : SIN;
+      const nombre = repartido ? asignado : resp?.nombre || datos.responsable;
       const id = leads.reduce((m, l) => Math.max(m, Number(l.id) || 0), 0) + 1;
       // Queda anotado en este equipo para mostrarlo mientras la lista completa no esté disponible
       agregar("leads", { id, ...datos, nota, responsable: nombre, codlea, estado: "Nuevo", fecha: hoy, registrado: new Date().toISOString(), nombreModelo: nombreModelo(datos.modelo) }, `Lead #${codlea} registrado: ${datos.contacto}`);
-      toast(`Lead #${codlea} registrado. Primer contacto: ${proximo === hoy ? "hoy" : proximo}`);
+      const contacto = proximo === hoy ? "hoy" : proximo;
+      toast(repartido
+        ? (repartido.codusu ? `Lead #${codlea} registrado. El reparto automático lo asignó a ${asignado}` : `Lead #${codlea} registrado sin responsable: el reparto automático no encontró vendedor para su sede`)
+        // El formulario se llenó con el reparto activo, pero alguien lo desactivó antes de guardar: se dice a quién quedó
+        : repartoActivo ? `Lead #${codlea} registrado a cargo de ${nombre}: el reparto automático ya estaba desactivado. Primer contacto: ${contacto}`
+        : `Lead #${codlea} registrado. Primer contacto: ${contacto}`);
       setModal(null); setToken((t) => t + 1);
     } catch (e) {
       const msg = mensajeError(e);
       if (e.status === 409) { setDupApi({ codlea: "", codmod: "", estlea: "", ...e.detalle?.coincidencia }); setForm((p) => ({ ...p, otraOportunidad: false })); setErr({}); }
+      else if (repartoActivo && /responsable|seguimiento/i.test(msg)) {
+        // El reparto se desactivó mientras se llenaba el formulario: vuelven a pedirse responsable y primer contacto
+        modoReparto.refrescar(true);
+        setErr({ general: "El reparto automático se desactivó mientras registrabas. Revisa el responsable y el primer contacto, y vuelve a registrar." });
+      }
       else if (/modelo/i.test(msg)) setErr({ modelo: msg });
       else if (/responsable/i.test(msg)) setErr({ responsable: msg });
       else if (/sede/i.test(msg)) setErr({ sede: msg });
@@ -258,7 +281,7 @@ export default function Leads() {
         )}
         <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Registrar interesado</button>
       </PageHeader>
-      {MODO_REAL && <LeadsCentral token={token} recientes={leads.filter((l) => l.codlea).sort((a, b) => Number(b.codlea) - Number(a.codlea)).slice(0, 50)} />}
+      {MODO_REAL && <LeadsCentral token={token} modoReparto={gestionaReparto ? modoReparto : null} recientes={leads.filter((l) => l.codlea).sort((a, b) => Number(b.codlea) - Number(a.codlea)).slice(0, 50)} />}
       {!MODO_REAL && <>
       {ausencia && <div className="mb-5"><Aviso tipo="aviso">Modo ausencia activo: los leads nuevos{MODO_REAL ? " de la web" : ""} quedan «Sin asignar» y «Sin próximo contacto». Repártelos con el botón «Asignar».</Aviso></div>}
 
@@ -351,6 +374,7 @@ export default function Leads() {
         pie={<><button className="btn btn-secondary !py-2" onClick={() => setModal(null)}>Cancelar</button><button form="f-lead" className="btn btn-primary !py-2" type="submit" disabled={enviando || ((!!duplicado || !!dupApi) && !form.otraOportunidad)}>{modal?.lead ? "Guardar" : enviando ? "Registrando…" : "Registrar"}</button></>}>
         <form id="f-lead" onSubmit={guardar} className="grid gap-4 sm:grid-cols-2" noValidate>
           {err.general && <div className="sm:col-span-2"><Aviso tipo="error">{err.general}</Aviso></div>}
+          {nuevoReal && repartoActivo && <div className="sm:col-span-2" data-aviso-reparto><Aviso tipo="info">El reparto automático está activo: este interesado se asignará solo, por turnos, a un vendedor de la sede de interés. Por eso no eliges responsable ni primer contacto.</Aviso></div>}
           <Campo etiqueta="Nombre del interesado" error={err.contacto}><input id="lead-nombre" className="field-input" value={form.contacto} onChange={(e) => setForm({ ...form, contacto: soloLetras(e.target.value) })} autoComplete="off" /></Campo>
           <Campo etiqueta="Celular" error={err.telefono}><input id="lead-celular" className="field-input" inputMode="numeric" maxLength={9} value={form.telefono} onChange={(e) => { setForm({ ...form, telefono: soloDigitos(e.target.value, 9), otraOportunidad: false }); setDupApi(null); }} placeholder="9XXXXXXXX" /></Campo>
           {/* Aviso de celular repetido */}
@@ -372,15 +396,15 @@ export default function Leads() {
           <Campo etiqueta="Canal de la consulta" error={err.canal}><select id="lead-canal" className="field-input" value={form.canal} onChange={set("canal")}><option value="">Elige el canal</option>{CANALES.map((c) => <option key={c}>{c}</option>)}</select></Campo>
           <Campo etiqueta="Modelo consultado" error={err.modelo}><select id="lead-modelo" className="field-input" value={form.modelo} onChange={(e) => setForm({ ...form, modelo: e.target.value, color: "" })}><option value="">{nuevoReal && !modelosLead.length ? "Cargando modelos…" : "Elige el modelo"}</option>{(nuevoReal ? modelosLead : modelos).map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select></Campo>
           <Campo etiqueta="Sede de interés" error={err.sede}><select id="lead-sede" className="field-input" value={form.sede} onChange={set("sede")}>{[...new Set([...(nuevoReal ? sedesLead : SEDES_ATENCION), ...(form.sede ? [form.sede] : [])])].map((c) => <option key={c}>{c}</option>)}</select></Campo>
-          <Campo etiqueta="Responsable" error={err.responsable}>{nuevoReal
+          {!(nuevoReal && repartoActivo) && <Campo etiqueta="Responsable" error={err.responsable}>{nuevoReal
             ? <select id="lead-responsable" className="field-input" value={form.codusu} onChange={(e) => setForm({ ...form, codusu: e.target.value, responsable: responsablesApi.find((r) => r.codusu === e.target.value)?.nombre || "" })}>
                 {!responsablesApi.length && <option value="">Sin responsables disponibles</option>}
                 {responsablesApi.map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}{r.rol && r.rol !== "Vendedor" ? ` (${r.rol})` : ""}</option>)}
               </select>
-            : <select id="lead-responsable" className="field-input" value={form.responsable} onChange={set("responsable")}>{[...new Set([SIN, ...vendedores.map((v) => v.nombre), ...(form.responsable ? [form.responsable] : [])])].map((n) => <option key={n}>{n}</option>)}</select>}</Campo>
+            : <select id="lead-responsable" className="field-input" value={form.responsable} onChange={set("responsable")}>{[...new Set([SIN, ...vendedores.map((v) => v.nombre), ...(form.responsable ? [form.responsable] : [])])].map((n) => <option key={n}>{n}</option>)}</select>}</Campo>}
           {modal?.lead && <Campo etiqueta="Estado"><select className="field-input" value={form.estado} onChange={set("estado")}>{ESTADOS_LEAD.map((c) => <option key={c}>{c}</option>)}</select></Campo>}
           <Campo etiqueta="Color de interés"><select id="lead-color" className="field-input" value={form.color} onChange={set("color")} disabled={!modeloForm}><option value="">{modeloForm ? "Cualquiera" : "Elige primero el modelo"}</option>{coloresDe(modeloForm).map((c) => <option key={c}>{c}</option>)}</select></Campo>
-          {nuevoReal && <Campo etiqueta="Primer contacto" error={err.proximo}><input id="lead-proximo" type="date" className="field-input" min={hoy} value={form.proximo} onChange={set("proximo")} /></Campo>}
+          {nuevoReal && !repartoActivo && <Campo etiqueta="Primer contacto" error={err.proximo}><input id="lead-proximo" type="date" className="field-input" min={hoy} value={form.proximo} onChange={set("proximo")} /></Campo>}
           <Campo etiqueta="Notas" error={err.nota} className="sm:col-span-2"><textarea className="field-input" rows={2} maxLength={520} value={form.nota} onChange={set("nota")} placeholder="Qué preguntó, cuándo prefiere que lo llamen…" /></Campo>
           {!modal?.lead && !MODO_REAL && (
             form.responsable === SIN

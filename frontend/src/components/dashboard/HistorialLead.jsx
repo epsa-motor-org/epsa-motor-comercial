@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { historialLeadApi, ultimasActualizacionesApi } from "../../lib/api";
 import { esAvance, textoTipo } from "../../lib/avances";
+import { textoDetalleHistorial } from "../../lib/reparto";
 import { mensajeError } from "../../lib/errores";
 import { useConsultaCentral } from "../../servicios/central";
 import { Aviso, Modal } from "../ui";
@@ -24,7 +25,7 @@ export function useActualizaciones() {
 // Celda «Última actualización»: fecha y hora, qué cambió y quién; al pulsarla se abre el historial
 export function UltimaActualizacion({ act, respaldo, onAbrir }) {
   const fecha = act?.fecha || respaldo?.fecha;
-  const detalle = act?.detalle || respaldo?.detalle;
+  const detalle = textoDetalleHistorial(act?.detalle || respaldo?.detalle);
   const usuario = act ? act.usuario : respaldo?.usuario;
   return (
     <button type="button" onClick={onAbrir} className="group block w-full min-w-0 rounded-lg px-2 py-1 -mx-2 text-left hover:bg-slate-50 dark:hover:bg-white/5" title="Ver el historial completo" data-ultima-actualizacion>
@@ -64,7 +65,7 @@ export function ModalHistorialLead({ lead, respaldo = [], onClose }) {
           <div className="mb-4 rounded-xl bg-marino-50 px-4 py-3 dark:bg-white/10">
             <p className="text-[12.5px] font-semibold text-marino-700 dark:text-white/80">Última actualización</p>
             <p className="text-[14px] font-semibold text-marino dark:text-white">{fechaCompleta(ultima.fecha)}{ultima.usuario ? ` · ${ultima.usuario}` : " · Web"}</p>
-            {ultima.detalle && <p className="text-[13px] text-slate-600 dark:text-slate-300">{ultima.detalle}</p>}
+            {ultima.detalle && <p className="text-[13px] text-slate-600 dark:text-slate-300">{textoDetalleHistorial(ultima.detalle)}</p>}
           </div>
         )}
         {estado.cargando && <p className="text-[13.5px] text-slate-500">Cargando el historial…</p>}
@@ -88,7 +89,7 @@ export function ModalHistorialLead({ lead, respaldo = [], onClose }) {
                 <b className="text-marino dark:text-white">{textoTipo(h.tipo)}</b>
                 {h.estadoNuevo && h.estadoAnterior && <Pill tono="marino">{estadoTexto(h.estadoAnterior)} → {estadoTexto(h.estadoNuevo)}</Pill>}
               </p>
-              {h.detalle && <p className="mt-0.5 whitespace-pre-line text-[13.5px] text-slate-600 dark:text-slate-300">{h.detalle}</p>}
+              {h.detalle && <p className="mt-0.5 whitespace-pre-line text-[13.5px] text-slate-600 dark:text-slate-300">{textoDetalleHistorial(h.detalle)}</p>}
               {h.proximo && <p className="mt-0.5 text-[12.5px] text-slate-500">Próximo contacto: {fechaCompleta(h.proximo)}</p>}
             </li>
           ))}
