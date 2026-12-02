@@ -192,5 +192,5 @@ jobs:
           LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
-          curl -fsSI "$LIVE_URL" | head -n 5
-          curl -fsS "${LIVE_URL}/api/modelos" | head -c 160
+          curl -fsS -o /dev/null -w "WEB=%{http_code}\n" "$LIVE_URL"
+          curl -fsS -o /dev/null -w "API_MODELOS=%{http_code}\n" "${LIVE_URL}/api/modelos"
