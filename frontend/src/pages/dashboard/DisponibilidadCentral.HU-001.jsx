@@ -17,7 +17,7 @@ import { sePuedeVender } from "../../servicios/ventaCentral";
 import { ETAPAS_FILTRO_CENTRAL as ETAPAS_FILTRO, FILTRO_INICIAL, GRUPOS_LUGAR_API, TONO_COMERCIAL, contar, filtrarUnidades, modelosDeUnidades, techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
 import ModeloImg from "../../components/ModeloImg";
 import MotoIllustration from "../../components/MotoIllustration";
-import { FilterBar, FilterSelect, PageHeader, SearchInput, StatusStrip, Tabla, btnMini } from "../../components/ui";
+import { Card, FilterBar, FilterSelect, PageHeader, SearchInput, StatusStrip, Tabla, btnMini } from "../../components/ui";
 import { ColorPunto, EstadoConexion, Pestanas, Pill } from "../../components/dashboard/Sprint2";
 import { AvisoConexion, nombreUnidad, sinApi, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, TextoTecho, TextoUbicacion, capital } from "../../components/dashboard/Central";
 
