@@ -274,7 +274,7 @@ export default function ModelosAdmin() {
 
   return (
     <div>
-      <PageHeader titulo="Modelos" subtitulo="Catálogo sincronizado con la web." ayuda="Los modelos, precios, fichas y fotos que edites o publiques aquí se actualizan de inmediato en epsamotor.com.pe.">
+      <PageHeader titulo="Modelos" ayuda="Los modelos, precios, fichas y fotos publicados aquí se sincronizan al instante con epsamotor.com.pe.">
         {MODO_REAL && <BarraActualizacion consulta={consulta} />}
         {enBase && <button className="btn btn-secondary !py-2.5" onClick={() => setTorito(true)} disabled={!admin} data-abrir-torito>Traer información de torito.pe</button>}
         {editar && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)} disabled={MODO_REAL && !admin}>+ Nuevo modelo</button>}

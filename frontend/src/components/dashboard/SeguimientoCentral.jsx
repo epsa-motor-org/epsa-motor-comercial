@@ -121,7 +121,7 @@ export default function SeguimientoCentral() {
 
   return (
     <div data-seguimiento-central>
-      <PageHeader titulo="Seguimiento" subtitulo={gestiona ? "Avances y próximos contactos del equipo." : "Tus contactos y recordatorios pendientes."} ayuda={gestiona ? "Muestra en vivo los avances comerciales y fechas de próximo contacto registrados por cada vendedor." : "Registra cada llamada, WhatsApp o visita y programa el siguiente contacto."} />
+      <PageHeader titulo="Seguimiento" ayuda={gestiona ? "Avances comerciales y próximos contactos del equipo en vivo." : "Registra cada contacto y programa el siguiente seguimiento."} />
       <AvisoConexion consulta={consulta} que="los interesados" />
 
       {/* Indicadores */}
@@ -169,7 +169,6 @@ export default function SeguimientoCentral() {
           </ul>
         </Card>
       )}
-      <p className="mt-3 text-[12.5px] text-slate-400">Los interesados se asignan o transfieren en Leads.</p>
 
       <ModalContacto lead={registrar?.lead} venta={registrar?.venta} onClose={() => setRegistrar(null)} onHecho={() => { consulta.refrescar(true); ventas.refrescar(true); actualizaciones.refrescar(true); }} />
       <ModalHistorialLead lead={historial} respaldo={historial?.historial || []} onClose={() => setHistorial(null)} />

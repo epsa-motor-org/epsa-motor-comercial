@@ -96,14 +96,12 @@ export function ModalAvancePreparacion({ datos, onClose, onHecho }) {
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-[12px] text-slate-400">El aviso del taller no mueve la moto ni da por hecho el recojo: el traslado se registra en Movimientos.</p>
           </fieldset>
         )}
         <Campo etiqueta={retrocede ? "Por qué vuelve atrás (obligatorio)" : "Observación (opcional)"} ayuda={etapa === "Techo" && /deportiv/i.test(t.configuracion || "") ? "Si lleva accesorios (cámara de retroceso, sonido…), anótalos aquí." : ""}>
           <textarea className="field-input" rows={3} maxLength={520} value={obs} onChange={(e) => setObs(e.target.value)} data-prep-obs />
         </Campo>
         {err && <Aviso tipo="error">{err}</Aviso>}
-        <p className="text-[12px] text-slate-400">Se guarda con tu usuario, fecha y hora. No cambia la ubicación ni la situación comercial de la moto.</p>
       </form>
     </Modal>
   );
@@ -131,8 +129,7 @@ export function PreparacionUnidadCard({ unidad, gestiona, onCambio, entrega = nu
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-marino dark:text-white">Preparación</h2>
-          <p className="text-[13px] text-slate-500">La moto se vende con o sin techo. Si se le configura un techo, aquí se registra su armado hasta que quede instalado.</p>
-        </div>
+            </div>
         {po && <span data-etapa-preparacion-card={e.etapa}><Pill tono={e.tono}>{e.etapa}</Pill></span>}
       </div>
       {consulta.error && !po && <div className="mt-3"><Aviso tipo="error">No se pudo cargar la preparación: {mensajeError(consulta.error)}</Aviso></div>}
@@ -151,7 +148,7 @@ export function PreparacionUnidadCard({ unidad, gestiona, onCambio, entrega = nu
           <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-etapa="Armado" data-armado={po.armado || ""}>
             <div className="min-w-0">
               <p className="text-[14px] font-semibold text-marino dark:text-white">2. Armado</p>
-              <p className="text-[12.5px] text-slate-500">{armada ? "Armado terminado." : "Armado pendiente. Regístralo cuando la moto quede armada: se necesita para entregarla armada."}</p>
+              <p className="text-[12.5px] text-slate-500">{armada ? "Armado terminado." : "Armado pendiente."}</p>
             </div>
             {gestiona && (armada
               ? <button className="btn btn-secondary !px-3 !py-1.5 text-[13px]" onClick={() => abrir("Armado", "Pendiente")} data-corregir-armado>Corregir armado</button>
@@ -163,7 +160,6 @@ export function PreparacionUnidadCard({ unidad, gestiona, onCambio, entrega = nu
           </li>
         </ol>
         {po.ultimaActualizacion && <p className="mt-2 text-[12px] text-slate-400">Última actualización: {fechaCompleta(po.ultimaActualizacion)}{po.actualizadoPor?.nombre ? `, ${po.actualizadoPor.nombre}` : ""}</p>}
-        {!gestiona && <p className="mt-2 text-[12.5px] text-slate-400">Solo gerencia y administración registran el armado y el techo.</p>}
         <div className="mt-5">
           <h3 className="text-[13.5px] font-semibold text-marino dark:text-white">Historial de preparación</h3>
           {historial.length === 0 ? <p className="mt-1 text-[13px] text-slate-400">Aún no se registraron avances.</p> : (

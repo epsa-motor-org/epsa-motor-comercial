@@ -30,14 +30,14 @@ export default function FacturasRecibidas() {
   if (!MODO_REAL) {
     return (
       <div>
-        <PageHeader titulo="Facturas recibidas" subtitulo="Importación automática de facturas Crosland." ayuda="Las facturas enviadas al correo se procesan automáticamente creando la compra y sus unidades en Almacén Crosland Ancón." />
+        <PageHeader titulo="Facturas recibidas" ayuda="Importación automática de facturas Crosland por correo (cada 5 min) o carga manual XML." />
         <Aviso>Aquí aparecen las facturas que llegan al correo de compras. En la vista de ejemplo no hay correos que leer.</Aviso>
       </div>
     );
   }
   return (
     <div data-hu030>
-      <PageHeader titulo="Facturas recibidas" subtitulo="Importación automática de facturas Crosland." ayuda="Cada 5 minutos se leen las facturas del correo para registrar la compra y sus motos en Almacén Crosland Ancón. También puedes subir una factura XML/PDF manualmente." />
+      <PageHeader titulo="Facturas recibidas" ayuda="Importación automática de facturas Crosland por correo (cada 5 min) o carga manual XML." />
       <div className="mb-5">
         <Pestanas etiqueta="Secciones" valor={pestana} onCambio={cambiar} opciones={[
           { id: "facturas", label: "Facturas" }, { id: "correos", label: "Correos recibidos" }, { id: "subir", label: "Subir factura" }, { id: "codigos", label: "Códigos de Crosland" },
@@ -69,7 +69,7 @@ function Facturas() {
     <div data-facturas>
       <AvisoConexion consulta={consulta} que="las facturas" />
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat etiqueta="Facturas" valor={consulta.data ? docs.length : "—"} nota="Del correo y del panel" />
+        <Stat etiqueta="Facturas" valor={consulta.data ? docs.length : "—"} nota="Total" />
         <Stat etiqueta="Importadas" valor={consulta.data ? docs.filter((d) => d.estado === "Importado").length : "—"} tono="verde" />
         <Stat etiqueta="Por revisar" valor={consulta.data ? porRevisar : "—"} tono={porRevisar ? "ambar" : "marino"} nota="Líneas o motos que no entraron" />
         <Stat etiqueta="Motos ingresadas" valor={consulta.data ? docs.reduce((s, d) => s + Number(d.motosIngresadas || 0), 0) : "—"} nota="Quedan en Almacén Crosland Ancón" />
@@ -205,7 +205,7 @@ function SubirFactura() {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" data-subir-factura>
       <Card>
         <p className="font-semibold text-marino dark:text-white">Archivo de la factura</p>
-        <p className="mb-4 text-[13px] text-slate-500">Sube el XML que Crosland envía con la factura: de ahí se leen los modelos, motores, chasis y cantidades.</p>
+        <p className="mb-4 text-[13px] text-slate-500 dark:text-slate-400">Adjunta el XML de Crosland (y PDF opcional).</p>
         <div className="space-y-4">
           <Campo etiqueta="XML de la factura"><input id="fac-xml" type="file" accept=".xml,text/xml,application/xml" className="field-input" onChange={(e) => revisar(e.target.files?.[0] || null)} /></Campo>
           {revision.estado === "leyendo" && <Aviso>Leyendo la factura…</Aviso>}
@@ -216,7 +216,7 @@ function SubirFactura() {
           <button className="btn btn-primary w-full !py-2.5" disabled={registrando || revision.estado !== "listo" || !revision.lectura.validacion.valido || Boolean(resultado)} onClick={registrar} data-registrar-factura>
             {registrando ? "Registrando…" : "Registrar factura"}
           </button>
-          <p className="text-[12.5px] text-slate-400">Si la factura ya estaba registrada, no se duplica: se vuelve a procesar solo lo pendiente.</p>
+          
         </div>
       </Card>
 
@@ -268,7 +268,7 @@ function SubirFactura() {
             </div>
           </Card>
         )}
-        {!doc && revision.estado !== "leyendo" && <Vacio titulo="Elige el XML de la factura" texto="Verás qué motos trae, sus motores y chasis, y qué líneas son accesorios, antes de registrarla." />}
+        {!doc && revision.estado !== "leyendo" && <Vacio titulo="Elige el XML de la factura" texto="Podrás revisar las motos y series antes de confirmar." />}
       </div>
     </div>
   );
@@ -296,7 +296,7 @@ function CodigosCrosland({ codigoInicial }) {
     <div data-codigos-crosland>
       <AvisoConexion consulta={consulta} que="los códigos" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-[13.5px] text-slate-500">Cada línea de la factura trae un código de producto de Crosland. Aquí se indica a qué modelo corresponde cada código de moto, o si es un accesorio (aceite, bonificación) que no entra al inventario.</p>
+        <p className="text-[13px] text-slate-500 dark:text-slate-400">Equivalencias entre códigos SKU de Crosland y modelos de EPSA.</p>
         <button className="btn btn-primary !py-2.5" onClick={() => setEditar({ codigo: "", clasificacion: "Vehiculo", codmod: "", observacion: "" })} data-nuevo-codigo>+ Asignar código</button>
       </div>
       {consulta.data && lista.length === 0 ? <Vacio titulo="Todavía no hay códigos asignados" /> : consulta.data && (

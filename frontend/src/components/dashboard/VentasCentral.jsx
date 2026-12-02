@@ -15,7 +15,7 @@ import { ubicacionDe } from "../../servicios/inventarioCentral";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { formatoDia } from "../../lib/validar";
-import { Aviso, Campo, Card, Modal, PageHeader, Tabla, Vacio, btnMini } from "../ui";
+import { Aviso, Campo, FilterBar, Modal, PageHeader, SearchInput, Tabla, Vacio, btnMini } from "../ui";
 import { AvisoConexion, BarraActualizacion, ColorUnidad, Paginador, PillComercial, sinApi } from "./Central";
 import SeccionPendiente from "./SeccionPendiente";
 import VenderMotoCentral from "./VenderCentral";
@@ -47,22 +47,17 @@ export default function VentasCentral() {
 
   return (
     <div data-ventas-central>
-      <PageHeader titulo="Ventas a clientes" subtitulo="Ventas registradas, pagos y saldos." ayuda="Muestra comprador, unidad, total con techo, monto recibido y saldo pendiente. Las ventas canceladas se conservan marcadas para trazabilidad y no suman en los indicadores vigentes.">
+      <PageHeader titulo="Ventas a clientes" ayuda="Ventas registradas, pagos, saldos y trazabilidad de cancelaciones.">
         <Link to="/admin/pedidos" className="btn btn-secondary !py-2.5">Pedidos sin unidad</Link>
         {registra && <button className="btn btn-primary !py-2.5" onClick={() => setEligiendo(true)} data-registrar-venta>+ Registrar venta</button>}
       </PageHeader>
       <AvisoConexion consulta={consulta} que="las ventas" />
 
-      <Card className="mb-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="sm:col-span-2">
-            <label className="field-label" htmlFor="ven-buscar">Buscar</label>
-            <input id="ven-buscar" className="field-input" value={texto} maxLength={V.MAX_BUSQUEDA_VENTAS} onChange={(e) => setTexto(e.target.value)} placeholder="Comprador, celular, motor, chasis o comprobante" data-buscar-ventas />
-          </div>
-          <div className="flex items-end gap-3 lg:col-span-2"><BarraActualizacion consulta={consulta} /></div>
-        </div>
-        {d && <p className="mt-3 text-[13px] text-slate-500" data-total-ventas={d.total}>{q ? `${d.total} venta${d.total === 1 ? "" : "s"} con «${q}»` : `${d.total} venta${d.total === 1 ? "" : "s"} registrada${d.total === 1 ? "" : "s"}`}</p>}
-      </Card>
+      <FilterBar hayFiltro={Boolean(texto)} onLimpiar={() => setTexto("")}>
+        <SearchInput id="ven-buscar" value={texto} maxLength={V.MAX_BUSQUEDA_VENTAS} onChange={setTexto} placeholder="Buscar comprador, celular, motor, chasis o comprobante…" className="min-w-[240px] flex-1" data-buscar-ventas />
+        {d && <span className="cifra px-2 text-[12.5px] font-medium text-slate-400" data-total-ventas={d.total}>{d.total} venta{d.total === 1 ? "" : "s"}</span>}
+        <BarraActualizacion consulta={consulta} />
+      </FilterBar>
 
       {consulta.error && !d && <Aviso tipo="error">No se pudieron cargar las ventas: {mensajeError(consulta.error)}</Aviso>}
       {!d && !consulta.error && <p className="text-[13.5px] text-slate-500">Cargando las ventas…</p>}
@@ -122,7 +117,7 @@ function ElegirMoto({ onClose, onElegir }) {
     <Modal abierto onClose={onClose} titulo="Registrar venta" ancho="max-w-xl" sinAvisoCambios confirmarGuardar={false}
       pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button className="btn btn-primary !py-2" disabled={!elegida} onClick={() => onElegir(elegida)} data-continuar-venta>Continuar</button></>}>
       <div className="space-y-4" data-elegir-moto-venta>
-        <p className="text-[13.5px] text-slate-600 dark:text-slate-300">Elige la moto que se vende. Solo aparecen motos identificadas (motor y chasis) libres o separadas: una moto separada se vende a nombre del comprador de su separación.</p>
+        <p className="text-[13px] text-slate-500 dark:text-slate-400">Selecciona una unidad libre o separada.</p>
         <Campo etiqueta="Buscar la moto" ayuda="Motor, chasis, modelo o color">
           <input id="ven-buscar-moto" className="field-input" value={texto} maxLength={100} autoComplete="off" onChange={(e) => setTexto(e.target.value)} placeholder="Ej. EPSA-TEST o el número de chasis" />
         </Campo>

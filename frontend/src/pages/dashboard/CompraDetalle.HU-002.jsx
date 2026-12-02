@@ -303,8 +303,7 @@ export default function CompraDetalle() {
             <div className="rounded-lg bg-marino-50 p-3 dark:bg-white/5"><dt className="text-slate-400">Compradas</dt><dd className="text-xl font-bold text-marino dark:text-white">{compra.cancom}</dd></div>
             <div className="rounded-lg bg-marino-50 p-3 dark:bg-white/5"><dt className="text-slate-400">Por identificar</dt><dd className="text-xl font-bold text-acento">{compra.cantidad_pendiente}</dd></div>
           </dl>
-          <p className="mt-3 text-[12.5px] text-slate-500">Identificar no confirma la recepción física, la ubicación ni la disponibilidad para la venta.</p>
-        </Card>
+            </Card>
 
         <Card className="xl:col-span-2">
           <h2 className="font-bold text-marino dark:text-white">1 · Factura recibida de Crosland</h2>
@@ -387,7 +386,7 @@ export default function CompraDetalle() {
           {MODO_REAL && gestiona && !automatica && !tieneFactura && (
             <form onSubmit={guardarPedido} className="mt-5 rounded-xl border border-dashed border-slate-300 p-4 dark:border-white/15" noValidate data-pedido-asiri>
               <p className="text-[13.5px] font-semibold text-marino dark:text-white">N° de pedido de Asiri (opcional)</p>
-              <p className="mt-0.5 text-[12.5px] text-slate-500">Si la factura llega por correo con este mismo pedido y la misma cantidad, completa esta compra en lugar de crear otra.</p>
+              <p className="mt-0.5 text-[12px] text-slate-400">Vincula automáticamente la factura cuando llegue por correo.</p>
               <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                 <input id="compra-pedido" className="field-input sm:max-w-xs" maxLength={40} value={pedido} onChange={(e) => { setPedido(e.target.value.replace(/\s/g, "")); setPedidoErr(""); }} placeholder="0002010750" />
                 <button className="btn btn-secondary !py-2.5" disabled={guardandoPedido}>{guardandoPedido ? "Guardando…" : pedido.trim() ? "Guardar pedido" : "Quitar pedido"}</button>
@@ -401,7 +400,7 @@ export default function CompraDetalle() {
       {/* Identificación de unidades */}
       <Card className="mt-6">
         <h2 className="font-bold text-marino dark:text-white">2 · Identificar unidades (motor y chasis)</h2>
-        {completa ? <p className="mt-2 text-[14px] text-emerald-700">{MODO_REAL ? `✓ Todas las unidades de esta compra están identificadas${automatica ? " desde el XML de la factura" : ""} y ya figuran en el inventario central. Su ubicación, preparación y situación comercial se registran por separado.` : "✓ Todas las unidades de esta compra están identificadas. Continúa en Inventario: recíbelas y libéralas para que la web muestre stock."}</p>
+        {completa ? <p className="mt-2 text-[14px] text-emerald-700">{MODO_REAL ? `✓ Todas las unidades están identificadas${automatica ? " desde el XML" : ""} y registradas en Inventario.` : "✓ Todas las unidades de esta compra están identificadas. Continúa en Inventario: recíbelas y libéralas para que la web muestre stock."}</p>
           : !tieneFactura ? <p className="mt-2 text-[14px] text-slate-500">Registra primero la factura para identificar unidades.</p>
           : bloqueada ? <div className="mt-3"><Aviso tipo="error">La cantidad de la factura no coincide con la compra. La identificación queda bloqueada hasta que la gerencia revise el dato.</Aviso></div>
           : !gestiona ? <p className="mt-2 text-[14px] text-slate-500">Solo gerente y administradora identifican unidades.</p> : (

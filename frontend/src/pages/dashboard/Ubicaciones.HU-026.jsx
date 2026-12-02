@@ -135,7 +135,7 @@ export default function Ubicaciones() {
 
   return (
     <div>
-      <PageHeader titulo="Ubicaciones" subtitulo="Sedes, almacenes y talleres autorizados." ayuda="Las sedes activas se muestran automáticamente en la web pública con sus horarios, direcciones y teléfonos.">
+      <PageHeader titulo="Ubicaciones" ayuda="Sedes, almacenes y talleres. Las sedes activas se muestran en la web pública.">
         <EstadoConexion hu="EMT-97" />
         {MODO_REAL && <button className="btn btn-secondary !py-2.5" onClick={cargar}>Actualizar</button>}
         {gestiona && <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Nueva ubicación</button>}
@@ -171,8 +171,6 @@ export default function Ubicaciones() {
           ))}
         </Tabla>
       )}
-      {!gestiona && <p className="mt-3 text-[12.5px] text-slate-400">Solo gerencia y administración crean, editan o desactivan ubicaciones. Tu rol puede consultarlas.</p>}
-      {MODO_REAL && <p className="mt-3 text-[12.5px] text-slate-400">Las ubicaciones no se eliminan: se desactivan.</p>}
 
       {/* Nueva / editar ubicación */}
       <Modal abierto={!!modal} onClose={() => setModal(null)} titulo={modal?.u ? `Editar ${modal.u.nombre}` : "Nueva ubicación"} ancho="max-w-2xl"
@@ -190,7 +188,7 @@ export default function Ubicaciones() {
             <Campo etiqueta="Horario de atención" error={err.horario}><input className="field-input" maxLength={150} value={f.horario} onChange={set("horario")} /></Campo>
             <Campo etiqueta="Nota de horario" error={err.horarioNota}><input className="field-input" maxLength={150} value={f.horarioNota} onChange={set("horarioNota")} /></Campo>
             <Campo etiqueta="Correo" error={err.correo} className="sm:col-span-2"><input type="email" className="field-input" value={f.correo} onChange={set("correo")} /></Campo>
-            <div className="sm:col-span-2"><Aviso>Horario, teléfono y correo se publican en la página <b>Sedes y sucursales</b>. Se actualizan al instante.</Aviso></div>
+            <div className="sm:col-span-2"><p className="text-[12px] text-slate-400">Los datos de sedes activas se publican al instante en la web.</p></div>
           </>}
         </form>
       </Modal>

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
 import { asignarLeadApi, leadsCentralApi, responsablesApi, sinRespuesta, useConsultaCentral } from "../../servicios/central";
-import { Aviso, Campo, Card, Modal, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
+import { Aviso, Campo, FilterBar, FilterSelect, Modal, SearchInput, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
 import { Pill } from "./Sprint2";
 import { ETIQUETA_ESTADO, ModalContacto } from "./SeguimientoCentral";
 import { AvisoConexion, BarraActualizacion, Paginador, capital, fechaCompleta } from "./Central";
@@ -56,28 +56,29 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
     <div data-hu015>
       {sinLista ? <RecienRegistrados recientes={recientes} endpoint={consulta.error.detalle.endpoint} /> : <AvisoConexion consulta={consulta} que="los interesados" />}
       {!sinLista && <>
-      {!gestiona && <div className="mb-4"><Aviso>Ves los interesados que tienes asignados. La gerencia y la administración los asignan o transfieren.</Aviso></div>}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat etiqueta={gestiona ? "Interesados" : "Mis interesados"} valor={datos ? filtrados.length : "—"} nota={hayFiltro ? "Con estos filtros" : "Registrados en total"} />
-        {gestiona ? <Stat etiqueta="Sin responsable" valor={datos ? todos.filter((l) => !l.responsable).length : "—"} tono={todos.some((l) => !l.responsable) ? "ambar" : "marino"} nota="Esperan asignación" />
+        {gestiona ? <Stat etiqueta="Sin responsable" valor={datos ? todos.filter((l) => !l.responsable).length : "—"} tono={todos.some((l) => !l.responsable) ? "ambar" : "marino"} nota="Pendientes" />
           : <Stat etiqueta="Abiertos" valor={todos.filter((l) => ABIERTOS.includes(l.estlea)).length} />}
-        <Stat etiqueta="Abiertos" valor={datos ? todos.filter((l) => ABIERTOS.includes(l.estlea)).length : "—"} nota="Nuevos, contactados o en seguimiento" />
+        <Stat etiqueta="Abiertos" valor={datos ? todos.filter((l) => ABIERTOS.includes(l.estlea)).length : "—"} nota="En proceso" />
         <Stat etiqueta="Registrados hoy" valor={todos.filter((l) => l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy).length} />
       </div>
 
-      <Card className="mb-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="sm:col-span-2"><label className="field-label" htmlFor="lc-buscar">Buscar</label><input id="lc-buscar" className="field-input" value={texto} maxLength={100} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o celular" /></div>
-          <div><label className="field-label" htmlFor="lc-estado">Etapa</label><select id="lc-estado" className="field-input" value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}><option value="">Todas</option>{ESTADOS.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO[e] || e}</option>)}</select></div>
-          {gestiona && <div><label className="field-label" htmlFor="lc-resp">Responsable</label>
-            <select id="lc-resp" className="field-input" value={f.sin ? "__sin" : f.responsable} onChange={(e) => setF({ ...f, sin: e.target.value === "__sin", responsable: e.target.value === "__sin" ? "" : e.target.value })}>
-              <option value="">Todos</option><option value="__sin">Sin responsable</option>
-              {(responsables || []).map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}{r.rol !== "Vendedor" ? ` (${r.rol})` : ""}</option>)}
-            </select></div>}
-          <div className="flex items-end gap-3"><BarraActualizacion consulta={consulta} /></div>
-        </div>
-        {hayFiltro && <button className="mt-3 text-[13px] font-semibold text-acento hover:underline" onClick={() => { setF({ estado: "", responsable: "", sin: false }); setTexto(""); }}>Limpiar filtros</button>}
-      </Card>
+      <FilterBar hayFiltro={hayFiltro} onLimpiar={() => { setF({ estado: "", responsable: "", sin: false }); setTexto(""); }}>
+        <SearchInput id="lc-buscar" value={texto} maxLength={100} onChange={setTexto} placeholder="Buscar nombre o celular…" className="min-w-[200px] flex-1" />
+        <FilterSelect id="lc-estado" ariaLabel="Etapa" value={f.estado} onChange={(v) => setF({ ...f, estado: v })}>
+          <option value="">Todas las etapas</option>
+          {ESTADOS.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO[e] || e}</option>)}
+        </FilterSelect>
+        {gestiona && (
+          <FilterSelect id="lc-resp" ariaLabel="Responsable" value={f.sin ? "__sin" : f.responsable} onChange={(v) => setF({ ...f, sin: v === "__sin", responsable: v === "__sin" ? "" : v })}>
+            <option value="">Todos los responsables</option>
+            <option value="__sin">Sin responsable</option>
+            {(responsables || []).map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}{r.rol !== "Vendedor" ? ` (${r.rol})` : ""}</option>)}
+          </FilterSelect>
+        )}
+        <BarraActualizacion consulta={consulta} />
+      </FilterBar>
 
       {datos && filtrados.length === 0 ? <Vacio titulo={hayFiltro ? "No hay interesados con esos filtros" : gestiona ? "Todavía no hay interesados registrados" : "No tienes interesados asignados"} texto={hayFiltro ? "Limpia los filtros o busca con otro dato." : "Regístralos con «Registrar interesado»."} /> : datos && (
         <>
@@ -102,7 +103,6 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
           <Paginador total={filtrados.length} limite={LIMITE} offset={offset} onCambio={setOffset} />
         </>
       )}
-      <p className="mt-3 text-[12.5px] text-slate-400">Asignar no marca al interesado como atendido ni cambia su etapa; no se envían mensajes automáticos.</p>
 
       </>}
       <Modal abierto={!!detalleWeb} onClose={() => setDetalleWeb(null)} titulo="Consulta recibida desde la web">
@@ -175,7 +175,6 @@ function ModalAsignar({ lead: inicial, responsables, abiertosDe, onClose, onHech
         <Campo etiqueta={transferencia ? "Motivo de la transferencia" : "Motivo (opcional)"} error={err.motivo} ayuda={`${largo}/250. Un texto breve; no transcribas conversaciones.`}>
           <input id="asig-motivo" className="field-input" maxLength={270} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={transferencia ? "Ej: vacaciones del vendedor" : ""} />
         </Campo>
-        <p className="text-[12.5px] text-slate-500">No cambia la etapa, el canal ni el número que recibió la consulta, y no envía WhatsApp.</p>
         {aviso && <Aviso tipo={aviso.tipo}>{aviso.t}</Aviso>}
       </form>
     </Modal>
