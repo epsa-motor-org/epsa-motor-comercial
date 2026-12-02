@@ -63,7 +63,8 @@ jobs:
       - name: Compilar produccion (Vite)
         working-directory: frontend
         env:
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && 'https://scydgghoucqlnpyxlczg.supabase.co' || secrets.SUPABASE_STAGING_URL }}
+          SUPABASE_ANON_KEY: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_STAGING_ANON_KEY }}
           API_URL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: npm run build
 
@@ -107,13 +108,25 @@ jobs:
         env:
           VPS_DEPLOY_SSH_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
           ENV_DIR: ${{ github.ref == 'refs/heads/main' && 'prod' || 'staging' }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://scydgghoucqlnpyxlczg.supabase.co' || secrets.SUPABASE_STAGING_URL }}
+          SUPABASE_ANON_KEY: ${{ github.ref == 'refs/heads/main' && secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_STAGING_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ github.ref == 'refs/heads/main' && secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_STAGING_SECRET_KEY }}
           HU030_HMAC_CURRENT_KEY_ID: ${{ secrets.HU030_HMAC_CURRENT_KEY_ID }}
           HU030_HMAC_CURRENT_SECRET: ${{ secrets.HU030_HMAC_CURRENT_SECRET }}
           LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
+
+          # Guardia de aislamiento: Staging nunca puede apuntar a la BD de Produccion
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "ERROR: Faltan secretos de Supabase para entorno ${ENV_DIR}" >&2
+            exit 1
+          fi
+          if [ "$ENV_DIR" = "staging" ] && printf '%s' "$SUPABASE_URL" | grep -q 'scydgghoucqlnpyxlczg'; then
+            echo "ERROR: Staging intento apuntar a la BD de Produccion" >&2
+            exit 1
+          fi
+
           install -d -m 700 ~/.ssh
           printf '%s\n' "$VPS_DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
@@ -125,7 +138,7 @@ jobs:
           {
             printf 'NODE_ENV=production\n'
             printf 'PORT=3000\n'
-            printf 'SUPABASE_URL=https://scydgghoucqlnpyxlczg.supabase.co\n'
+            printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
             printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY"
             printf 'SUPABASE_SECRET_KEY=%s\n' "$SUPABASE_SECRET_KEY"
             if [ -n "$HU030_HMAC_CURRENT_KEY_ID" ]; then
