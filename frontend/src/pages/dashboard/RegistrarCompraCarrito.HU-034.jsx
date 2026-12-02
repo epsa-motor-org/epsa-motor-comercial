@@ -25,7 +25,7 @@ const motos = (n) => `${n} moto${Number(n) === 1 ? "" : "s"}`;
 
 export default function RegistrarCompraCarrito() {
   const { publicos } = useApp();
-  const { puede, user } = useAuth();
+  const { puede } = useAuth();
   const toast = useToast(); const confirmar = useConfirm();
   const intento = useIntento();
   const [proveedores, setProveedores] = useState(null); const [faltaSql, setFaltaSql] = useState(false);
@@ -152,7 +152,7 @@ export default function RegistrarCompraCarrito() {
 
   return (
     <div data-carrito>
-      <PageHeader titulo="Registrar compra a proveedor" subtitulo="Elige el proveedor y agrega cada modelo con su color y cantidad. Al registrar, cada modelo y color queda como una compra «Pendiente de factura».">
+      <PageHeader titulo="Registrar compra" ayuda="Cada modelo y color agregado se registra como compra pendiente de factura.">
         <Link to="/admin/compras" className="btn btn-secondary !py-2.5">← Compras</Link>
       </PageHeader>
       {faltaSql && <div className="mb-5"><Aviso tipo="aviso">Para registrar compras así falta ejecutar en Supabase el SQL de mejoras finales (docs/supabase-sprint2-final.sql).</Aviso></div>}
@@ -276,7 +276,7 @@ export default function RegistrarCompraCarrito() {
             <button id="carrito-registrar" type="button" className="btn btn-acento mt-4 w-full !py-3.5 text-[15px] shadow-lg shadow-acento/25" disabled={enviando || faltaSql} onClick={registrar}>
               {enviando ? "Registrando…" : `Registrar compra${total ? ` · ${motos(total)}` : ""}`}
             </button>
-            <p className="mt-3 text-[12px] text-slate-500">Cada compra queda «Pendiente de factura» a nombre de {user?.nombre || "tu usuario"}, con fecha y hora automáticas. Al registrar su factura, la cantidad de motos ya viene puesta.</p>
+            
           </Card>
         </aside>
       </div>

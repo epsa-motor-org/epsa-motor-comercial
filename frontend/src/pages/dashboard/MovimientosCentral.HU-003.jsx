@@ -53,7 +53,7 @@ export default function MovimientosCentral() {
   // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
   if (sinApi(enCurso)) return (
     <div>
-      <PageHeader titulo="Movimientos" subtitulo="Traslados entre almacén, talleres y sedes." ayuda="Cada traslado registra origen, destino, autor, fecha/hora y confirmación de llegada en el historial de la unidad." />
+      <PageHeader titulo="Movimientos" ayuda="Traslados entre almacén, talleres y sedes con confirmación de llegada." />
       <AvisoConexion consulta={enCurso} que="los movimientos" />
       <div className="mt-5"><AbrirPorNumero texto="Mientras tanto, cada moto registra y muestra sus movimientos en su ficha. Ábrela desde su compra." /></div>
     </div>
@@ -61,7 +61,7 @@ export default function MovimientosCentral() {
 
   return (
     <div>
-      <PageHeader titulo="Movimientos" subtitulo="Traslados entre almacén, talleres y sedes." ayuda="Cada traslado registra origen, destino, autor, fecha/hora y confirmación de llegada en el historial de la unidad.">
+      <PageHeader titulo="Movimientos" ayuda="Traslados entre almacén, talleres y sedes con confirmación de llegada.">
         <EstadoConexion hu="HU-003" consulta={enCurso} />
         <BarraActualizacion consulta={enCurso} />
         {gestiona && <button id="btn-nuevo-traslado" className="btn btn-primary !py-2.5" onClick={() => setModal({ tipo: "traslado" })} disabled={!inventario.data}>Registrar traslado</button>}
@@ -70,10 +70,10 @@ export default function MovimientosCentral() {
       {!enCurso.fallo && <AvisoConexion consulta={inventario} que="el inventario" />}
 
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat etiqueta="En tránsito" valor={activosTodos.length} tono={activosTodos.length ? "ambar" : "marino"} nota="Salieron y aún no se confirma la llegada" />
-        <Stat etiqueta="En almacén" valor={enAlmacenTodas.length} nota="En Ancón u otro almacén" />
-        <Stat etiqueta="En sedes" valor={unidades.filter((u) => u.ubicacion?.tipubi === "Sede" && !u.movimiento_activo).length} tono="verde" nota="Listas para mostrarse en tienda" />
-        <Stat etiqueta="Sin ubicación" valor={sinUbicacionTodas.length} tono={sinUbicacionTodas.length ? "rojo" : "marino"} nota="Identificadas a mano, sin ubicación" />
+        <Stat etiqueta="En tránsito" valor={activosTodos.length} tono={activosTodos.length ? "ambar" : "marino"} nota="Por confirmar" />
+        <Stat etiqueta="En almacén" valor={enAlmacenTodas.length} nota="En Ancón" />
+        <Stat etiqueta="En sedes" valor={unidades.filter((u) => u.ubicacion?.tipubi === "Sede" && !u.movimiento_activo).length} tono="verde" nota="En tienda" />
+        <Stat etiqueta="Sin ubicación" valor={sinUbicacionTodas.length} tono={sinUbicacionTodas.length ? "rojo" : "marino"} nota="Sin asignar" />
       </div>
 
       <div className="mb-4">
@@ -189,7 +189,6 @@ export default function MovimientosCentral() {
           </>
         )}
       </>}
-      {!gestiona && <p className="mt-3 text-[12.5px] text-slate-400">Tu rol consulta los movimientos; los registran gerencia y administración.</p>}
 
       <ModalTrasladoCentral abierto={modal?.tipo === "traslado"} unidad={modal?.u} unidades={unidades} ubicaciones={ubicaciones} onClose={() => setModal(null)} onHecho={recargar} onConflicto={recargar} />
       <ModalLlegadaCentral datos={modal?.tipo === "llegada" ? { unidad: unidadDe(modal.m), movimiento: modal.m } : null} onClose={() => setModal(null)} onHecho={recargar} onConflicto={recargar} />

@@ -183,7 +183,7 @@ export function AyudaTooltip({ texto, etiqueta = "Ver reglas y ayuda" }) {
         aria-label={etiqueta}
         title={etiqueta}
         data-ayuda-tooltip
-        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 bg-white text-[12px] font-bold text-slate-500 transition hover:border-marino hover:text-marino focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento dark:border-white/20 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/40 dark:hover:text-white"
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-[11px] font-bold text-slate-400 transition hover:border-marino/40 hover:text-marino focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento dark:border-white/15 dark:bg-white/5 dark:text-slate-400 dark:hover:border-white/35 dark:hover:text-white"
       >
         ?
       </button>
@@ -202,7 +202,7 @@ export function AyudaTooltip({ texto, etiqueta = "Ver reglas y ayuda" }) {
 // Encabezado de página (subtítulo conciso + ayuda opcional en ícono ?)
 export function PageHeader({ titulo, subtitulo, ayuda, children }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <div className="flex items-center gap-2">
           <h1 className="text-2xl font-bold text-marino dark:text-white">{titulo}</h1>
@@ -232,7 +232,7 @@ export function Stat({ etiqueta, valor, nota, tono = "marino" }) {
     <Card>
       <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400">{etiqueta}</p>
       <p className={`cifra mt-1 whitespace-nowrap font-bold tracking-tight ${String(valor).length > 7 ? "text-[1.2rem] min-[380px]:text-2xl" : "text-[1.75rem]"} sm:text-3xl ${col}`}>{valor}</p>
-      {nota && <p className="mt-1 text-[12.5px] text-slate-500">{nota}</p>}
+      {nota && <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">{nota}</p>}
     </Card>
   );
 }
@@ -240,7 +240,7 @@ export function Stat({ etiqueta, valor, nota, tono = "marino" }) {
 // Estado vacío
 export function Vacio({ titulo, texto, children }) {
   return (
-    <div className="rounded-xl2 border-2 border-dashed border-slate-200 bg-slate-50 px-6 py-12 text-center dark:border-white/10 dark:bg-white/5">
+    <div className="rounded-xl2 border-2 border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center dark:border-white/10 dark:bg-white/5">
       <h3 className="text-[16px] font-semibold text-marino dark:text-white">{titulo}</h3>
       {texto && <p className="mx-auto mt-1 max-w-md text-[13.5px] text-slate-500">{texto}</p>}
       {children && <div className="mt-4">{children}</div>}

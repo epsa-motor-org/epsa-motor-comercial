@@ -187,7 +187,6 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
             <div key={k} className="rounded-xl bg-marino-50 p-4 dark:bg-white/5"><p className="text-[12px] text-slate-500">{k}</p><p className="font-semibold text-marino dark:text-white">{v}</p></div>
           ))}
         </div>
-        <p className="mt-3 text-[12.5px] text-slate-500">Tu rol puede consultar la configuración técnica, pero no cambiarla.</p>
       </Card>
     );
   }
@@ -242,7 +241,7 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
   return (
     <Card>
       <h2 className="text-lg font-bold text-marino dark:text-white">Configuración de techo</h2>
-      <p className="text-[13px] text-slate-500">Tipo de techo y proveedor de esta unidad. Su instalación se registra en Preparación.</p>
+      
       {comp && comp.decision !== "Por definir" && <div className="mt-3"><Aviso tipo="info"><span data-techo-elegido-comprador={comp.decision}>{comp.decision === "Con techo" ? `El comprador eligió «${comp.nombre}» en su ${comp.origen === "Venta" ? "venta" : "separación"}. Solo se puede configurar ese techo; al guardarlo queda por instalar en Preparación.` : `El comprador eligió la moto sin techo en su ${comp.origen === "Venta" ? "venta" : "separación"}: no se le configura un techo.`}</span></Aviso></div>}
       {difAcordado && <div className="mt-3"><Aviso tipo="aviso"><span data-techo-diferencia-ficha>{difAcordado}</span></Aviso></div>}
       {ventaCancelada && <div className="mt-3"><Aviso tipo="info"><span data-techo-venta-cancelada={acordadoCancelada}>{`La venta de esta moto se canceló después de entregarla${acordadoCancelada ? ` (techo acordado: ${acordadoCancelada === "Con techo" ? "con techo" : acordadoCancelada.toLowerCase()})` : ""}. No hay un techo por definir; la moto queda bloqueada hasta que el gerente registre su retorno.`}</span></Aviso></div>}

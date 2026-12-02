@@ -59,7 +59,7 @@ export default function InventarioCentral() {
   // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Inventario" subtitulo="Unidades identificadas y estado actual." ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada." />
+      <PageHeader titulo="Inventario" ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada." />
       <AvisoConexion consulta={consulta} que="el inventario central" />
       <div className="mt-5"><AbrirPorNumero texto="Mientras tanto, abre una compra para ver sus motos, o una moto por su número, para consultar su ubicación, sus movimientos y su techo." /></div>
     </div>
@@ -67,7 +67,7 @@ export default function InventarioCentral() {
 
   return (
     <div>
-      <PageHeader titulo="Inventario" subtitulo="Unidades identificadas y estado actual." ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada.">
+      <PageHeader titulo="Inventario" ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada.">
         <EstadoConexion hu="HU-001" consulta={consulta} />
         <BarraActualizacion consulta={consulta} />
         {puede("compras.registrar") && <Link className="btn btn-primary !py-2.5" to="/admin/compras">Compras e identificación</Link>}
@@ -76,10 +76,10 @@ export default function InventarioCentral() {
 
       <div className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-5">
         <Stat etiqueta="Unidades" valor={unidades.length} nota={servidor.codubi || servidor.codmod ? "Con el filtro de ubicación o modelo" : "Identificadas en total"} />
-        <Stat etiqueta="Libres" valor={cuenta((u) => u.comercial === "Libre")} tono="verde" nota="Sin separación ni venta" />
+        <Stat etiqueta="Libres" valor={cuenta((u) => u.comercial === "Libre")} tono="verde" nota="Disponibles" />
         <Stat etiqueta="Listas para entrega" valor={cuenta((u) => u.preparacion?.lista_para_entrega)} tono="verde" />
-        <Stat etiqueta="En tránsito" valor={cuenta((u) => u.movimiento_activo)} tono="ambar" nota="Salieron y falta confirmar la llegada" />
-        <Stat etiqueta="Sin ubicación" valor={cuenta((u) => !u.ubicacion)} tono="rojo" nota="Falta registrar dónde están" />
+        <Stat etiqueta="En tránsito" valor={cuenta((u) => u.movimiento_activo)} tono="ambar" nota="Por confirmar" />
+        <Stat etiqueta="Sin ubicación" valor={cuenta((u) => !u.ubicacion)} tono="rojo" nota="Por asignar" />
       </div>
 
       {/* Filtros */}
@@ -93,7 +93,7 @@ export default function InventarioCentral() {
         <div><label className="field-label" htmlFor="inv-modelo">Modelo</label><select id="inv-modelo" className="field-input" value={servidor.codmod} onChange={(e) => setServidor((s) => ({ ...s, codmod: e.target.value }))}><option value="">Todos los modelos ({todas.length})</option>{modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod} ({m.n})</option>)}</select></div>
         <div><label className="field-label" htmlFor="inv-prep">Preparación</label><select id="inv-prep" className="field-input" value={f.prep} onChange={(e) => cambiar("prep", e.target.value)}><option value="">Todas</option>{ETAPAS_FILTRO_CENTRAL.map((e) => <option key={e}>{e}</option>)}</select></div>
         <div><label className="field-label" htmlFor="inv-comercial">Situación comercial</label><select id="inv-comercial" className="field-input" value={f.comercial} onChange={(e) => cambiar("comercial", e.target.value)}><option value="">Todas</option><option value="Libre">Libres</option><option value="Separada">Separadas</option><option value="Vendida">Vendidas</option></select></div>
-        <label className="flex items-center gap-2 text-[13.5px] font-medium sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[#0e2c52]" checked={sinUbicacion} onChange={(e) => setSinUbicacion(e.target.checked)} />Solo las que no tienen ubicación registrada</label>
+        <label className="flex items-center gap-2 text-[13.5px] font-medium sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[#0e2c52]" checked={sinUbicacion} onChange={(e) => setSinUbicacion(e.target.checked)} />Sin ubicación registrada</label>
         <div className="flex items-end lg:col-span-4 lg:justify-end"><button className="pb-2 text-[13px] font-semibold text-acento hover:underline" onClick={limpiar}>Limpiar filtros</button></div>
       </Card>
 
@@ -124,7 +124,6 @@ export default function InventarioCentral() {
           )}
         </>
       )}
-      {!gestiona && <p className="mt-3 text-[12.5px] text-slate-400">Tu rol consulta el inventario. Los movimientos y la preparación los registran gerencia y administración.</p>}
 
       <ModalTrasladoCentral abierto={modal?.tipo === "traslado"} unidad={modal?.u} ubicaciones={ubicaciones} onClose={() => setModal(null)} onHecho={recargar} onConflicto={recargar} />
       <ModalUbicacionInicial unidad={modal?.tipo === "inicial" ? modal.u : null} ubicaciones={ubicaciones} onClose={() => setModal(null)} onHecho={recargar} onConflicto={recargar} />

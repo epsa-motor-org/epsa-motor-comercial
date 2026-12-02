@@ -54,8 +54,7 @@ export default function RolesPermisos() {
     <div>
       <PageHeader
         titulo="Roles y permisos"
-        subtitulo="Secciones visibles por cada rol."
-        ayuda="Desactivar una sección la quita del menú del rol y bloquea su ruta en segundos. «Ventas a clientes» controla también el acceso a «Pedidos». Gerencia siempre mantiene acceso total."
+        ayuda="Activa o desactiva secciones por rol. «Ventas a clientes» controla también «Pedidos». Gerencia siempre mantiene acceso total."
       />
       {permisos.falta && <div className="mb-5"><Aviso tipo="aviso">Los permisos aún no se guardan en la base de datos; cada rol mantiene sus secciones por defecto.</Aviso></div>}
       {permisos.error && <div className="mb-5"><Aviso tipo="error">No se pudieron leer los permisos: {permisos.error} <button className="font-semibold underline" onClick={cargarPermisos}>Reintentar</button></Aviso></div>}

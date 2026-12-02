@@ -47,7 +47,7 @@ export default function VentasCentral() {
 
   return (
     <div data-ventas-central>
-      <PageHeader titulo="Ventas a clientes" subtitulo="Ventas registradas, pagos y saldos." ayuda="Muestra comprador, unidad, total con techo, monto recibido y saldo pendiente. Las ventas canceladas se conservan marcadas para trazabilidad y no suman en los indicadores vigentes.">
+      <PageHeader titulo="Ventas a clientes" ayuda="Ventas registradas, pagos, saldos y trazabilidad de cancelaciones.">
         <Link to="/admin/pedidos" className="btn btn-secondary !py-2.5">Pedidos sin unidad</Link>
         {registra && <button className="btn btn-primary !py-2.5" onClick={() => setEligiendo(true)} data-registrar-venta>+ Registrar venta</button>}
       </PageHeader>
@@ -122,7 +122,7 @@ function ElegirMoto({ onClose, onElegir }) {
     <Modal abierto onClose={onClose} titulo="Registrar venta" ancho="max-w-xl" sinAvisoCambios confirmarGuardar={false}
       pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button className="btn btn-primary !py-2" disabled={!elegida} onClick={() => onElegir(elegida)} data-continuar-venta>Continuar</button></>}>
       <div className="space-y-4" data-elegir-moto-venta>
-        <p className="text-[13.5px] text-slate-600 dark:text-slate-300">Elige la moto que se vende. Solo aparecen motos identificadas (motor y chasis) libres o separadas: una moto separada se vende a nombre del comprador de su separación.</p>
+        <p className="text-[13px] text-slate-500 dark:text-slate-400">Selecciona una unidad libre o separada.</p>
         <Campo etiqueta="Buscar la moto" ayuda="Motor, chasis, modelo o color">
           <input id="ven-buscar-moto" className="field-input" value={texto} maxLength={100} autoComplete="off" onChange={(e) => setTexto(e.target.value)} placeholder="Ej. EPSA-TEST o el número de chasis" />
         </Campo>
