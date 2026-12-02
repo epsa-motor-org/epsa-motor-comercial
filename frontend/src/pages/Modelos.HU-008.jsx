@@ -1,7 +1,7 @@
 // HU-008 · Catálogo de modelos (arriba: «Encuentra tu unidad ideal»; abajo: catálogo oficial completo desde torito.pe / Supabase)
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { FILTROS_CATALOGO, FAMILIAS, COLOR_HEX, formatoSoles } from "../data/mockData";
+import { FILTROS_CATALOGO, FAMILIAS, formatoSoles } from "../data/mockData";
 import { useApp } from "../store/appStore.jsx";
 import { BloqueCatalogo } from "../components/EstadoCatalogo";
 import { useCotizar } from "../components/CotizarModal";
@@ -11,12 +11,9 @@ import MotoIllustration from "../components/MotoIllustration";
 import { numero } from "../components/FichaTecnica";
 import { IconBuscar, IconClose, IconFiltros } from "../components/Icons";
 
-// Tarjeta minimalista de modelo (limpia, despejada y con selector discreto de colores)
-export function TarjetaModelo({ m, colores = true, colorInicial }) {
+// Tarjeta minimalista de modelo (sin colores, con aviso sutil de foto referencial y grilla móvil de 2 columnas)
+export function TarjetaModelo({ m }) {
   const cotizar = useCotizar();
-  const [color, setColor] = useState(colorInicial || m.colorPortada || m.colores?.[0]);
-  const [elegido, setElegido] = useState(Boolean(colorInicial));
-  const elegir = (c) => { setColor(c); setElegido(true); };
   const esNuevo = (m.badges || []).some((b) => /^nuevo/i.test(b));
   const potenciaCorta = m.resumen?.Potencia && !/ver/i.test(m.resumen.Potencia)
     ? m.resumen.Potencia.replace(/\s*a\s+[\d,.\s±+-]+RPM/i, "").trim()
@@ -24,78 +21,57 @@ export function TarjetaModelo({ m, colores = true, colorInicial }) {
   const metaLinea = [m.combustible, m.tipoMotor, potenciaCorta].filter(Boolean).join(" · ");
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition duration-300 hover:-translate-y-1 hover:border-marino/30 hover:shadow-cardHover dark:border-[#21466f] dark:bg-[#0c2344] dark:hover:border-[#3b82f6]/50">
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-marino/30 hover:shadow-cardHover dark:border-[#21466f] dark:bg-[#0c2344] dark:hover:border-[#3b82f6]/50 sm:rounded-2xl">
       <Link
         to={`/modelos/${m.id}`}
         className="relative block aspect-[16/10] overflow-hidden bg-gradient-to-b from-slate-100/90 to-slate-50/40 dark:from-[#081a36] dark:to-[#0c2344]"
         aria-label={`Ver ${m.nombre}`}
       >
         {esNuevo && (
-          <span className="absolute left-3.5 top-3.5 z-10 rounded-full bg-[#d40f1a] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white shadow-sm">
+          <span className="absolute left-2 top-2 z-10 rounded-full bg-[#d40f1a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-white shadow-sm sm:left-3.5 sm:top-3.5 sm:px-2.5 sm:text-[10px]">
             Nuevo
           </span>
         )}
         <ModeloImg
           modelo={m}
-          color={elegido || !m.sinTinte ? color : undefined}
-          className="h-full w-full object-contain p-5 transition duration-500 group-hover:scale-[1.04]"
+          className="h-full w-full object-contain p-2.5 transition duration-500 group-hover:scale-[1.04] sm:p-5"
         />
+        <span className="pointer-events-none absolute bottom-1 right-1.5 text-[8.5px] font-medium tracking-wide text-slate-400/80 dark:text-white/35 sm:bottom-1.5 sm:right-2.5 sm:text-[9.5px]">
+          *Foto referencial
+        </span>
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-display text-[1.6rem] font-bold uppercase leading-[1.02] tracking-tight text-marino dark:text-white">
-            <Link to={`/modelos/${m.id}`} className="transition hover:text-acento dark:hover:text-[#ff737a]">
-              {m.nombre}
-            </Link>
-          </h3>
-          {colores && (m.colores || []).length > 1 && (
-            <div className="mt-1 flex shrink-0 gap-1.5" aria-label="Colores disponibles">
-              {m.colores.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  title={c}
-                  aria-label={`Ver en color ${c}`}
-                  aria-pressed={color === c}
-                  onClick={() => elegir(c)}
-                  onMouseEnter={() => elegir(c)}
-                  className={`h-3.5 w-3.5 rounded-full border transition ${
-                    color === c
-                      ? "scale-110 ring-2 ring-marino/45 ring-offset-1 dark:ring-white/70 dark:ring-offset-[#0c2344]"
-                      : "border-slate-300/90 opacity-80 hover:opacity-100 dark:border-white/25"
-                  }`}
-                  style={{ background: COLOR_HEX[c] || "#94a3b8" }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="flex flex-1 flex-col p-3 sm:p-5">
+        <h3 className="font-display text-[1.05rem] font-bold uppercase leading-[1.05] tracking-tight text-marino dark:text-white sm:text-[1.55rem]">
+          <Link to={`/modelos/${m.id}`} className="transition hover:text-acento dark:hover:text-[#ff737a]">
+            {m.nombre}
+          </Link>
+        </h3>
 
-        <p className="mt-1.5 truncate text-[13px] font-medium text-slate-500 dark:text-[#9cb1ca]">
+        <p className="mt-1 truncate text-[11px] font-medium text-slate-500 dark:text-[#9cb1ca] sm:mt-1.5 sm:text-[13px]">
           {metaLinea}
         </p>
 
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
+        <div className="mt-auto flex flex-col gap-2.5 border-t border-slate-100 pt-3 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between sm:gap-3 sm:pt-4">
           <div>
-            <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="block text-[9.5px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px]">
               {m.precioDesde ? "Desde" : "Precio"}
             </span>
-            <span className="cifra font-display text-[1.65rem] font-bold leading-none text-marino dark:text-white">
+            <span className="cifra font-display text-[1.2rem] font-bold leading-none text-marino dark:text-white sm:text-[1.65rem]">
               {formatoSoles(m.precioDesde)}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               to={`/modelos/${m.id}`}
-              className="rounded-lg bg-marino px-3.5 py-2 text-[12.5px] font-bold uppercase tracking-wider text-white transition hover:bg-marino-700 dark:bg-white/12 dark:hover:bg-white/20"
+              className="flex-1 rounded-lg bg-marino px-2 py-1.5 text-center text-[10.5px] font-bold uppercase tracking-wider text-white transition hover:bg-marino-700 dark:bg-white/12 dark:hover:bg-white/20 sm:flex-none sm:px-3.5 sm:py-2 sm:text-[12.5px]"
             >
-              Ver ficha
+              Ficha
             </Link>
             <button
               type="button"
-              onClick={() => cotizar({ modeloId: m.id, color })}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-[12.5px] font-bold uppercase tracking-wider text-marino transition hover:border-acento hover:text-acento dark:border-white/20 dark:text-white/90 dark:hover:border-[#ed111d] dark:hover:text-white"
+              onClick={() => cotizar({ modeloId: m.id })}
+              className="flex-1 rounded-lg border border-slate-200 px-2 py-1.5 text-center text-[10.5px] font-bold uppercase tracking-wider text-marino transition hover:border-acento hover:text-acento dark:border-white/20 dark:text-white/90 dark:hover:border-[#ed111d] dark:hover:text-white sm:flex-none sm:px-3 sm:py-2 sm:text-[12.5px]"
             >
               Cotizar
             </button>
@@ -321,7 +297,7 @@ export default function Modelos() {
 
             {/* Resultados */}
             {catalogo?.estado !== "listo" ? (
-              <BloqueCatalogo n={3} className="mt-6 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">{null}</BloqueCatalogo>
+              <BloqueCatalogo n={3} className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">{null}</BloqueCatalogo>
             ) : lista.length === 0 ? (
               <div className="mt-6 rounded-2xl border border-dashed border-slate-300 px-6 py-16 text-center dark:border-white/15">
                 <MotoIllustration className="mx-auto w-28 opacity-40" />
@@ -330,11 +306,11 @@ export default function Modelos() {
                 {activos.length > 0 && <button type="button" onClick={limpiar} className="btn btn-secondary mt-5">Limpiar filtros</button>}
               </div>
             ) : (
-              <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3">
                 {lista.map((m) => <TarjetaModelo key={m.id} m={m} />)}
               </div>
             )}
-            <p className="mt-14 text-[12.5px] text-slate-400">Precios de la moto sin techo: el techo de fibra es un adicional que eliges en la ficha o al cotizar. No incluyen matrícula ni SOAT. Fotos referenciales.</p>
+            <p className="mt-14 text-[12.5px] text-slate-400">Precios referenciales de la moto sin techo. El techo de fibra es adicional y se elige en la ficha o al cotizar.</p>
           </div>
         </div>
       </section>

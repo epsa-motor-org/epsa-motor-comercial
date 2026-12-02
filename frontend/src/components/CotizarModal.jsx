@@ -221,7 +221,7 @@ export function CotizarProvider({ children }) {
               {err.acepta && <p className="mt-1 text-[12px] font-medium text-acento">{err.acepta}</p>}
             </div>
             {err.general && <div className="sm:col-span-2"><Aviso tipo="error">{err.general}</Aviso></div>}
-            {!consulta && <div className="sm:col-span-2"><Aviso>Precio referencial sin matrícula ni SOAT. El precio final y la disponibilidad los confirma un asesor.</Aviso></div>}
+            {!consulta && <div className="sm:col-span-2"><Aviso>Precio referencial. El precio final y la disponibilidad los confirma un asesor.</Aviso></div>}
             <button id="cot-enviar" className="btn bg-acento text-white hover:bg-acento-600 sm:col-span-2" type="submit" disabled={guardando}>{guardando ? "Enviando…" : consulta ? "Enviar consulta" : "Enviar solicitud"}</button>
           </form>
         )}

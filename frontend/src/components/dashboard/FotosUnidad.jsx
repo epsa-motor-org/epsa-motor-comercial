@@ -4,15 +4,15 @@ import { useAuth } from "../../context/AuthContext";
 import { eliminarFotoUnidad, MAX_FOTOS_UNIDAD, subirFotosUnidad } from "../../servicios/fotosUnidad";
 import { Aviso, Modal, useConfirm, useToast } from "../ui";
 
-const IconCamara = ({ className = "h-4 w-4" }) => (
+const IconCamara = ({ className = "h-3.5 w-3.5" }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
     <circle cx="12" cy="13" r="3.5" />
   </svg>
 );
 
-const IconPlus = ({ className = "h-4 w-4" }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+const IconPlus = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
@@ -23,36 +23,146 @@ const IconTrash = ({ className = "h-3.5 w-3.5" }) => (
   </svg>
 );
 
-// Celda compacta para la columna "Fotos" en Inventario
-export function CeldaFotosUnidad({ fotos = [], gestiona, onAbrir }) {
-  const n = fotos.length;
+const IconEditar = ({ className = "h-3.5 w-3.5" }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+
+// Visor lightbox reutilizable con navegación anterior/siguiente
+function LightboxFotos({ fotos, indice, onIndice, onCerrar, onGestionar }) {
+  if (indice === null || !fotos[indice]) return null;
+  const actual = fotos[indice];
+  const total = fotos.length;
   return (
-    <button
-      type="button"
-      onClick={onAbrir}
-      data-fotos-celda
-      className="group inline-flex items-center gap-2 rounded-lg border border-slate-200/90 bg-white px-2 py-1 text-[12px] font-semibold text-slate-600 transition hover:border-marino/40 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:border-white/25"
-      title={n ? `Ver ${n} foto${n === 1 ? "" : "s"}` : gestiona ? "Adjuntar fotos" : "Sin fotos"}
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      onClick={onCerrar}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Vista previa de fotos del vehículo"
     >
-      {n > 0 ? (
-        <span className="flex -space-x-1.5">
-          {fotos.slice(0, 3).map((f) => (
+      <div className="relative flex max-h-[90vh] max-w-4xl flex-col items-center" onClick={(e) => e.stopPropagation()}>
+        <img
+          src={actual.urlimguni}
+          alt={`Foto ${indice + 1} de ${total}`}
+          className="max-h-[78vh] w-auto rounded-xl object-contain shadow-2xl"
+        />
+        <div className="mt-3 flex items-center gap-3 rounded-full bg-white/10 px-4 py-1.5 text-[12.5px] font-semibold text-white backdrop-blur">
+          {total > 1 && (
+            <button
+              type="button"
+              onClick={() => onIndice((indice - 1 + total) % total)}
+              className="rounded-full px-2 py-0.5 transition hover:bg-white/20"
+              aria-label="Foto anterior"
+            >
+              ←
+            </button>
+          )}
+          <span className="cifra">{indice + 1} / {total}</span>
+          {total > 1 && (
+            <button
+              type="button"
+              onClick={() => onIndice((indice + 1) % total)}
+              className="rounded-full px-2 py-0.5 transition hover:bg-white/20"
+              aria-label="Siguiente foto"
+            >
+              →
+            </button>
+          )}
+          {onGestionar && (
+            <button
+              type="button"
+              onClick={() => { onCerrar(); onGestionar(); }}
+              className="ml-2 border-l border-white/25 pl-3 text-white/90 hover:text-white"
+            >
+              Gestionar
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onCerrar}
+          className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full bg-white text-marino shadow-lg hover:bg-slate-100"
+          aria-label="Cerrar vista"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Celda de Inventario: muestra los 5 espacios inline para previsualización directa
+export function CeldaFotosUnidad({ fotos = [], gestiona, onAbrir }) {
+  const [visorIdx, setVisorIdx] = useState(null);
+  const restantes = Math.max(0, MAX_FOTOS_UNIDAD - fotos.length);
+
+  return (
+    <div className="flex items-center gap-1.5" data-fotos-celda>
+      <div className="flex items-center gap-1">
+        {fotos.slice(0, MAX_FOTOS_UNIDAD).map((f, idx) => (
+          <button
+            key={f.codimguni}
+            type="button"
+            onClick={() => setVisorIdx(idx)}
+            title={`Ver foto ${idx + 1}`}
+            aria-label={`Previsualizar foto ${idx + 1}`}
+            className="group relative h-10 w-12 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-100 transition hover:border-marino/60 hover:ring-2 hover:ring-marino/15 dark:border-white/15 dark:bg-white/5"
+          >
             <img
-              key={f.codimguni}
               src={f.urlimguni}
-              alt=""
+              alt={`Foto ${idx + 1}`}
               loading="lazy"
-              className="h-6 w-6 rounded-md object-cover ring-2 ring-white dark:ring-[#121a2b]"
+              className="h-full w-full object-cover transition duration-150 group-hover:scale-105"
             />
-          ))}
-        </span>
-      ) : (
-        <IconCamara className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-marino dark:group-hover:text-white" />
+          </button>
+        ))}
+
+        {Array.from({ length: restantes }).map((_, i) => (
+          gestiona ? (
+            <button
+              key={`vacio-${i}`}
+              type="button"
+              onClick={onAbrir}
+              title="Adjuntar foto"
+              aria-label={`Adjuntar foto ${fotos.length + i + 1}`}
+              className="grid h-10 w-12 shrink-0 place-items-center rounded-md border border-dashed border-slate-300/90 bg-slate-50/70 text-slate-400 transition hover:border-marino/50 hover:bg-marino-50/50 hover:text-marino dark:border-white/15 dark:bg-white/[0.02] dark:text-slate-500 dark:hover:border-white/35 dark:hover:text-white"
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <span
+              key={`vacio-${i}`}
+              className="grid h-10 w-12 shrink-0 place-items-center rounded-md border border-dashed border-slate-200 bg-slate-50/40 text-slate-300 dark:border-white/10 dark:bg-white/[0.01] dark:text-white/15"
+              aria-hidden="true"
+            >
+              <IconCamara className="h-3.5 w-3.5" />
+            </span>
+          )
+        ))}
+      </div>
+
+      {gestiona && fotos.length > 0 && (
+        <button
+          type="button"
+          onClick={onAbrir}
+          title="Gestionar fotos"
+          aria-label="Gestionar fotos"
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-slate-200 text-slate-400 transition hover:border-marino/40 hover:text-marino dark:border-white/15 dark:text-slate-400 dark:hover:text-white"
+        >
+          <IconEditar />
+        </button>
       )}
-      <span className={`cifra ${n > 0 ? "text-marino dark:text-white" : "text-slate-400"}`}>
-        {n}/{MAX_FOTOS_UNIDAD}
-      </span>
-    </button>
+
+      <LightboxFotos
+        fotos={fotos}
+        indice={visorIdx}
+        onIndice={setVisorIdx}
+        onCerrar={() => setVisorIdx(null)}
+        onGestionar={gestiona ? onAbrir : null}
+      />
+    </div>
   );
 }
 
@@ -64,7 +174,7 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
   const inputRef = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
   const [borrando, setBorrando] = useState(null);
-  const [preview, setPreview] = useState(null);
+  const [visorIdx, setVisorIdx] = useState(null);
   const [drag, setDrag] = useState(false);
 
   const restantes = Math.max(0, MAX_FOTOS_UNIDAD - fotos.length);
@@ -92,7 +202,7 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
     setBorrando(foto.codimguni);
     try {
       await eliminarFotoUnidad(foto);
-      if (preview?.codimguni === foto.codimguni) setPreview(null);
+      setVisorIdx(null);
       toast("Foto eliminada");
       await onCambio?.();
     } catch (e) {
@@ -154,7 +264,7 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
           <div key={f.codimguni} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-white/5">
             <button
               type="button"
-              onClick={() => setPreview(f)}
+              onClick={() => setVisorIdx(idx)}
               className="block h-full w-full"
               aria-label={`Ampliar foto ${idx + 1}`}
             >
@@ -192,7 +302,7 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
           ) : (
             <div
               key={`slot-${i}`}
-              className="flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/40 text-[11px] text-slate-300 dark:border-white/10 dark:bg-white/[0.01] dark:text-white/20"
+              className="flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/40 text-slate-300 dark:border-white/10 dark:bg-white/[0.01] dark:text-white/20"
             >
               <IconCamara className="h-4 w-4" />
             </div>
@@ -200,30 +310,12 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
         ))}
       </div>
 
-      {/* Visor ampliado */}
-      {preview && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setPreview(null)}
-        >
-          <div className="relative max-h-[88vh] max-w-4xl" onClick={(e) => e.stopPropagation()}>
-            <img src={preview.urlimguni} alt="Vista ampliada" className="max-h-[84vh] w-auto rounded-xl object-contain shadow-2xl" />
-            <button
-              type="button"
-              onClick={() => setPreview(null)}
-              className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full bg-white text-marino shadow-lg hover:bg-slate-100"
-              aria-label="Cerrar vista"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
+      <LightboxFotos fotos={fotos} indice={visorIdx} onIndice={setVisorIdx} onCerrar={() => setVisorIdx(null)} />
     </div>
   );
 }
 
-// Modal rápido para adjuntar/ver fotos directo desde la tabla de Inventario
+// Modal rápido para adjuntar/gestionar fotos directo desde la tabla de Inventario
 export function FotosUnidadModal({ unidad, fotos = [], faltaSql = false, gestiona, onClose, onCambio }) {
   return (
     <Modal
