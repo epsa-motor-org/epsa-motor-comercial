@@ -88,6 +88,7 @@ function ModeloDetalle({ id }) {
                 <div className="pointer-events-none absolute inset-x-[15%] bottom-[10%] h-[12%] rounded-[50%] bg-marino/10 blur-2xl dark:bg-black/40" aria-hidden="true" />
                 {foto ? <img src={foto.src} alt={`${m.nombre}${foto.color ? ` color ${foto.color}` : ""}`} referrerPolicy="no-referrer" className="relative mx-auto aspect-[4/3] w-full object-contain" />
                   : <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="relative mx-auto aspect-[4/3] w-full object-contain" />}
+                <span className="pointer-events-none absolute bottom-2.5 right-3.5 text-[10px] font-medium tracking-wide text-slate-400/80 dark:text-white/35">*Foto referencial</span>
               </div>
               {(m.galeria || []).length > 1 && (
                 <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="list" aria-label="Más fotos" data-galeria-web>
@@ -124,7 +125,7 @@ function ModeloDetalle({ id }) {
                   <p className="text-[13px] font-medium text-slate-500">{conPrecio ? "Desde" : "Precio"}</p>
                   <p className="cifra font-display text-[3.25rem] font-bold leading-none text-marino dark:text-white">{formatoSoles(m.precioDesde)}</p>
                 </div>
-                <p className="max-w-[16rem] pb-1 text-[12px] leading-snug text-slate-400">{conPrecio ? "Precio de la moto sin techo. No incluye matrícula ni SOAT; puede variar por zona." : "Pide tu cotización y un asesor te confirma el precio."}</p>
+                <p className="max-w-[16rem] pb-1 text-[12px] leading-snug text-slate-400">{conPrecio ? "Precio referencial de la moto sin techo; puede variar por zona." : "Pide tu cotización y un asesor te confirma el precio."}</p>
               </div>
               <div className="mt-6 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
                 <p className="text-[13.5px] font-semibold text-marino dark:text-white">Techo <span className="font-normal text-slate-500">· adicional referencial, se suma al precio</span></p>
@@ -262,7 +263,7 @@ function ModeloDetalle({ id }) {
         <section className="border-t border-slate-200 bg-escenario/60 py-14 dark:border-white/10 dark:bg-transparent">
           <div className="wrap">
             <h2 className="titulo">También te puede interesar</h2>
-            <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {relacionados.map((r) => <TarjetaModelo key={r.id} m={r} />)}
             </div>
           </div>
