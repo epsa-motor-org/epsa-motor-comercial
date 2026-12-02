@@ -251,15 +251,128 @@ export function Vacio({ titulo, texto, children }) {
 // Tabla
 export function Tabla({ columnas, children, vacio }) {
   return (
-    <div className="overflow-x-auto rounded-xl2 border border-slate-100 bg-white shadow-card dark:border-white/10 dark:bg-[#121a2b]">
+    <div className="overflow-x-auto rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-[#121a2b]">
       <table className="w-full min-w-[640px] text-left text-[13.5px]">
-        <thead className="bg-slate-50 text-[12px] uppercase tracking-wide text-slate-500 dark:bg-white/5">
-          <tr>{columnas.map((c) => <th key={c} className="whitespace-nowrap px-4 py-3 font-semibold">{c}</th>)}</tr>
+        <thead className="border-b border-slate-200/70 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-400 dark:border-white/10 dark:bg-white/[0.03]">
+          <tr>{columnas.map((c) => <th key={c} className="whitespace-nowrap px-4 py-2.5 font-semibold">{c}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-white/10">{children}</tbody>
+        <tbody className="divide-y divide-slate-100 dark:divide-white/[0.07] [&_tr]:transition-colors [&_tr:hover]:bg-slate-50/75 dark:[&_tr:hover]:bg-white/[0.025]">{children}</tbody>
       </table>
       {vacio}
     </div>
+  );
+}
+
+// Tira de pestañas/estados interactiva con contadores
+export function StatusStrip({ items = [], valor, onCambio, className = "" }) {
+  const dotColor = {
+    verde: "bg-emerald-500",
+    ambar: "bg-amber-500",
+    rojo: "bg-acento",
+    azul: "bg-sky-500",
+  };
+  return (
+    <div className={`mb-3 flex flex-wrap items-center gap-1.5 ${className}`} role="tablist">
+      {items.map((it) => {
+        const activo = valor === it.id;
+        return (
+          <button
+            key={it.id}
+            type="button"
+            role="tab"
+            aria-selected={activo}
+            onClick={() => onCambio(it.id)}
+            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition ${
+              activo
+                ? "border-marino bg-marino text-white shadow-sm dark:border-white dark:bg-white dark:text-marino"
+                : "border-slate-200/90 bg-white text-slate-600 hover:border-slate-300 hover:text-marino dark:border-white/10 dark:bg-[#121a2b] dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white"
+            }`}
+          >
+            {it.tono && !activo && <span className={`h-1.5 w-1.5 rounded-full ${dotColor[it.tono] || "bg-slate-400"}`} aria-hidden="true" />}
+            <span>{it.label}</span>
+            {it.count !== undefined && (
+              <span className={`cifra rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                activo ? "bg-white/20 text-white dark:bg-marino/15 dark:text-marino" : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300"
+              }`}>
+                {it.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Barra compacta de filtros en una sola línea
+export function FilterBar({ children, hayFiltro = false, onLimpiar, className = "", ...resto }) {
+  return (
+    <div
+      className={`mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2 shadow-sm dark:border-white/10 dark:bg-[#121a2b] ${className}`}
+      {...resto}
+    >
+      {children}
+      {hayFiltro && onLimpiar && (
+        <button
+          type="button"
+          onClick={onLimpiar}
+          className="ml-auto inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-[12.5px] font-semibold text-acento transition hover:bg-acento/10"
+        >
+          ✕ Limpiar
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Buscador compacto con ícono lupa y botón limpiar
+export function SearchInput({ id, value, onChange, placeholder = "Buscar…", maxLength = 80, className = "", ...resto }) {
+  return (
+    <div className={`relative ${className}`}>
+      <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        maxLength={maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-9 pr-8 text-[13px] text-marino outline-none transition placeholder:text-slate-400 focus:border-marino/50 focus:bg-white focus:ring-2 focus:ring-marino/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-white/30 dark:focus:bg-[#0f1830]"
+        {...resto}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Limpiar búsqueda"
+          className="absolute right-2 top-1/2 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-[11px] text-slate-400 hover:bg-slate-200/70 hover:text-marino dark:hover:bg-white/10 dark:hover:text-white"
+        >
+          ✕
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Select compacto inline para FilterBar
+export function FilterSelect({ id, ariaLabel, value, onChange, children, className = "" }) {
+  const activo = Boolean(value);
+  return (
+    <select
+      id={id}
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`h-9 rounded-lg border px-3 text-[13px] font-medium outline-none transition ${
+        activo
+          ? "border-marino/40 bg-marino-50/60 text-marino dark:border-white/35 dark:bg-white/10 dark:text-white"
+          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-[#0f1830] dark:text-slate-200"
+      } ${className}`}
+    >
+      {children}
+    </select>
   );
 }
 
@@ -276,7 +389,7 @@ export function Campo({ etiqueta, children, ayuda, error, className = "" }) {
 }
 
 // Botones pequeños
-export const btnMini = "rounded-md border border-slate-200 px-2.5 py-1 text-[12.5px] font-medium text-marino-700 transition hover:bg-marino-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-white/80 dark:hover:bg-white/10";
+export const btnMini = "inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-marino-700 transition hover:border-marino/30 hover:bg-marino-50/70 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/[0.04] dark:text-white/85 dark:hover:bg-white/10";
 export const btnMiniPeligro = "rounded-md border border-acento/40 px-2.5 py-1 text-[12.5px] font-medium text-acento transition hover:bg-acento/10";
 
 // Aviso

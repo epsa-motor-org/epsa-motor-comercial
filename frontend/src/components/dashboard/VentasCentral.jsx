@@ -15,7 +15,7 @@ import { ubicacionDe } from "../../servicios/inventarioCentral";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { formatoDia } from "../../lib/validar";
-import { Aviso, Campo, Card, Modal, PageHeader, Tabla, Vacio, btnMini } from "../ui";
+import { Aviso, Campo, FilterBar, Modal, PageHeader, SearchInput, Tabla, Vacio, btnMini } from "../ui";
 import { AvisoConexion, BarraActualizacion, ColorUnidad, Paginador, PillComercial, sinApi } from "./Central";
 import SeccionPendiente from "./SeccionPendiente";
 import VenderMotoCentral from "./VenderCentral";
@@ -53,16 +53,11 @@ export default function VentasCentral() {
       </PageHeader>
       <AvisoConexion consulta={consulta} que="las ventas" />
 
-      <Card className="mb-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="sm:col-span-2">
-            <label className="field-label" htmlFor="ven-buscar">Buscar</label>
-            <input id="ven-buscar" className="field-input" value={texto} maxLength={V.MAX_BUSQUEDA_VENTAS} onChange={(e) => setTexto(e.target.value)} placeholder="Comprador, celular, motor, chasis o comprobante" data-buscar-ventas />
-          </div>
-          <div className="flex items-end gap-3 lg:col-span-2"><BarraActualizacion consulta={consulta} /></div>
-        </div>
-        {d && <p className="mt-3 text-[13px] text-slate-500" data-total-ventas={d.total}>{q ? `${d.total} venta${d.total === 1 ? "" : "s"} con «${q}»` : `${d.total} venta${d.total === 1 ? "" : "s"} registrada${d.total === 1 ? "" : "s"}`}</p>}
-      </Card>
+      <FilterBar hayFiltro={Boolean(texto)} onLimpiar={() => setTexto("")}>
+        <SearchInput id="ven-buscar" value={texto} maxLength={V.MAX_BUSQUEDA_VENTAS} onChange={setTexto} placeholder="Buscar comprador, celular, motor, chasis o comprobante…" className="min-w-[240px] flex-1" data-buscar-ventas />
+        {d && <span className="cifra px-2 text-[12.5px] font-medium text-slate-400" data-total-ventas={d.total}>{d.total} venta{d.total === 1 ? "" : "s"}</span>}
+        <BarraActualizacion consulta={consulta} />
+      </FilterBar>
 
       {consulta.error && !d && <Aviso tipo="error">No se pudieron cargar las ventas: {mensajeError(consulta.error)}</Aviso>}
       {!d && !consulta.error && <p className="text-[13.5px] text-slate-500">Cargando las ventas…</p>}

@@ -1,24 +1,40 @@
 // HU-004 · Inventario de unidades (base central) · HU-001 lectura compartida, HU-003 movimientos
-// Lista operativa de todas las unidades identificadas: ubicación, preparación, techo y situación comercial.
-// No hay copias por navegador: lo que se ve aquí es lo mismo que ven las demás cuentas.
-import { useEffect, useMemo, useRef, useState } from "react";
+// Lista operativa de unidades identificadas con galería de hasta 5 fotos por vehículo.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Link } from "../../components/dashboard/LinkPanel";
 import { useAuth } from "../../context/AuthContext";
 import { inventarioApi, useConsultaCentral } from "../../servicios/central";
-import { ETAPAS_FILTRO_CENTRAL, FILTRO_INICIAL, GRUPOS_LUGAR_API, filtrarUnidades } from "../../servicios/inventarioCentral";
-import { Card, PageHeader, Stat, Tabla, Vacio, btnMini } from "../../components/ui";
-import { EstadoConexion } from "../../components/dashboard/Sprint2";
-import { AbrirPorNumero, AvisoConexion, nombreUnidad, sinApi, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, TextoTecho, TextoUbicacion } from "../../components/dashboard/Central";
+import { ETAPAS_FILTRO_CENTRAL, FILTRO_INICIAL, GRUPOS_LUGAR_API, filtrarUnidades, techoDe } from "../../servicios/inventarioCentral";
+import { listarFotosUnidades } from "../../servicios/fotosUnidad";
+import { FilterBar, FilterSelect, PageHeader, SearchInput, StatusStrip, Tabla, Vacio, btnMini } from "../../components/ui";
+import { AbrirPorNumero, AvisoConexion, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, TextoUbicacion, sinApi } from "../../components/dashboard/Central";
 import { ModalTrasladoCentral, ModalUbicacionInicial } from "../../components/dashboard/ModalesCentral";
+import { CeldaFotosUnidad, FotosUnidadModal } from "../../components/dashboard/FotosUnidad";
 
 const POR_PAGINA = 20;
-// Filtros y página se recuerdan en esta pestaña del navegador (igual que en Disponibilidad): al volver desde la
-// ficha de una moto, con el botón «Volver» o con la flecha del navegador, la lista sigue filtrada igual
 const CLAVE_FILTROS = "epsa-filtros-inventario";
 function leerFiltros() {
   try { return JSON.parse(sessionStorage.getItem(CLAVE_FILTROS) || "null") || {}; } catch { return {}; }
 }
+
+const IconFlecha = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
+
+const IconTraslado = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 17H4V6h11v11h-3M15 9h4l2 3v5h-2M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0" />
+  </svg>
+);
+
+const IconPin = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 21s7-5.3 7-11a7 7 0 1 0-14 0c0 5.7 7 11 7 11Z" /><circle cx="12" cy="10" r="2.2" />
+  </svg>
+);
 
 export default function InventarioCentral() {
   const { puede } = useAuth();
@@ -27,99 +43,206 @@ export default function InventarioCentral() {
   const guardado = useMemo(leerFiltros, []);
   const [servidor, setServidor] = useState({ codubi: state?.codubi || guardado.servidor?.codubi || "", codmod: state?.codubi ? "" : guardado.servidor?.codmod || "" });
   const [f, setF] = useState({ ...FILTRO_INICIAL, comercial: "", ...(state?.codubi ? {} : guardado.f) });
-  const [sinUbicacion, setSinUbicacion] = useState(state?.codubi ? false : Boolean(guardado.sinUbicacion));
+  const [estadoRapido, setEstadoRapido] = useState(state?.codubi ? "todas" : guardado.estadoRapido || (guardado.sinUbicacion ? "sinUbicacion" : "todas"));
   const [pag, setPag] = useState(state?.codubi ? 1 : Number(guardado.pag) || 1);
-  useEffect(() => { try { sessionStorage.setItem(CLAVE_FILTROS, JSON.stringify({ servidor, f, sinUbicacion, pag })); } catch { /* sin almacenamiento */ } }, [servidor, f, sinUbicacion, pag]);
+  useEffect(() => { try { sessionStorage.setItem(CLAVE_FILTROS, JSON.stringify({ servidor, f, estadoRapido, pag })); } catch { /* sin almacenamiento */ } }, [servidor, f, estadoRapido, pag]);
+
   const [modal, setModal] = useState(null);
-  // La ubicación se pide al servidor; el modelo se filtra aquí, para que la lista de modelos muestre siempre todos
+  const [unidadFotos, setUnidadFotos] = useState(null);
+  const [fotosMapa, setFotosMapa] = useState({});
+  const [faltaSqlFotos, setFaltaSqlFotos] = useState(false);
+
   const consulta = useConsultaCentral(() => inventarioApi({ codubi: servidor.codubi }), [servidor.codubi], { clave: `inventario:${servidor.codubi || ""}:` });
   const datos = consulta.data;
   const todas = datos?.unidades || [];
   const unidades = useMemo(() => (servidor.codmod ? todas.filter((u) => u.codmod === servidor.codmod) : todas), [todas, servidor.codmod]);
   const ubicaciones = datos?.ubicaciones || [];
-  // Modelos que tienen motos en el inventario (con cuántas), ordenados por nombre
+
   const modelos = useMemo(() => {
     const m = new Map();
     todas.forEach((u) => { if (u.codmod) m.set(u.codmod, { codmod: u.codmod, nommod: u.nommod, n: (m.get(u.codmod)?.n || 0) + 1 }); });
     return [...m.values()].sort((a, b) => a.nommod.localeCompare(b.nommod, "es"));
   }, [todas]);
-  const lista = useMemo(() => filtrarUnidades(unidades, f).filter((u) => !sinUbicacion || !u.ubicacion), [unidades, f, sinUbicacion]);
-  // Cambiar un filtro vuelve a la página 1 (al volver a la lista con los mismos filtros se conserva la página)
-  const firmaFiltros = JSON.stringify([servidor, f, sinUbicacion]);
+
+  const lista = useMemo(() => {
+    const base = filtrarUnidades(unidades, { ...f, comercial: ["Libre", "Separada", "Vendida"].includes(estadoRapido) ? estadoRapido : "" });
+    if (estadoRapido === "transito") return base.filter((u) => Boolean(u.movimiento_activo));
+    if (estadoRapido === "sinUbicacion") return base.filter((u) => !u.ubicacion);
+    return base;
+  }, [unidades, f, estadoRapido]);
+
+  const firmaFiltros = JSON.stringify([servidor, f, estadoRapido]);
   const filtrosAntes = useRef(firmaFiltros);
   useEffect(() => { if (filtrosAntes.current !== firmaFiltros) { filtrosAntes.current = firmaFiltros; setPag(1); } }, [firmaFiltros]);
+
   const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
   const pagina = Math.min(pag, paginas);
   const visibles = lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
-  const cambiar = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const limpiar = () => { setServidor({ codubi: "", codmod: "" }); setF({ ...FILTRO_INICIAL, comercial: "" }); setSinUbicacion(false); };
-  const cuenta = (fn) => unidades.filter(fn).length;
-  const recargar = () => consulta.refrescar(true);
 
-  // Si el servidor todavía no tiene esta consulta, se muestra solo el aviso (sin cifras en cero ni filtros vacíos)
+  const idsVisibles = useMemo(() => visibles.map((u) => u.coduni).join(","), [visibles]);
+  const cargarFotos = useCallback(async () => {
+    const ids = idsVisibles ? idsVisibles.split(",") : [];
+    if (!ids.length) return;
+    try {
+      const { mapa, faltaSql } = await listarFotosUnidades(ids);
+      setFaltaSqlFotos(faltaSql);
+      if (!faltaSql) setFotosMapa((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [String(id), mapa[String(id)] || []])) }));
+    } catch { /* no bloquea el listado */ }
+  }, [idsVisibles]);
+
+  useEffect(() => { cargarFotos(); }, [cargarFotos]);
+
+  const cambiar = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const hayFiltro = Boolean(servidor.codubi || servidor.codmod || f.q || f.prep || estadoRapido !== "todas");
+  const limpiar = () => { setServidor({ codubi: "", codmod: "" }); setF({ ...FILTRO_INICIAL, comercial: "" }); setEstadoRapido("todas"); };
+  const cuenta = (fn) => unidades.filter(fn).length;
+  const recargar = () => { consulta.refrescar(true); cargarFotos(); };
+
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Inventario" ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada." />
+      <PageHeader titulo="Inventario" ayuda="Unidades identificadas, ubicación, fotos y estado operativo." />
       <AvisoConexion consulta={consulta} que="el inventario central" />
-      <div className="mt-5"><AbrirPorNumero texto="Mientras tanto, abre una compra para ver sus motos, o una moto por su número, para consultar su ubicación, sus movimientos y su techo." /></div>
+      <div className="mt-5"><AbrirPorNumero texto="Abre una unidad por su número para consultar su ficha." /></div>
     </div>
   );
 
+  const tabsEstado = [
+    { id: "todas", label: "Todas", count: unidades.length },
+    { id: "Libre", label: "Libres", count: cuenta((u) => u.comercial === "Libre"), tono: "verde" },
+    { id: "Separada", label: "Separadas", count: cuenta((u) => u.comercial === "Separada"), tono: "ambar" },
+    { id: "Vendida", label: "Vendidas", count: cuenta((u) => u.comercial === "Vendida") },
+    { id: "transito", label: "En tránsito", count: cuenta((u) => u.movimiento_activo), tono: "azul" },
+    ...(cuenta((u) => !u.ubicacion) > 0 || estadoRapido === "sinUbicacion" ? [{ id: "sinUbicacion", label: "Sin ubicación", count: cuenta((u) => !u.ubicacion), tono: "rojo" }] : []),
+  ];
+
   return (
     <div>
-      <PageHeader titulo="Inventario" ayuda="Consulta ubicación, preparación, techo y situación comercial de cada unidad identificada.">
-        <EstadoConexion hu="HU-001" consulta={consulta} />
+      <PageHeader titulo="Inventario" ayuda="Consulta cada unidad identificada, adjunta hasta 5 fotos y gestiona traslados.">
         <BarraActualizacion consulta={consulta} />
-        {puede("compras.registrar") && <Link className="btn btn-primary !py-2.5" to="/admin/compras">Compras e identificación</Link>}
+        {puede("compras.registrar") && <Link className="btn btn-primary !py-2 !px-4 text-[13.5px]" to="/admin/compras">Compras</Link>}
       </PageHeader>
       <AvisoConexion consulta={consulta} que="el inventario central" />
 
-      <div className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-5">
-        <Stat etiqueta="Unidades" valor={unidades.length} nota={servidor.codubi || servidor.codmod ? "Con el filtro de ubicación o modelo" : "Identificadas en total"} />
-        <Stat etiqueta="Libres" valor={cuenta((u) => u.comercial === "Libre")} tono="verde" nota="Disponibles" />
-        <Stat etiqueta="Listas para entrega" valor={cuenta((u) => u.preparacion?.lista_para_entrega)} tono="verde" />
-        <Stat etiqueta="En tránsito" valor={cuenta((u) => u.movimiento_activo)} tono="ambar" nota="Por confirmar" />
-        <Stat etiqueta="Sin ubicación" valor={cuenta((u) => !u.ubicacion)} tono="rojo" nota="Por asignar" />
-      </div>
+      {/* Pestañas rápidas con conteo en vivo */}
+      <StatusStrip items={tabsEstado} valor={estadoRapido} onCambio={setEstadoRapido} />
 
-      {/* Filtros */}
-      <Card className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="sm:col-span-2"><label className="field-label" htmlFor="inv-buscar">Buscar</label><input id="inv-buscar" className="field-input" value={f.q} maxLength={40} onChange={(e) => cambiar("q", e.target.value)} placeholder="Motor, chasis, modelo o N°" /></div>
-        <div><label className="field-label" htmlFor="inv-lugar">Ubicación</label>
-          <select id="inv-lugar" className="field-input" value={servidor.codubi} onChange={(e) => setServidor((s) => ({ ...s, codubi: e.target.value }))}>
-            <option value="">Todas</option>
-            {GRUPOS_LUGAR_API.map((g) => { const ls = ubicaciones.filter((l) => l.tipubi === g.tipo); return ls.length ? <optgroup key={g.tipo} label={g.titulo}>{ls.map((l) => <option key={l.codubi} value={l.codubi}>{l.nomubi}</option>)}</optgroup> : null; })}
-          </select></div>
-        <div><label className="field-label" htmlFor="inv-modelo">Modelo</label><select id="inv-modelo" className="field-input" value={servidor.codmod} onChange={(e) => setServidor((s) => ({ ...s, codmod: e.target.value }))}><option value="">Todos los modelos ({todas.length})</option>{modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod} ({m.n})</option>)}</select></div>
-        <div><label className="field-label" htmlFor="inv-prep">Preparación</label><select id="inv-prep" className="field-input" value={f.prep} onChange={(e) => cambiar("prep", e.target.value)}><option value="">Todas</option>{ETAPAS_FILTRO_CENTRAL.map((e) => <option key={e}>{e}</option>)}</select></div>
-        <div><label className="field-label" htmlFor="inv-comercial">Situación comercial</label><select id="inv-comercial" className="field-input" value={f.comercial} onChange={(e) => cambiar("comercial", e.target.value)}><option value="">Todas</option><option value="Libre">Libres</option><option value="Separada">Separadas</option><option value="Vendida">Vendidas</option></select></div>
-        <label className="flex items-center gap-2 text-[13.5px] font-medium sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[#0e2c52]" checked={sinUbicacion} onChange={(e) => setSinUbicacion(e.target.checked)} />Sin ubicación registrada</label>
-        <div className="flex items-end lg:col-span-4 lg:justify-end"><button className="pb-2 text-[13px] font-semibold text-acento hover:underline" onClick={limpiar}>Limpiar filtros</button></div>
-      </Card>
+      {/* Barra de filtros compacta */}
+      <FilterBar hayFiltro={hayFiltro} onLimpiar={limpiar}>
+        <SearchInput
+          id="inv-buscar"
+          value={f.q}
+          maxLength={40}
+          onChange={(v) => cambiar("q", v)}
+          placeholder="Buscar por motor, chasis o modelo…"
+          className="min-w-[220px] flex-1"
+        />
+        <FilterSelect
+          id="inv-lugar"
+          ariaLabel="Ubicación"
+          value={servidor.codubi}
+          onChange={(v) => setServidor((s) => ({ ...s, codubi: v }))}
+        >
+          <option value="">Todas las sedes / almacenes</option>
+          {GRUPOS_LUGAR_API.map((g) => {
+            const ls = ubicaciones.filter((l) => l.tipubi === g.tipo);
+            return ls.length ? <optgroup key={g.tipo} label={g.titulo}>{ls.map((l) => <option key={l.codubi} value={l.codubi}>{l.nomubi}</option>)}</optgroup> : null;
+          })}
+        </FilterSelect>
+        <FilterSelect
+          id="inv-modelo"
+          ariaLabel="Modelo"
+          value={servidor.codmod}
+          onChange={(v) => setServidor((s) => ({ ...s, codmod: v }))}
+        >
+          <option value="">Todos los modelos ({todas.length})</option>
+          {modelos.map((m) => <option key={m.codmod} value={m.codmod}>{m.nommod} ({m.n})</option>)}
+        </FilterSelect>
+        <FilterSelect
+          id="inv-prep"
+          ariaLabel="Preparación"
+          value={f.prep}
+          onChange={(v) => cambiar("prep", v)}
+        >
+          <option value="">Toda preparación</option>
+          {ETAPAS_FILTRO_CENTRAL.map((e) => <option key={e}>{e}</option>)}
+        </FilterSelect>
+      </FilterBar>
 
-      {datos && lista.length === 0 ? <Vacio titulo="Sin unidades con esos filtros" texto={unidades.length ? "Cambia o limpia los filtros." : "Aún no hay unidades identificadas. Aparecen al identificar una compra o al importar una factura."} /> : (
+      {datos && lista.length === 0 ? (
+        <Vacio
+          titulo={hayFiltro ? "Sin resultados" : "Sin unidades en inventario"}
+          texto={hayFiltro ? "Prueba ajustando o limpiando los filtros." : "Las unidades aparecen aquí al ingresar compras o facturas."}
+        />
+      ) : (
         <>
-          <Tabla columnas={["Unidad", "Modelo", "Ubicación", "Preparación", "Techo", "Situación comercial", "Acciones"]}>
-            {visibles.map((u) => (
-              <tr key={u.coduni} className="align-top" data-unidad={u.coduni}>
-                <td className="px-4 py-3"><Link to={`/admin/inventario/${u.coduni}`} className="font-semibold text-marino hover:underline dark:text-white">{nombreUnidad(u)}</Link>{u.chauni && <p className="text-[11.5px] text-slate-400">chasis {u.chauni}, N° {u.coduni}</p>}</td>
-                <td className="px-4 py-3">{u.nommod}<span className="block text-[12px] text-slate-400"><ColorUnidad color={u.coluni} /></span></td>
-                <td className="px-4 py-3"><TextoUbicacion unidad={u} /></td>
-                <td className="px-4 py-3"><PillPreparacion preparacion={u.preparacion} /></td>
-                <td className="px-4 py-3"><TextoTecho preparacion={u.preparacion} /></td>
-                <td className="px-4 py-3"><PillComercial comercial={u.comercial} /><span className="mt-1 block text-[11.5px] text-slate-400">{u.origen}</span></td>
-                <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">
-                  <Link className={btnMini} to={`/admin/inventario/${u.coduni}`}>Ficha</Link>
-                  {gestiona && !u.ubicacion && <button className={btnMini} onClick={() => setModal({ tipo: "inicial", u })}>Ubicación inicial</button>}
-                  {gestiona && u.ubicacion && !u.movimiento_activo && <button className={btnMini} onClick={() => setModal({ tipo: "traslado", u })}>Trasladar</button>}
-                </div></td>
-              </tr>
-            ))}
+          <Tabla columnas={["Vehículo", "Ubicación", "Estado", "Fotos", "Acciones"]}>
+            {visibles.map((u) => {
+              const t = techoDe(u.preparacion);
+              const fotos = fotosMapa[String(u.coduni)] || [];
+              return (
+                <tr key={u.coduni} className="align-middle" data-unidad={u.coduni}>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link to={`/admin/inventario/${u.coduni}`} className="font-semibold text-marino hover:underline dark:text-white">
+                          {u.nommod}
+                        </Link>
+                        <span className="text-[12px] text-slate-500 dark:text-slate-400"><ColorUnidad color={u.coluni} /></span>
+                      </div>
+                      <span className="font-mono text-[11.5px] text-slate-400">
+                        {u.nummotuni || `N° ${u.coduni}`}{u.chauni ? ` · ${u.chauni}` : ""}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <TextoUbicacion unidad={u} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <PillComercial comercial={u.comercial} />
+                      <PillPreparacion preparacion={u.preparacion} />
+                      {t.config && t.config !== "Sin techo" && (
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                          {t.config}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <CeldaFotosUnidad
+                      fotos={fotos}
+                      gestiona={gestiona}
+                      onAbrir={() => setUnidadFotos(u)}
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <Link className={btnMini} to={`/admin/inventario/${u.coduni}`} title="Abrir ficha">
+                        Ficha <IconFlecha />
+                      </Link>
+                      {gestiona && !u.ubicacion && (
+                        <button type="button" className={btnMini} onClick={() => setModal({ tipo: "inicial", u })} title="Asignar ubicación">
+                          <IconPin /> Ubicar
+                        </button>
+                      )}
+                      {gestiona && u.ubicacion && !u.movimiento_activo && (
+                        <button type="button" className={btnMini} onClick={() => setModal({ tipo: "traslado", u })} title="Trasladar unidad">
+                          <IconTraslado /> Trasladar
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </Tabla>
           {lista.length > POR_PAGINA && (
             <div className="mt-4 flex items-center justify-between text-[13px] text-slate-500">
-              <span>{lista.length} unidades, página {pagina} de {paginas}</span>
-              <div className="flex gap-2"><button disabled={pagina === 1} className={btnMini} onClick={() => setPag(pagina - 1)}>Anterior</button><button disabled={pagina === paginas} className={btnMini} onClick={() => setPag(pagina + 1)}>Siguiente</button></div>
+              <span className="cifra">{lista.length} unidades · página {pagina} de {paginas}</span>
+              <div className="flex gap-2">
+                <button disabled={pagina === 1} className={btnMini} onClick={() => setPag(pagina - 1)}>Anterior</button>
+                <button disabled={pagina === paginas} className={btnMini} onClick={() => setPag(pagina + 1)}>Siguiente</button>
+              </div>
             </div>
           )}
         </>
@@ -127,6 +250,14 @@ export default function InventarioCentral() {
 
       <ModalTrasladoCentral abierto={modal?.tipo === "traslado"} unidad={modal?.u} ubicaciones={ubicaciones} onClose={() => setModal(null)} onHecho={recargar} onConflicto={recargar} />
       <ModalUbicacionInicial unidad={modal?.tipo === "inicial" ? modal.u : null} ubicaciones={ubicaciones} onClose={() => setModal(null)} onHecho={recargar} onConflicto={recargar} />
+      <FotosUnidadModal
+        unidad={unidadFotos}
+        fotos={unidadFotos ? (fotosMapa[String(unidadFotos.coduni)] || []) : []}
+        faltaSql={faltaSqlFotos}
+        gestiona={gestiona}
+        onClose={() => setUnidadFotos(null)}
+        onCambio={cargarFotos}
+      />
     </div>
   );
 }

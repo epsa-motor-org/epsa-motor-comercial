@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
 import { asignarLeadApi, leadsCentralApi, responsablesApi, sinRespuesta, useConsultaCentral } from "../../servicios/central";
-import { Aviso, Campo, Card, Modal, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
+import { Aviso, Campo, FilterBar, FilterSelect, Modal, SearchInput, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
 import { Pill } from "./Sprint2";
 import { ETIQUETA_ESTADO, ModalContacto } from "./SeguimientoCentral";
 import { AvisoConexion, BarraActualizacion, Paginador, capital, fechaCompleta } from "./Central";
@@ -64,19 +64,21 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
         <Stat etiqueta="Registrados hoy" valor={todos.filter((l) => l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy).length} />
       </div>
 
-      <Card className="mb-5">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="sm:col-span-2"><label className="field-label" htmlFor="lc-buscar">Buscar</label><input id="lc-buscar" className="field-input" value={texto} maxLength={100} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o celular" /></div>
-          <div><label className="field-label" htmlFor="lc-estado">Etapa</label><select id="lc-estado" className="field-input" value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}><option value="">Todas</option>{ESTADOS.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO[e] || e}</option>)}</select></div>
-          {gestiona && <div><label className="field-label" htmlFor="lc-resp">Responsable</label>
-            <select id="lc-resp" className="field-input" value={f.sin ? "__sin" : f.responsable} onChange={(e) => setF({ ...f, sin: e.target.value === "__sin", responsable: e.target.value === "__sin" ? "" : e.target.value })}>
-              <option value="">Todos</option><option value="__sin">Sin responsable</option>
-              {(responsables || []).map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}{r.rol !== "Vendedor" ? ` (${r.rol})` : ""}</option>)}
-            </select></div>}
-          <div className="flex items-end gap-3"><BarraActualizacion consulta={consulta} /></div>
-        </div>
-        {hayFiltro && <button className="mt-3 text-[13px] font-semibold text-acento hover:underline" onClick={() => { setF({ estado: "", responsable: "", sin: false }); setTexto(""); }}>Limpiar filtros</button>}
-      </Card>
+      <FilterBar hayFiltro={hayFiltro} onLimpiar={() => { setF({ estado: "", responsable: "", sin: false }); setTexto(""); }}>
+        <SearchInput id="lc-buscar" value={texto} maxLength={100} onChange={setTexto} placeholder="Buscar nombre o celular…" className="min-w-[200px] flex-1" />
+        <FilterSelect id="lc-estado" ariaLabel="Etapa" value={f.estado} onChange={(v) => setF({ ...f, estado: v })}>
+          <option value="">Todas las etapas</option>
+          {ESTADOS.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO[e] || e}</option>)}
+        </FilterSelect>
+        {gestiona && (
+          <FilterSelect id="lc-resp" ariaLabel="Responsable" value={f.sin ? "__sin" : f.responsable} onChange={(v) => setF({ ...f, sin: v === "__sin", responsable: v === "__sin" ? "" : v })}>
+            <option value="">Todos los responsables</option>
+            <option value="__sin">Sin responsable</option>
+            {(responsables || []).map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}{r.rol !== "Vendedor" ? ` (${r.rol})` : ""}</option>)}
+          </FilterSelect>
+        )}
+        <BarraActualizacion consulta={consulta} />
+      </FilterBar>
 
       {datos && filtrados.length === 0 ? <Vacio titulo={hayFiltro ? "No hay interesados con esos filtros" : gestiona ? "Todavía no hay interesados registrados" : "No tienes interesados asignados"} texto={hayFiltro ? "Limpia los filtros o busca con otro dato." : "Regístralos con «Registrar interesado»."} /> : datos && (
         <>
