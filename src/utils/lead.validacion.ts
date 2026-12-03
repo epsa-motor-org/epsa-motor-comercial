@@ -44,13 +44,37 @@ export function validarLeadManual(body: unknown): LeadManualInput {
   const codusu = id('codusu');
   const codsed = id('codsed');
   const codcwa = id('codcwa');
+  const normalizarClaveOrigen = (v: string) =>
+    v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const aliasWeb = new Set([
+    'web', 'formulario web', 'form web', 'web de epsa', 'web epsa',
+    'pagina web', 'sitio web', 'portal web', 'catalogo web', 'cotizacion web', 'consulta web'
+  ]);
+  const aliasCanonico: Record<string, string> = {
+    presencial: 'Presencial',
+    whatsapp: 'WhatsApp',
+    facebook: 'Facebook',
+    tiktok: 'TikTok',
+    'tik tok': 'TikTok',
+    llamada: 'Llamada',
+    referido: 'Referido',
+  };
+
   let canlea = texto('canlea', 50, true)!;
-  if (canlea.toLowerCase() === 'presencial') canlea = 'Presencial';
-  if (canlea.toLowerCase() === 'whatsapp') canlea = 'WhatsApp';
+  const claveCanal = normalizarClaveOrigen(canlea);
+  if (aliasWeb.has(claveCanal)) canlea = 'Web';
+  else if (aliasCanonico[claveCanal]) canlea = aliasCanonico[claveCanal];
   if (canlea === 'Presencial' && !codsed) throw new ErrorHttp(400, 'codsed es obligatorio para Presencial');
   if (canlea === 'WhatsApp' && !codcwa) throw new ErrorHttp(400, 'codcwa es obligatorio para WhatsApp');
-  const orilea = texto('orilea', 30);
+  let orilea = texto('orilea', 30);
   if (orilea?.toLowerCase() === 'manual') throw new ErrorHttp(400, 'Manual es tipo de registro, no origen comercial');
+  if (orilea) {
+    const claveOrigen = normalizarClaveOrigen(orilea);
+    if (aliasWeb.has(claveOrigen)) orilea = 'Web';
+    else if (aliasCanonico[claveOrigen]) orilea = aliasCanonico[claveOrigen];
+  } else if (canlea === 'Web') {
+    orilea = 'Web';
+  }
   const color = texto('collea', 50);
   const collea = color ? COLORES_LEAD.find(c => c.toLowerCase() === color.toLowerCase()) : null;
   if (color && !collea) throw new ErrorHttp(400, 'collea debe ser Rojo, Azul, Amarillo, Verde o Negro');

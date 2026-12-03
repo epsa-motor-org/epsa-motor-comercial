@@ -1,5 +1,5 @@
-// Resumen del panel operativo (HU-028 / EMT-33)
-// Con la base conectada muestra solo cifras reales de Supabase/API con filtro de periodo (mes actual, últimos 30 días, histórico).
+// Resumen del panel operativo (HU-028 / EMT-33 · HU-029 / EMT-34)
+// Con la base conectada muestra solo cifras reales de Supabase/API con filtro de periodo (mes actual, últimos 30 días, histórico o rango).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "../../components/dashboard/LinkPanel";
 import { useApp } from "../../store/appStore.jsx";
@@ -14,6 +14,8 @@ import * as api from "../../lib/api";
 import * as V from "../../servicios/ventaCentral";
 import { inventarioApi, leadsCentralApi, useConsultaCentral } from "../../servicios/central";
 import { BarraActualizacion, sinApi } from "../../components/dashboard/Central";
+import AnalisisOrigenLeads from "../../components/dashboard/AnalisisOrigenLeads";
+import { analizarLeadsPorOrigen } from "../../lib/origenLeads";
 import { ZONA_LIMA, diaLima, formatoDia, hoyLocal, mesLocal } from "../../lib/validar";
 
 const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -21,6 +23,7 @@ const PERIODOS = [
   { id: "mes", label: "Mes actual" },
   { id: "30d", label: "Últimos 30 días" },
   { id: "historico", label: "Histórico" },
+  { id: "rango", label: "Personalizado" },
 ];
 
 function ultimosMeses(n) {
@@ -132,7 +135,7 @@ function ResumenEjemplo() {
   }, [Vlist, modelos]);
 
   const embudo = ["Nuevo", "Contactado", "En seguimiento", "Cotizado", "Convertido"].map((e) => ({ etiqueta: e, v: L.filter((l) => l.estado === e).length }));
-  const canales = Object.entries(L.reduce((a, l) => ({ ...a, [l.canal]: (a[l.canal] || 0) + 1 }), {})).map(([k, v]) => ({ id: k, etiqueta: k, v })).sort((a, b) => b.v - a.v);
+  const analisisOrigen = useMemo(() => analizarLeadsPorOrigen(L, { ventas: Vlist }), [L, Vlist]);
   const consultados = Object.entries(L.reduce((a, l) => { const n = modelos.find((m) => m.id === l.modelo)?.nombre || l.modelo; return { ...a, [n]: (a[n] || 0) + 1 }; }, {})).map(([etiqueta, v]) => ({ etiqueta, v })).sort((a, b) => b.v - a.v).slice(0, 6);
   const disponibles = unidades.filter((u) => u.disponibilidad === "Disponible").length;
   const inventarioPorUbic = Object.entries(unidades.filter((u) => u.disponibilidad !== "Vendida").reduce((a, u) => ({ ...a, [u.ubicacion]: (a[u.ubicacion] || 0) + 1 }), {})).map(([k, v]) => ({ id: k, etiqueta: k, v }));
@@ -197,10 +200,11 @@ function ResumenEjemplo() {
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold text-marino dark:text-white">Modelos más consultados</h2><Link to="/admin/leads" className="text-[12.5px] font-semibold text-marino-700 hover:underline dark:text-white/70">Ver leads →</Link></div>
             <RankingBarras datos={consultados} />
           </Card>
-          <Card>
-            <h2 className="mb-3 font-bold text-marino dark:text-white">Leads por canal</h2>
-            <Donut datos={canales} tam={160} />
-          </Card>
+          <AnalisisOrigenLeads
+            analisis={analisisOrigen}
+            etiquetaPeriodo={desde || hasta ? `${desde || "Inicio"} a ${hasta || "Hoy"}` : "Periodo seleccionado"}
+            className="xl:col-span-2"
+          />
           <Card>
             <h2 className="mb-3 font-bold text-marino dark:text-white">Inventario por ubicación</h2>
             <Donut datos={inventarioPorUbic} tam={160} />
@@ -241,11 +245,14 @@ function ResumenCentral() {
   const { puedeVer, puede } = useAuth();
   const { publicos = [], catalogo } = useApp();
   const [periodo, setPeriodo] = useState("mes");
+  const [rangoDesde, setRangoDesde] = useState(() => `${mesLocal()}-01`);
+  const [rangoHasta, setRangoHasta] = useState(() => hoyLocal());
 
   const verMotos = puedeVer("inventario") || puedeVer("disponibilidad");
   const verLeads = puedeVer("leads");
   const verVentas = puedeVer("ventas");
   const verCompras = puede("compras.registrar") && puedeVer("compras");
+  const analizaOrigen = verLeads && puede("leads.asignar");
 
   const inventario = useConsultaCentral(() => inventarioApi(), [], { activo: verMotos, clave: "inventario::" });
   const leadsC = useConsultaCentral(() => leadsCentralApi({ limite: 200 }), [], { activo: verLeads, clave: "leads" });
@@ -257,8 +264,17 @@ function ResumenCentral() {
     api.listarCompras(100, 0).then((r) => setCompras(r.data || [])).catch(() => setCompras(null));
   }, [verCompras]);
 
-  const desde = useMemo(() => fechaDesdePeriodo(periodo), [periodo]);
-  const etiquetaPeriodo = PERIODOS.find((p) => p.id === periodo)?.label || "Mes actual";
+  const desde = useMemo(() => (periodo === "rango" ? rangoDesde : fechaDesdePeriodo(periodo)), [periodo, rangoDesde]);
+  const hasta = useMemo(() => (periodo === "rango" ? rangoHasta : ""), [periodo, rangoHasta]);
+  const etiquetaPeriodo = useMemo(() => {
+    if (periodo === "rango") {
+      if (rangoDesde && rangoHasta) return `${rangoDesde} a ${rangoHasta}`;
+      if (rangoDesde) return `Desde ${rangoDesde}`;
+      if (rangoHasta) return `Hasta ${rangoHasta}`;
+      return "Rango personalizado";
+    }
+    return PERIODOS.find((p) => p.id === periodo)?.label || "Mes actual";
+  }, [periodo, rangoDesde, rangoHasta]);
 
   // Inventario (estado vigente en tiempo real)
   const unidades = inventario.data?.unidades || [];
@@ -272,8 +288,15 @@ function ResumenCentral() {
   // Leads filtrados por periodo (fecha de registro en zona horaria Lima)
   const todosLeads = leadsC.data?.leads || [];
   const leadsPeriodo = useMemo(
-    () => (desde ? todosLeads.filter((l) => { const d = diaLima(l.fecreglea); return Boolean(d) && d >= desde; }) : todosLeads),
-    [todosLeads, desde],
+    () => todosLeads.filter((l) => {
+      if (!desde && !hasta) return true;
+      const d = diaLima(l.fecreglea);
+      if (!d) return false;
+      if (desde && d < desde) return false;
+      if (hasta && d > hasta) return false;
+      return true;
+    }),
+    [todosLeads, desde, hasta],
   );
   const leadsAbiertos = leadsPeriodo.filter((l) => ABIERTOS.includes(l.estlea));
   const leadsSinAsignar = leadsAbiertos.filter((l) => !l.responsable);
@@ -281,18 +304,30 @@ function ResumenCentral() {
     etiqueta: e.replace("En seguimiento", "Seguim."),
     v: leadsPeriodo.filter((l) => l.estlea === e).length,
   }));
-  const leadsPorCanal = cuentaPor(leadsPeriodo, (l) => l.canlea || l.orilea || "Sin dato");
 
   // Ventas vigentes (excluyendo canceladas) filtradas por periodo
   const todasVentas = ventasC.data?.items || [];
+  const ventasVigentesTodas = useMemo(() => todasVentas.filter((v) => v.estado !== "Cancelada"), [todasVentas]);
   const ventasPeriodo = useMemo(() => {
-    const vigentes = todasVentas.filter((v) => v.estado !== "Cancelada");
-    return desde ? vigentes.filter((v) => { const d = String(v.fecha || "").slice(0, 10) || diaLima(v.creado); return Boolean(d) && d >= desde; }) : vigentes;
-  }, [todasVentas, desde]);
+    return ventasVigentesTodas.filter((v) => {
+      if (!desde && !hasta) return true;
+      const d = String(v.fecha || "").slice(0, 10) || diaLima(v.creado);
+      if (!d) return false;
+      if (desde && d < desde) return false;
+      if (hasta && d > hasta) return false;
+      return true;
+    });
+  }, [ventasVigentesTodas, desde, hasta]);
   const montoVentasPeriodo = useMemo(() => ventasPeriodo.reduce((acc, v) => acc + Number(v.total || 0), 0), [ventasPeriodo]);
   const ventasPorModelo = useMemo(
     () => cuentaPor(ventasPeriodo, (v) => v.modelo?.nombre || v.unidad?.nommod || (typeof v.modelo === "string" ? v.modelo : "") || "Sin modelo").slice(0, 6),
     [ventasPeriodo],
+  );
+
+  // HU-029: Análisis consolidado por origen homologado (Web unificado, distribución y conversión a venta vigente)
+  const analisisOrigen = useMemo(
+    () => analizarLeadsPorOrigen(leadsPeriodo, { ventas: ventasVigentesTodas, diaDe: diaLima }),
+    [leadsPeriodo, ventasVigentesTodas],
   );
 
   // Compras pendientes (filtrables si tienen fecha, excluyendo canceladas)
@@ -326,7 +361,7 @@ function ResumenCentral() {
       {/* Barra de filtro de periodo + actualización */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-white/10 dark:bg-[#121a2b]" role="group" aria-label="Filtro de periodo" data-filtro-periodo>
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-white/10 dark:bg-[#121a2b]" role="group" aria-label="Filtro de periodo" data-filtro-periodo>
             {PERIODOS.map((p) => (
               <button
                 key={p.id}
@@ -343,7 +378,15 @@ function ResumenCentral() {
               </button>
             ))}
           </div>
-          <AyudaTooltip texto="El filtro de periodo aplica a Ventas y Leads. El inventario y compras pendientes muestran siempre el estado operativo vigente de Supabase (excluyendo operaciones canceladas)." />
+          {periodo === "rango" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[12.5px] shadow-sm dark:border-white/10 dark:bg-[#121a2b]" data-rango-periodo>
+              <label className="text-slate-500 dark:text-slate-400" htmlFor="resumen-desde">Desde</label>
+              <input id="resumen-desde" type="date" value={rangoDesde} max={rangoHasta || hoyLocal()} onChange={(e) => setRangoDesde(e.target.value)} className="rounded-md border border-slate-200 bg-transparent px-2 py-1 text-[12.5px] text-marino dark:border-white/15 dark:text-white" />
+              <label className="text-slate-500 dark:text-slate-400" htmlFor="resumen-hasta">Hasta</label>
+              <input id="resumen-hasta" type="date" value={rangoHasta} min={rangoDesde || undefined} max={hoyLocal()} onChange={(e) => setRangoHasta(e.target.value)} className="rounded-md border border-slate-200 bg-transparent px-2 py-1 text-[12.5px] text-marino dark:border-white/15 dark:text-white" />
+            </div>
+          )}
+          <AyudaTooltip texto="El filtro de periodo aplica a Ventas y Leads (incluyendo el análisis homologado por origen). El inventario y compras pendientes muestran el estado operativo vigente." />
         </div>
         {(inventario.data || leadsC.data || ventasC.data) && <BarraActualizacion consulta={consultaActiva} />}
       </div>
@@ -450,13 +493,12 @@ function ResumenCentral() {
           </Card>
         )}
         {leadsOk && (
-          <Card>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="font-bold text-marino dark:text-white">Leads por canal</h2>
-              <span className="text-[12px] text-slate-400">{etiquetaPeriodo}</span>
-            </div>
-            {leadsPeriodo.length ? <Donut datos={leadsPorCanal} tam={160} /> : <SinDatos />}
-          </Card>
+          <AnalisisOrigenLeads
+            analisis={analisisOrigen}
+            etiquetaPeriodo={etiquetaPeriodo}
+            mostrarConversion={analizaOrigen}
+            className={analizaOrigen ? "lg:col-span-2" : ""}
+          />
         )}
         {pendientesHoy.length > 0 && (
           <Card>
