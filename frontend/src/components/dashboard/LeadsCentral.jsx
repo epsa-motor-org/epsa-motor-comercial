@@ -5,6 +5,7 @@
 // HU-035: gerencia y administración ven arriba el reparto automático por ausencia y los pendientes que no se
 // pudieron asignar (con su motivo también en la fila del interesado).
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
 import { asignarLeadApi, leadsCentralApi, responsablesApi, sinRespuesta, useConsultaCentral } from "../../servicios/central";
@@ -16,6 +17,7 @@ import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./H
 import RepartoAusencia from "./RepartoAusencia";
 import { pendientesRepartoApi } from "../../servicios/reparto";
 import { ayudaMotivo, textoMotivo } from "../../lib/reparto";
+import { ORIGENES_CANONICOS, etiquetaCanalOrigen, origenHomologadoLead } from "../../lib/origenLeads";
 
 const ESTADOS = ["Nuevo", "Contactado", "En seguimiento", "Cerrado", "Convertido"];
 const TONO = { Nuevo: "celeste", Contactado: "marino", "En seguimiento": "ambar", Cerrado: "gris", Convertido: "verde" };
@@ -28,7 +30,13 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
   const gestiona = puede("leads.asignar");
   // HU-035: el estado del reparto lo consulta la página (también lo usa el formulario de registro)
   const gestionaReparto = Boolean(modoReparto) && puede("leads.ausencia");
-  const [f, setF] = useState({ estado: "", responsable: "", sin: false });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const origenInicial = searchParams.get("origen") || "";
+  const [f, setF] = useState({ estado: "", responsable: "", origen: origenInicial, sin: false });
+  useEffect(() => {
+    const qOrigen = searchParams.get("origen") || "";
+    setF((prev) => (prev.origen === qOrigen ? prev : { ...prev, origen: qOrigen }));
+  }, [searchParams]);
   const [texto, setTexto] = useState(""); const [buscar, setBuscar] = useState("");
   const [offset, setOffset] = useState(0);
   const [asignar, setAsignar] = useState(null);
@@ -52,9 +60,15 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
   // Un pendiente del reparto se asigna con el mismo formulario de HU-015 (con los datos completos si ya cargaron)
   const asignarPendiente = (p) => setAsignar(todos.find((l) => l.codlea === p.codlea)
     || { codlea: p.codlea, nomlea: p.nomlea, tellea: p.tellea, estlea: p.estado, canlea: "", modelo: null, responsable: null, sede: p.nomsed ? { nomsed: p.nomsed } : null });
-  // Filtros en pantalla: etapa, responsable y búsqueda por nombre o celular
+  // Filtros en pantalla: etapa, origen homologado, responsable y búsqueda por nombre o celular
+  const origenesDisponibles = useMemo(() => {
+    const set = new Set(ORIGENES_CANONICOS);
+    todos.forEach((l) => set.add(origenHomologadoLead(l)));
+    return Array.from(set);
+  }, [todos]);
   const filtrados = useMemo(() => todos.filter((l) => {
     if (f.estado && l.estlea !== f.estado) return false;
+    if (f.origen && origenHomologadoLead(l) !== f.origen) return false;
     if (f.sin && l.responsable) return false;
     if (f.responsable && l.responsable?.codusu !== f.responsable) return false;
     if (buscar && !`${l.nomlea} ${l.tellea}`.toLowerCase().includes(buscar)) return false;
@@ -63,7 +77,22 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
   const leads = filtrados.slice(offset, offset + LIMITE);
   const abiertosDe = (codusu) => todos.filter((l) => l.responsable?.codusu === codusu && ABIERTOS.includes(l.estlea)).length;
   const hoy = new Date().toLocaleDateString("en-CA");
-  const hayFiltro = Boolean(f.estado || f.responsable || f.sin || buscar);
+  const hayFiltro = Boolean(f.estado || f.origen || f.responsable || f.sin || buscar);
+  const cambiarOrigen = (valor) => {
+    setF((prev) => ({ ...prev, origen: valor }));
+    const next = new URLSearchParams(searchParams);
+    if (valor) next.set("origen", valor); else next.delete("origen");
+    setSearchParams(next, { replace: true });
+  };
+  const limpiarFiltros = () => {
+    setF({ estado: "", responsable: "", origen: "", sin: false });
+    setTexto("");
+    if (searchParams.has("origen")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("origen");
+      setSearchParams(next, { replace: true });
+    }
+  };
   // Si el servidor aún no ofrece la lista, se muestran los interesados registrados desde este equipo
   const sinLista = Boolean(consulta.error?.detalle?.sinRuta) && !datos;
 
@@ -80,11 +109,15 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
         <Stat etiqueta="Registrados hoy" valor={todos.filter((l) => l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy).length} />
       </div>
 
-      <FilterBar hayFiltro={hayFiltro} onLimpiar={() => { setF({ estado: "", responsable: "", sin: false }); setTexto(""); }}>
+      <FilterBar hayFiltro={hayFiltro} onLimpiar={limpiarFiltros}>
         <SearchInput id="lc-buscar" value={texto} maxLength={100} onChange={setTexto} placeholder="Buscar nombre o celular…" className="min-w-[200px] flex-1" />
         <FilterSelect id="lc-estado" ariaLabel="Etapa" value={f.estado} onChange={(v) => setF({ ...f, estado: v })}>
           <option value="">Todas las etapas</option>
           {ESTADOS.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO[e] || e}</option>)}
+        </FilterSelect>
+        <FilterSelect id="lc-origen" ariaLabel="Origen" value={f.origen} onChange={cambiarOrigen}>
+          <option value="">Todos los orígenes</option>
+          {origenesDisponibles.map((o) => <option key={o} value={o}>{o}</option>)}
         </FilterSelect>
         {gestiona && (
           <FilterSelect id="lc-resp" ariaLabel="Responsable" value={f.sin ? "__sin" : f.responsable} onChange={(v) => setF({ ...f, sin: v === "__sin", responsable: v === "__sin" ? "" : v })}>
@@ -104,7 +137,7 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
                 <td className="whitespace-nowrap px-4 py-3 text-slate-500">{fechaCompleta(l.fecreglea)}<span className="block text-[12px] text-slate-400">N° {l.codlea}</span></td>
                 <td className="px-4 py-3"><p className="font-semibold text-marino dark:text-white">{l.nomlea}</p><p className="text-[12.5px] text-slate-400">{l.tellea || "Sin celular"}{l.sede ? ` · ${l.sede.nomsed}` : ""}</p>{l.orilea === "Web" && l.obslea && <button type="button" className="mt-1 text-left text-[12.5px] font-semibold text-marino dark:text-white" data-consulta-web onClick={() => setDetalleWeb(l)}>Ver consulta web</button>}</td>
                 <td className="px-4 py-3">{l.modelo?.nommod || <span className="text-slate-400">Sin modelo</span>}{l.collea && <span className="block text-[12px] text-slate-400">{capital(l.collea)}</span>}</td>
-                <td className="px-4 py-3">{l.canlea}{l.whatsapp && <span className="block text-[12px] text-slate-400">Recibido en {l.whatsapp.numcwa}</span>}{l.orilea && <span className="block text-[12px] text-slate-400">Origen: {l.orilea}</span>}</td>
+                <td className="px-4 py-3">{(() => { const { origen, secundario } = etiquetaCanalOrigen(l); return (<><span className="font-medium text-marino dark:text-white">{origen}</span>{secundario && <span className="block text-[12px] text-slate-400">{secundario}</span>}{l.whatsapp && <span className="block text-[12px] text-slate-400">Recibido en {l.whatsapp.numcwa}</span>}</>); })()}</td>
                 <td className="px-4 py-3" data-responsable={l.responsable?.codusu || ""}>{l.responsable ? <><span className="font-semibold text-marino dark:text-white">{l.responsable.nombre}</span>{!l.responsable.activo && <span className="block text-[12px] font-semibold text-acento">Sin acceso activo</span>}{l.asignado_desde && <span className="block text-[12px] text-slate-400">Desde {fechaCompleta(l.asignado_desde)}</span>}</> : <><Pill tono="ambar">Sin responsable</Pill>{motivoPorLead.has(l.codlea) && <span className="mt-1 block text-[12px] font-medium text-amber-700 dark:text-amber-300" title={ayudaMotivo(motivoPorLead.get(l.codlea))} data-motivo-reparto>{textoMotivo(motivoPorLead.get(l.codlea))}</span>}</>}</td>
                 <td className="px-4 py-3"><Pill tono={TONO[l.estlea] || "gris"}>{ETIQUETA_ESTADO[l.estlea] || l.estlea}</Pill></td>
                 <td className="min-w-[13rem] max-w-[16rem] px-4 py-3"><UltimaActualizacion act={porLead.get(String(l.codlea))} respaldo={{ fecha: l.fecreglea, detalle: "Registrado", usuario: "" }} onAbrir={() => setHistorial(l)} /></td>

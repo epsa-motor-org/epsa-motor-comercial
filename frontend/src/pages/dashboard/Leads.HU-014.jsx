@@ -30,7 +30,7 @@ const colorLead = (c) => COLORES_LEAD.find((x) => x.toLowerCase() === String(c |
 const ROLES_LEAD = ["Gerente", "Administradora", "Vendedor"];
 function canalApi(canal) {
   if (canal === "Visita a sede") return { canlea: "Presencial", orilea: null };
-  if (canal === "Formulario web") return { canlea: canal, orilea: "Web" };
+  if (canal === "Formulario web" || canal === "Web") return { canlea: "Web", orilea: "Web" };
   if (["Facebook", "TikTok", "Referido"].includes(canal)) return { canlea: canal, orilea: canal };
   return { canlea: canal, orilea: null };
 }
