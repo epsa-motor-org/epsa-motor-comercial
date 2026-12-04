@@ -82,15 +82,25 @@ test('HU-022 HTTP: request individual aplica allowlist y envía versión/relaci�
   assert.equal((await enviar({ motivo: 'Motivo', versionEsperada: 3, coduniNuevo: 41 })).status, 200);
   assert.deepEqual(llamadas[0], { nombre: 'hu022_corregir_venta', token: 'admin', parametros: {
     p_codven: '50', p_codcli_nuevo: null, p_coduni_nuevo: '41', p_version_esperada: 3,
-    p_motivo: 'Motivo', p_idempotencia: KEY
+    p_motivo: 'Motivo', p_idempotencia: KEY, p_actualizarlead: false, p_codleanuevo: null
   } });
+  assert.equal((await enviar({ motivo: 'Mover vínculo', versionEsperada: 3, codleaNuevo: 88 })).status, 200);
+  assert.deepEqual(llamadas[1]?.parametros, {
+    p_codven: '50', p_codcli_nuevo: null, p_coduni_nuevo: null, p_version_esperada: 3,
+    p_motivo: 'Mover vínculo', p_idempotencia: KEY, p_actualizarlead: true, p_codleanuevo: '88'
+  }, 'un ID en codleaNuevo selecciona explícitamente el nuevo lead');
+  assert.equal((await enviar({ motivo: 'Quitar vínculo', versionEsperada: 3, codleaNuevo: null })).status, 200);
+  assert.deepEqual(llamadas[2]?.parametros, {
+    p_codven: '50', p_codcli_nuevo: null, p_coduni_nuevo: null, p_version_esperada: 3,
+    p_motivo: 'Quitar vínculo', p_idempotencia: KEY, p_actualizarlead: true, p_codleanuevo: null
+  }, 'null elimina explícitamente el lead y se distingue de la propiedad ausente');
   assert.equal((await enviar({ motivo: 'Motivo', versionEsperada: 3, codcliNuevo: 25, codusu: 1 })).status, 400);
   assert.equal((await enviar({ motivo: '  ', versionEsperada: 3, codcliNuevo: 25 })).status, 400);
   assert.equal((await leer(fetch(`${base}/api/ventas/50/correccion-relacion`, {
     method: 'POST', headers: { Authorization: 'Bearer admin', 'Content-Type': 'application/json' },
     body: JSON.stringify({ motivo: 'Motivo', versionEsperada: 3, codcliNuevo: 25 })
   }))).status, 400, 'Idempotency-Key obligatoria');
-  assert.equal(llamadas.length, 1);
+  assert.equal(llamadas.length, 3);
 }, nombre => nombre === 'hu022_corregir_venta' ? { data: resultado, error: null } : null));
 
 test('HU-022 HTTP: el intercambio exige exactamente dos relaciones y construye la RPC canónica', async () => entorno(async (base, llamadas) => {
@@ -156,6 +166,8 @@ test('HU-022 HTTP: conflictos conocidos conservan 409 y los desconocidos siguen 
       assert.equal((await errorRespuesta('PT693')).status, 409);
       assert.equal((await errorRespuesta('PT438')).status, 409);
       assert.equal((await errorRespuesta('PT692')).status, 409);
+      assert.equal((await errorRespuesta('PT739')).status, 404);
+      assert.equal((await errorRespuesta('PT740')).status, 409);
       assert.equal((await errorRespuesta('23505')).status, 409);
 
       const desconocido = await errorRespuesta('P0001');
@@ -168,7 +180,8 @@ test('HU-022 HTTP: conflictos conocidos conservan 409 y los desconocidos siguen 
   } finally {
     console.error = consoleErrorOriginal;
   }
-  assert.deepEqual(registros, ['PT683', 'PT685', 'PT700', '40001', '40P01', 'PT686', 'PT687', 'PT693', 'PT438', 'PT692', '23505', 'P0001']
+  assert.deepEqual(registros, ['PT683', 'PT685', 'PT700', '40001', '40P01', 'PT686', 'PT687', 'PT693', 'PT438',
+    'PT692', 'PT739', 'PT740', '23505', 'P0001']
     .map(code => `HU022 error rpc=hu022_corregir_venta code=${code}`));
   assert.equal(registros.join('\n').includes('privado'), false, 'no debe registrar message/details/hint');
 });

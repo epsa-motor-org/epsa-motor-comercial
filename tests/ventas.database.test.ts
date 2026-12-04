@@ -80,7 +80,7 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
   };
   const claveNueva = () => randomUUID();
   const ventaParams = (coduni: string, opciones: Partial<{
-    codcli: number; responsable: number; sede: number; fecha: string; modalidad: string;
+    codcli: number; codlea: number | null; responsable: number; sede: number; fecha: string; modalidad: string;
     adicional: number | null; entrega: number | null; pagos: unknown[]; techo: unknown;
     refcomp: string | null; feccomp: string | null; observacion: string | null; clave: string;
     descuento: number; motivoDescuento: string | null; codusuAutorizadorDescuento: number | null;
@@ -93,11 +93,22 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
       : opciones.techo === null ? null : JSON.stringify(opciones.techo),
     opciones.refcomp ?? null, opciones.feccomp ?? null, opciones.observacion ?? null,
     opciones.clave ?? claveNueva(), opciones.descuento ?? 0, opciones.motivoDescuento ?? null,
-    opciones.codusuAutorizadorDescuento ?? null, opciones.confirmacionTelefonicaRecibida ?? false
+    opciones.codusuAutorizadorDescuento ?? null, opciones.confirmacionTelefonicaRecibida ?? false,
+    opciones.codlea ?? null
   ];
   const crearVenta = (coduni: string, opciones: Parameters<typeof ventaParams>[1] = {}) =>
-    escalar<VentaSQL>('SELECT public.hu006_crear_venta($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14::uuid,$15,$16,$17,$18) r',
+    escalar<VentaSQL>('SELECT public.hu006_crear_venta($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14::uuid,$15,$16,$17,$18,$19) r',
       ventaParams(coduni, opciones));
+  const crearVentaHttp = (coduni: string, opciones: Parameters<typeof ventaParams>[1] = {}) =>
+    escalar<VentaSQL>('SELECT public.hu006_crear_venta_http($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14::uuid,$15,$16,$17,$18,$19) r',
+      ventaParams(coduni, opciones));
+  const crearLeadHU017 = (responsable = 3, estado = 'Nuevo', codmod = 1, codcli: number | null = null) => propietario(() => escalar<string>(
+    `INSERT INTO public.lead(codmod,codusu,codcli,nomlea,orilea,canlea,estlea)
+     VALUES ($1,$2,$3,'Lead HU-017 QA','Manual','Llamada',$4) RETURNING codlea::text r`, [codmod, responsable, codcli, estado]));
+  const cambiarEtapaHU017 = (codlea: string, etapa: string | null, motivo: string | null, version: number) =>
+    escalar<Record<string, unknown>>('SELECT public.hu017_cambiar_etapa($1,$2,$3,$4) r', [codlea, etapa, motivo, version]);
+  const guardarColorHU017 = (codlea: string, codcmo: string | null, porDefinir = false) =>
+    escalar<Record<string, unknown>>('SELECT public.hu017_guardar_color_lead($1,$2,$3) r', [codlea, codcmo, porDefinir]);
   const crearVentaHistorica = (
     coduni: string, decision: 'Por definir' | 'Sin techo' | 'Con techo', codtte: number | null = null, heredarTecho = false
   ) =>
@@ -149,6 +160,12 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
   ) => escalar<Record<string, unknown>>(
     'SELECT public.hu022_corregir_venta($1,$2,$3,$4,$5,$6::uuid) r',
     [codven, codcliNuevo, coduniNuevo, version, 'Corrección de prueba HU-032', clave]);
+  const corregirVentaLeadHU022 = (
+    codven: string, codcliNuevo: string | null, coduniNuevo: string | null, version: number,
+    actualizarLead: boolean, codleaNuevo: string | null, motivo = 'Corrección HU-017', clave = claveNueva()
+  ) => escalar<Record<string, unknown>>(
+    'SELECT public.hu022_corregir_venta($1,$2,$3,$4,$5,$6::uuid,$7,$8) r',
+    [codven, codcliNuevo, coduniNuevo, version, motivo, clave, actualizarLead, codleaNuevo]);
   const registrarEntrega = (
     codven: string, coduni: string, codcli = '1', modalidad: 'Armada' | 'Embalada' = 'Armada',
     opciones: Partial<{ fecha: string; receptor: string; observacion: string | null; pendientes: boolean;
@@ -352,6 +369,14 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     await db.exec(leer('supabase/migrations/202611190001_hu021_retorno_fisico.sql'));
     await db.exec(leer('supabase/migrations/202611190002_hu022_transporte_errores_postgrest.sql'));
     await db.exec(leer('supabase/migrations/20261120031745_hu021_transporte_errores_postgrest.sql'));
+    await db.exec(leer('supabase/migrations/202610090001_hu014_registro_lead_manual.sql'));
+    await db.exec(leer('supabase/migrations/202610100001_hu014_modelo_publicado.sql'));
+    await db.exec(leer('supabase/migrations/202611270001_hu016_avance_comercial.sql'));
+    await db.exec('ALTER TABLE public.lead DROP CONSTRAINT IF EXISTS chk_hu014_color');
+    await db.query(`INSERT INTO public.lead(codmod,codusu,nomlea,orilea,canlea,collea,estlea)
+      VALUES (1,3,'Lead legado HU-017','Manual','Llamada','Azul petróleo','Nuevo')`);
+    await db.exec(leer('supabase/migrations/202612040001_hu017_etapas_venta_color.sql'));
+    await db.exec(leer('supabase/migrations/202612040002_hu017_cancelacion_correccion.sql'));
   } catch (error) {
     await db.exec('ROLLBACK');
     throw new Error(`HU-032 migration failed: ${(error as Error).message} ${JSON.stringify(error)}`);
@@ -367,7 +392,296 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     + "('Sin techo','Lona','Techo clásico de fibra','Fibra clásica equipada','Techo de fibra deportiva')"
   )).rows.map(fila => [fila.nomtte, { codtte: fila.codtte, adicionalref: Number(fila.adicionalref) }])));
 
+  const codmodColorOtro = await propietario(() => escalar<string>(
+    "INSERT INTO public.modelo(codtmo,nommod,desmod,carmod,premod) VALUES (1,'Modelo Color HU017','Prueba','QA',1) RETURNING codmod::text r"));
+  const coloresHU017 = await propietario(async () => {
+    const primero = await db.query<{ codcmo: string }>(
+      "INSERT INTO public.colormodelo(codmod,nomcmo,estcmo) VALUES (1,'Naranja HU017',true) RETURNING codcmo::text");
+    const otroModelo = await db.query<{ codcmo: string }>(
+      "INSERT INTO public.colormodelo(codmod,nomcmo,estcmo) VALUES ($1,'Naranja de otro modelo HU017',true) RETURNING codcmo::text",
+      [codmodColorOtro]);
+    const inactivo = await db.query<{ codcmo: string }>(
+      "INSERT INTO public.colormodelo(codmod,nomcmo,estcmo) VALUES (1,'Color inactivo HU017',false) RETURNING codcmo::text");
+    return { primero: primero.rows[0]!.codcmo, otroModelo: otroModelo.rows[0]!.codcmo, inactivo: inactivo.rows[0]!.codcmo };
+  });
+
   await t.after(() => db.close());
+
+  await t.test('HU-017 CP-017-01: cambio manual registra versión, motivo, autor y hora en historial append-only', async () => {
+    const codlea = await crearLeadHU017(3);
+    await login(3);
+    await assert.rejects(cambiarEtapaHU017(codlea, null, null, 1), error('PT730'));
+    const cambio = await cambiarEtapaHU017(codlea, 'En seguimiento', null, 1);
+    assert.deepEqual([cambio.etapaAnterior, cambio.etapa, cambio.versionEtapa, cambio.actor, cambio.cambio],
+      ['Nuevo', 'En seguimiento', 2, '3', true]);
+    const fila = await propietario(() => escalar<{ estant: string; estnue: string; codusu: string;
+      motivo: string | null; fecha_servidor: boolean; version: number; cantidad: number }>(
+      `SELECT pg_catalog.jsonb_build_object('estant',h.estant,'estnue',h.estnue,'codusu',h.codusu::text,
+        'motivo',h.motivo,'fecha_servidor',h.fecha > now()-interval '1 minute' AND h.fecha <= now()+interval '1 second',
+        'version',l.versionetlea,'cantidad',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=$1)) r
+       FROM public.historialetapalead h JOIN public.lead l ON l.codlea=h.codlea
+       WHERE h.codlea=$1 AND h.origen='Manual'`, [codlea]));
+    assert.deepEqual(fila, { estant: 'Nuevo', estnue: 'En seguimiento', codusu: '3', motivo: null,
+      fecha_servidor: true, version: 2, cantidad: 1 });
+    const repetida = await cambiarEtapaHU017(codlea, 'En seguimiento', null, 2);
+    assert.equal(repetida.cambio, false);
+    assert.equal(await propietario(() => escalar<number>(
+      'SELECT count(*)::int r FROM public.historialetapalead WHERE codlea=$1', [codlea])), 1);
+    await assert.rejects(cambiarEtapaHU017(codlea, 'Contactado', null, 1), error('PT734'));
+    await assert.rejects(cambiarEtapaHU017(codlea, 'Cerrado', null, 2), error('PT730'));
+    const cerrado = await cambiarEtapaHU017(codlea, 'Cerrado', 'No responde tras varios intentos', 2);
+    assert.equal(cerrado.etapa, 'Cerrado');
+    await assert.rejects(cambiarEtapaHU017(codlea, 'En seguimiento', null, 3), error('PT730'));
+    await assert.rejects(propietario(() => db.query('UPDATE public.historialetapalead SET motivo=\'alterado\' WHERE codlea=$1', [codlea])), error('42501'));
+  });
+
+  await t.test('HU-017 CP-017-08: vendedor solo cambia responsable vigente; gerente y administradora operan administrativamente', async () => {
+    const leadPropio = await crearLeadHU017(3);
+    const leadAjeno = await crearLeadHU017(4);
+    await login(3);
+    await cambiarEtapaHU017(leadPropio, 'Contactado', null, 1);
+    await assert.rejects(cambiarEtapaHU017(leadAjeno, 'Contactado', null, 1), error('PT731'));
+    const reasignado = await crearLeadHU017(3);
+    await propietario(() => db.query('UPDATE public.lead SET codusu=4 WHERE codlea=$1', [reasignado]));
+    await assert.rejects(cambiarEtapaHU017(reasignado, 'Contactado', null, 1), error('PT731'));
+    await login(1);
+    await cambiarEtapaHU017(leadAjeno, 'Contactado', null, 1);
+    const leadAdmin = await crearLeadHU017(4);
+    await login(2);
+    await cambiarEtapaHU017(leadAdmin, 'En seguimiento', null, 1);
+    const historial = await propietario(() => escalar<{ autores: number; estado: string }>(
+      `SELECT pg_catalog.jsonb_build_object('autores',count(*)::int,
+        'estado',(SELECT estlea FROM public.lead WHERE codlea=$1)) r
+       FROM public.historialetapalead WHERE codlea=$1`, [leadAdmin]));
+    assert.deepEqual(historial, { autores: 1, estado: 'En seguimiento' });
+  });
+
+  await t.test('HU-017 CP-017-15: Convertido y tipo Venta no pueden simular una venta; venta vigente protege la etapa', async () => {
+    const codlea = await crearLeadHU017(3);
+    await login(3);
+    await assert.rejects(cambiarEtapaHU017(codlea, 'Convertido', null, 1), error('PT730'));
+    await assert.rejects(escalar('SELECT public.seguimiento_registrar($1,\'Venta\',\'Venta de prueba\',NULL,NULL) r', [codlea]), error('PT738'));
+    await assert.rejects(escalar('SELECT public.seguimiento_registrar($1,\'Llamada\',\'Registro\',\'Convertido\',NULL) r', [codlea]), error('PT738'));
+    const unidad = await crearUnidadHU021();
+    const venta = await crearVenta(unidad, { codlea: Number(codlea), clave: claveNueva() });
+    assert.equal(venta.codven !== undefined, true);
+    await assert.rejects(cambiarEtapaHU017(codlea, 'En seguimiento', 'Cambio manual', 2), error('PT733'));
+    const estado = await propietario(() => escalar<{ etapa: string; ventas: number; historial: number }>(
+      `SELECT pg_catalog.jsonb_build_object('etapa',l.estlea,
+        'ventas',(SELECT count(*)::int FROM public.venta WHERE codlea=l.codlea AND estven IS DISTINCT FROM 'Cancelada'),
+        'historial',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=l.codlea AND origen='Venta')) r
+       FROM public.lead l WHERE l.codlea=$1`, [codlea]));
+    assert.deepEqual(estado, { etapa: 'Convertido', ventas: 1, historial: 1 });
+  });
+
+  await t.test('HU-017 CP-017-03/04/08/09: venta sin lead, vínculo explícito, permiso vigente y replay idempotente', async () => {
+    await login(3);
+    const unidadSinLead = await crearUnidadHU021();
+    const sinLead = await crearVenta(unidadSinLead, { clave: claveNueva() });
+    assert.equal(sinLead.lead, null);
+    const codlea = await crearLeadHU017(3);
+    const codleaOtro = await crearLeadHU017(3);
+    const unidad = await crearUnidadHU021();
+    const clave = claveNueva();
+    const opciones = { codlea: Number(codlea), clave };
+    const creada = await crearVenta(unidad, opciones);
+    assert.deepEqual(creada.lead, { codlea, etapa: 'Convertido' });
+    const replay = await crearVenta(unidad, opciones);
+    assert.deepEqual([replay.codven, replay.reutilizada, replay.lead], [creada.codven, true, creada.lead]);
+    await assert.rejects(crearVenta(unidad, { codlea: Number(codleaOtro), clave }), error('PT611'));
+    const persistido = await propietario(() => escalar<{ codlea: string; etapa: string; versiones: number; eventos: number; pagos: number }>(
+      `SELECT pg_catalog.jsonb_build_object('codlea',v.codlea::text,'etapa',l.estlea,'versiones',l.versionetlea,
+        'eventos',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codven=v.codven),
+        'pagos',(SELECT count(*)::int FROM public.pagoventa p WHERE p.codven=v.codven)) r
+       FROM public.venta v JOIN public.lead l ON l.codlea=v.codlea WHERE v.codven=$1`, [creada.codven]));
+    assert.deepEqual(persistido, { codlea, etapa: 'Convertido', versiones: 2, eventos: 1, pagos: 0 });
+    const fichaUnidad = await escalar<{ lead: { codlea: string; etapa: string } }>(
+      'SELECT public.hu006_venta_de_unidad($1) r', [unidad]);
+    assert.deepEqual(fichaUnidad.lead, { codlea, etapa: 'Convertido' });
+    const listado = await escalar<{ items: Array<{ codven: string; lead: { codlea: string; etapa: string } | null }> }>(
+      'SELECT public.hu006_listar_ventas(NULL,100,0) r');
+    assert.deepEqual(listado.items.find(item => item.codven === creada.codven)?.lead,
+      { codlea, etapa: 'Convertido' });
+    await propietario(() => db.query('UPDATE public.lead SET codusu=4 WHERE codlea=$1', [codlea]));
+    await login(3);
+    await assert.rejects(crearVenta(unidad, opciones), error('42501'));
+
+    const leadAjeno = await crearLeadHU017(4);
+    const unidadAjena = await crearUnidadHU021();
+    await assert.rejects(crearVenta(unidadAjena, { codlea: Number(leadAjeno), clave: claveNueva() }), error('42501'));
+    assert.equal(await propietario(() => escalar<number>(
+      'SELECT count(*)::int r FROM public.venta WHERE coduni=$1', [unidadAjena])), 0);
+
+    const leadGerente = await crearLeadHU017(4);
+    const unidadGerente = await crearUnidadHU021();
+    await login(1);
+    const ventaGerente = await crearVenta(unidadGerente, { codlea: Number(leadGerente), clave: claveNueva() });
+    assert.equal(ventaGerente.lead?.codlea, leadGerente);
+    assert.equal(await propietario(() => escalar<number>(
+      'SELECT codusu r FROM public.lead WHERE codlea=$1', [leadGerente])), 4,
+    'gerencia vincula la venta, pero no reasigna el lead');
+
+    const leadAdmin = await crearLeadHU017(4);
+    const unidadAdmin = await crearUnidadHU021();
+    await login(2);
+    const ventaAdmin = await crearVenta(unidadAdmin, { codlea: Number(leadAdmin), clave: claveNueva() });
+    assert.equal(ventaAdmin.lead?.codlea, leadAdmin);
+  });
+
+  await t.test('HU-017: comprador del lead debe coincidir; codcli NULL sigue sin asociación automática', async () => {
+    await login(3);
+    const leadCoincidente = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const unidadCoincidente = await crearUnidadHU021();
+    const ventaCoincidente = await crearVenta(unidadCoincidente, {
+      codcli: 1, codlea: Number(leadCoincidente), clave: claveNueva()
+    });
+    assert.equal(ventaCoincidente.codcli, '1');
+    assert.deepEqual(ventaCoincidente.lead, { codlea: leadCoincidente, etapa: 'Convertido' });
+
+    const leadIncompatible = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const unidadIncompatible = await crearUnidadHU021();
+    const opcionesIncompatibles = { codcli: 2, codlea: Number(leadIncompatible), clave: claveNueva(),
+      pagos: [{ monto: 100, fecha: '2026-12-04', medioPago: 'Efectivo', referencia: null,
+        rutaEvidencia: null, observacion: 'Pago de prueba', ingresoConfirmado: true, codusuConfirmador: null }] };
+
+    await login(3);
+    await assert.rejects(crearVenta(unidadIncompatible, opcionesIncompatibles), error('PT627'));
+    await login(1);
+    await assert.rejects(crearVentaHttp(unidadIncompatible, opcionesIncompatibles), e => {
+      const errorSQL = e as ErrorSQL;
+      const mensaje = jsonError(errorSQL.message);
+      const detalle = jsonError(errorSQL.detail);
+      return errorSQL.code === 'PGRST' && mensaje?.code === 'PT627'
+        && mensaje.message === 'El lead seleccionado está vinculado a otro comprador'
+        && detalle?.status === 409;
+    });
+    await login(2);
+    await assert.rejects(crearVenta(unidadIncompatible, opcionesIncompatibles), error('PT627'));
+
+    const resultado = await propietario(() => escalar<{ ventas: number; pagos: number; eventos: number;
+      etapa: string; version: number; unidad: string; codcli: string }>(
+      `SELECT pg_catalog.jsonb_build_object(
+        'ventas',(SELECT count(*)::int FROM public.venta WHERE coduni=$1),
+        'pagos',(SELECT count(*)::int FROM public.pagoventa p JOIN public.venta v ON v.codven=p.codven WHERE v.coduni=$1),
+        'eventos',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=$2),
+        'etapa',(SELECT estlea FROM public.lead WHERE codlea=$2),
+        'version',(SELECT versionetlea FROM public.lead WHERE codlea=$2),
+        'unidad',(SELECT estcomuni FROM public.unidad WHERE coduni=$1),
+        'codcli',(SELECT codcli::text FROM public.lead WHERE codlea=$2)) r`, [unidadIncompatible, leadIncompatible]));
+    assert.deepEqual(resultado, { ventas: 0, pagos: 0, eventos: 0, etapa: 'Nuevo', version: 1,
+      unidad: 'Disponible', codcli: '1' });
+
+    const leadSinComprador = await crearLeadHU017(3);
+    const unidadSinComprador = await crearUnidadHU021();
+    const ventaSinComprador = await crearVenta(unidadSinComprador, {
+      codcli: 1, codlea: Number(leadSinComprador), clave: claveNueva()
+    });
+    assert.deepEqual(ventaSinComprador.lead, { codlea: leadSinComprador, etapa: 'Convertido' });
+    assert.equal(await propietario(() => escalar<string | null>(
+      'SELECT codcli::text r FROM public.lead WHERE codlea=$1', [leadSinComprador])), null,
+    'HU-017 no inventa ni escribe la asociación del comprador en el lead');
+  });
+
+  await t.test('HU-017: constraint de historial relaciona Manual sin venta y los demás orígenes con venta', async () => {
+    await login(3);
+    const codlea = await crearLeadHU017(3);
+    const unidad = await crearUnidadHU021();
+    const venta = await crearVenta(unidad, { codlea: Number(codlea), clave: claveNueva() });
+    const insertar = (origen: string, codven: string | null, motivo: string) => propietario(() => db.query(
+      `INSERT INTO public.historialetapalead(codlea,estant,estnue,motivo,codusu,origen,codven)
+       VALUES ($1,'Nuevo','Cerrado',$2,3,$3,$4)`, [codlea, motivo, origen, codven]));
+
+    await assert.rejects(insertar('Manual', venta.codven, 'Manual con operación'), error('23514'));
+    await assert.rejects(insertar('Venta', null, 'Venta sin operación'), error('23514'));
+    await assert.rejects(insertar('Cancelacion', null, 'Cancelación sin operación'), error('23514'));
+    await assert.rejects(insertar('Correccion', null, 'Corrección sin operación'), error('23514'));
+
+    await propietario(async () => {
+      await db.exec('BEGIN');
+      try {
+        for (const [origen, codven] of [['Manual', null], ['Venta', venta.codven],
+          ['Cancelacion', venta.codven], ['Correccion', venta.codven]] as const) {
+          await db.query(`INSERT INTO public.historialetapalead(codlea,estant,estnue,motivo,codusu,origen,codven)
+            VALUES ($1,'Nuevo','Cerrado','Fixture constraint HU-017',3,$2,$3)`, [codlea, origen, codven]);
+        }
+        assert.equal(await escalar<number>(`SELECT count(*)::int r FROM public.historialetapalead
+          WHERE codlea=$1 AND motivo='Fixture constraint HU-017'`, [codlea]), 4);
+      } finally {
+        await db.exec('ROLLBACK');
+      }
+    });
+  });
+
+  await t.test('HU-017 CP-017-05: fallo al registrar historial revierte venta, pagos, vínculo, lead y unidad', async () => {
+    const codlea = await crearLeadHU017(3);
+    const unidad = await crearUnidadHU021();
+    await propietario(() => db.exec(`
+      CREATE FUNCTION public.hu017_test_fallar_historial_venta() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.origen='Venta' THEN RAISE EXCEPTION USING ERRCODE='PT604', MESSAGE='fallo inyectado'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER hu017_test_fallar_historial_venta BEFORE INSERT ON public.historialetapalead
+      FOR EACH ROW EXECUTE FUNCTION public.hu017_test_fallar_historial_venta();`));
+    await login(3);
+    await assert.rejects(crearVenta(unidad, {
+      codlea: Number(codlea), clave: claveNueva(), pagos: [{ monto: 100, fecha: '2026-12-04',
+        medioPago: 'Efectivo', referencia: null, rutaEvidencia: null, observacion: 'Pago de prueba',
+        ingresoConfirmado: true, codusuConfirmador: null }]
+    }), error('PT604'));
+    await propietario(async () => {
+      await db.exec('DROP TRIGGER hu017_test_fallar_historial_venta ON public.historialetapalead; DROP FUNCTION public.hu017_test_fallar_historial_venta()');
+    });
+    const estado = await propietario(() => escalar<{ ventas: number; pagos: number; eventos: number; etapa: string; unidad: string }>(
+      `SELECT pg_catalog.jsonb_build_object(
+        'ventas',(SELECT count(*)::int FROM public.venta WHERE coduni=$1),
+        'pagos',(SELECT count(*)::int FROM public.pagoventa p JOIN public.venta v ON v.codven=p.codven WHERE v.coduni=$1),
+        'eventos',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=$2),
+        'etapa',(SELECT estlea FROM public.lead WHERE codlea=$2),
+        'unidad',(SELECT estcomuni FROM public.unidad WHERE coduni=$1)) r`, [unidad, codlea]));
+    assert.deepEqual(estado, { ventas: 0, pagos: 0, eventos: 0, etapa: 'Nuevo', unidad: 'Disponible' });
+  });
+
+  await t.test('HU-017 CP-017-16: ventas antiguas siguen accesibles sin vínculo ni backfill', async () => {
+    const legado = await propietario(() => escalar<{ sin_vinculo: number; visible: number }>(
+      `SELECT pg_catalog.jsonb_build_object('sin_vinculo',count(*) FILTER (WHERE codlea IS NULL)::int,
+        'visible',pg_catalog.jsonb_array_length((public.hu006_listar_ventas(NULL,100,0))->'items')) r
+       FROM public.venta`));
+    assert.ok(legado.sin_vinculo > 0);
+    assert.ok(legado.visible > 0);
+  });
+
+  await t.test('HU-017 CP-017-17 backend: color catálogo del modelo, Por definir e histórico libre', async () => {
+    const codlea = await crearLeadHU017(3);
+    const codleaLegado = await propietario(() => escalar<string>(
+      "SELECT codlea::text r FROM public.lead WHERE nomlea='Lead legado HU-017'"));
+    await login(3);
+    const color = await guardarColorHU017(codlea, coloresHU017.primero);
+    assert.deepEqual([color.codcmo, color.color, color.estadoColor], [coloresHU017.primero, 'Naranja HU017', 'Catalogado']);
+    const preferencia = await propietario(() => escalar<{ codcmo: string; texto: string | null }>(
+      "SELECT pg_catalog.jsonb_build_object('codcmo',codcmo::text,'texto',collea) r FROM public.lead WHERE codlea=$1", [codlea]));
+    assert.deepEqual(preferencia, { codcmo: coloresHU017.primero, texto: null });
+    await assert.rejects(guardarColorHU017(codlea, coloresHU017.otroModelo), error('PT735'));
+    await assert.rejects(guardarColorHU017(codlea, coloresHU017.inactivo), error('PT735'));
+    const definido = await guardarColorHU017(codlea, null, true);
+    assert.deepEqual([definido.codcmo, definido.color, definido.estadoColor], [null, 'Por definir', 'Por definir']);
+    const historico = (await db.query<{ data: Array<{ codlea: string; collea: string; colorPreferencia: { estado: string } }> }>(
+      'SELECT public.seguimiento_listar() data')).rows[0]!.data.find(item => item.codlea === codleaLegado);
+    assert.deepEqual([historico?.collea, historico?.colorPreferencia.estado], ['Azul petróleo', 'Historico']);
+    await login(4);
+    await assert.rejects(guardarColorHU017(codlea, coloresHU017.primero), error('PT731'));
+  });
+
+  await t.test('HU-017 las RPC de etapa/color y la tabla de historial no son accesibles por anon', async () => {
+    for (const firma of [
+      'public.hu017_cambiar_etapa(bigint,text,text,integer)',
+      'public.hu017_guardar_color_lead(bigint,bigint,boolean)'
+    ]) {
+      assert.equal((await db.query<{ permitido: boolean }>(
+        "SELECT has_function_privilege('anon',$1,'EXECUTE') permitido", [firma])).rows[0]!.permitido, false, firma);
+      assert.equal((await db.query<{ permitido: boolean }>(
+        "SELECT has_function_privilege('authenticated',$1,'EXECUTE') permitido", [firma])).rows[0]!.permitido, true, firma);
+    }
+    assert.equal((await db.query<{ permitido: boolean }>(
+      "SELECT has_table_privilege('anon','public.historialetapalead','SELECT') permitido")).rows[0]!.permitido, false);
+  });
 
   await t.test('HU-021 PostgREST: las RPC públicas adaptan PT sin exponer implementaciones internas', async () => {
     const nombres = [
@@ -382,7 +696,10 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     )).rows);
     assert.equal(funciones.length, nombres.length);
     for (const funcion of funciones) {
-      assert.match(funcion.prosrc, new RegExp(`${funcion.proname}_negocio\\s*\\(`), funcion.proname);
+      assert.match(funcion.prosrc,
+        funcion.proname === 'hu021_cancelar_venta'
+          ? /hu021_cancelar_venta_hu017_negocio\s*\(/
+          : new RegExp(`${funcion.proname}_negocio\\s*\\(`), funcion.proname);
       assert.doesNotMatch(funcion.prosrc,
         /RAISE\s+EXCEPTION\s+USING\s+ERRCODE\s*=\s*'PT\d{3}'|RAISE\s+SQLSTATE\s+'PT\d{3}'/i,
         `${funcion.proname} no debe devolver un SQLSTATE PT directamente`);
@@ -2055,6 +2372,247 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     const resultado = await registrarRetorno(venta.codven);
     assert.equal(resultado.estadoComercialUnidad, 'Separada');
     assert.equal(await estadoComercialHU021(unidad), 'Separada');
+  });
+
+  await t.test('HU-017 CP-017-10: cancelar la última venta reconcilia lead una vez y conserva finanzas', async () => {
+    const codlea = await crearLeadHU017(3, 'Nuevo', 1, 1); const unidad = await crearUnidadHU021();
+    await login(1);
+    const venta = await crearVenta(unidad, { codcli: 1, codlea: Number(codlea), clave: claveNueva(), pagos: [{
+      monto: 100, fecha: '2026-12-04', medioPago: 'Efectivo', referencia: null, rutaEvidencia: null,
+      observacion: 'Pago conservado', ingresoConfirmado: true, codusuConfirmador: null
+    }] });
+    const key = claveNueva();
+    const primera = await cancelarVentaHU021(venta.codven, 'Desistimiento confirmado', 'Pago conservado', key);
+    assert.deepEqual(primera.lead, { codlea, etapa: 'En seguimiento' });
+    assert.equal((await cancelarVentaHU021(venta.codven, 'Desistimiento confirmado', 'Pago conservado', key)).reutilizada, true);
+    await assert.rejects(cancelarVentaHU021(venta.codven, 'Otro motivo', null), errorHttp('PT654', 409));
+    const estado = await propietario(() => escalar<{ estado: string; etapa: string; version: number; cancelaciones: number;
+      transiciones: number; codven: string; motivo: string; actor: string; fechaServidor: boolean;
+      importe: number; pagos: number; pagado: number; unidad: string }>(
+      `SELECT pg_catalog.jsonb_build_object('estado',v.estven,'etapa',l.estlea,'version',l.versionetlea,
+        'cancelaciones',(SELECT count(*)::int FROM public.historialcancelacion c WHERE c.codven=v.codven),
+        'transiciones',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'codven',(SELECT h.codven::text FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'motivo',(SELECT h.motivo FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'actor',(SELECT h.codusu::text FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'fechaServidor',(SELECT h.fecha > now()-interval '1 minute' FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'importe',v.impven,'pagos',(SELECT count(*)::int FROM public.pagoventa p WHERE p.codven=v.codven),
+        'pagado',(SELECT sum(montopagven) FROM public.pagoventa p WHERE p.codven=v.codven),'unidad',u.estcomuni) r
+       FROM public.venta v JOIN public.lead l ON l.codlea=v.codlea JOIN public.unidad u ON u.coduni=v.coduni
+       WHERE v.codven=$1`, [venta.codven]));
+    assert.deepEqual(estado, { estado: 'Cancelada', etapa: 'En seguimiento', version: 3,
+      cancelaciones: 1, transiciones: 1, codven: venta.codven, motivo: 'Desistimiento confirmado',
+      actor: '1', fechaServidor: true, importe: venta.importe, pagos: 1, pagado: 100, unidad: 'Disponible' });
+  });
+
+  await t.test('HU-017 CP-017-11: una venta restante mantiene Convertido hasta cancelar la última', async () => {
+    const codlea = await crearLeadHU017(3, 'Nuevo', 1, 1); const unidadA = await crearUnidadHU021();
+    const unidadB = await crearUnidadHU021(); await login(1);
+    const a = await crearVenta(unidadA, { codcli: 1, codlea: Number(codlea), clave: claveNueva() });
+    const b = await crearVenta(unidadB, { codcli: 1, codlea: Number(codlea), clave: claveNueva() });
+    const keyA = claveNueva();
+    await cancelarVentaHU021(a.codven, 'Cancelar una', null, keyA);
+    await cancelarVentaHU021(a.codven, 'Cancelar una', null, keyA);
+    const intermedio = await propietario(() => escalar<{ etapa: string; version: number; transiciones: number; vigentes: number }>(
+      `SELECT pg_catalog.jsonb_build_object('etapa',l.estlea,'version',l.versionetlea,
+        'transiciones',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'vigentes',(SELECT count(*)::int FROM public.venta v WHERE v.codlea=l.codlea AND v.estven<>'Cancelada')) r
+       FROM public.lead l WHERE l.codlea=$1`, [codlea]));
+    assert.deepEqual(intermedio, { etapa: 'Convertido', version: 2, transiciones: 0, vigentes: 1 });
+    await cancelarVentaHU021(b.codven, 'Cancelar última', null);
+    const final = await propietario(() => escalar<{ etapa: string; version: number; transiciones: number }>(
+      `SELECT pg_catalog.jsonb_build_object('etapa',estlea,'version',versionetlea,
+        'transiciones',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=lead.codlea AND h.origen='Cancelacion')) r
+       FROM public.lead WHERE codlea=$1`, [codlea]));
+    assert.deepEqual(final, { etapa: 'En seguimiento', version: 3, transiciones: 1 });
+  });
+
+  await t.test('HU-017 HU-021: fallo de historial revierte cancelación, unidad y auditorías en conjunto', async () => {
+    const codlea = await crearLeadHU017(3, 'Nuevo', 1, 1); const unidad = await crearUnidadHU021(); await login(1);
+    const venta = await crearVenta(unidad, { codcli: 1, codlea: Number(codlea), clave: claveNueva() });
+    const key = claveNueva();
+    await propietario(() => db.exec(`
+      CREATE FUNCTION public.hu017_test_fallar_cancelacion() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.origen='Cancelacion' THEN RAISE EXCEPTION USING ERRCODE='P0001', MESSAGE='fallo inyectado'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER hu017_test_fallar_cancelacion BEFORE INSERT ON public.historialetapalead
+      FOR EACH ROW EXECUTE FUNCTION public.hu017_test_fallar_cancelacion();`));
+    await assert.rejects(cancelarVentaHU021(venta.codven, 'Cancelar con fallo', null, key), error('P0001'));
+    await propietario(() => db.exec('DROP TRIGGER hu017_test_fallar_cancelacion ON public.historialetapalead; DROP FUNCTION public.hu017_test_fallar_cancelacion()'));
+    const estado = await propietario(() => escalar<{ venta: string; unidad: string; etapa: string; version: number;
+      logCancelacion: number; historialEtapa: number; fecha: string | null }>(
+      `SELECT pg_catalog.jsonb_build_object('venta',v.estven,'unidad',u.estcomuni,'etapa',l.estlea,'version',l.versionetlea,
+        'logCancelacion',(SELECT count(*)::int FROM public.historialcancelacion c WHERE c.idempotencia=$2::uuid),
+        'historialEtapa',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Cancelacion'),
+        'fecha',v.feccanven::text) r
+       FROM public.venta v JOIN public.unidad u ON u.coduni=v.coduni JOIN public.lead l ON l.codlea=v.codlea WHERE v.codven=$1`,
+      [venta.codven, key]));
+    assert.deepEqual(estado, { venta: 'Registrada', unidad: 'Vendida', etapa: 'Convertido', version: 2,
+      logCancelacion: 0, historialEtapa: 0, fecha: null });
+  });
+
+  await t.test('HU-017 CP-017-12: corrección de moto e intercambio conservan lead, etapa, pagos y versión', async () => {
+    const leadA = await crearLeadHU017(3, 'Nuevo', 1, 1); const leadB = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const unidadA = await crearUnidadHU021(); const unidadB = await crearUnidadHU021(); const unidadLibre = await crearUnidadHU021();
+    await login(1);
+    const ventaA = await crearVenta(unidadA, { codcli: 1, codlea: Number(leadA), clave: claveNueva() });
+    const ventaB = await crearVenta(unidadB, { codcli: 1, codlea: Number(leadB), clave: claveNueva() });
+    const antes = await propietario(() => escalar<{ versionA: number; versionB: number; eventosA: number; eventosB: number;
+      importe: number; pagos: number }>(
+      `SELECT pg_catalog.jsonb_build_object('versionA',(SELECT versionetlea FROM public.lead WHERE codlea=$2),
+        'versionB',(SELECT versionetlea FROM public.lead WHERE codlea=$3),
+        'eventosA',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=$2),
+        'eventosB',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=$3),
+        'importe',(SELECT impven FROM public.venta WHERE codven=$1),
+        'pagos',(SELECT count(*)::int FROM public.pagoventa WHERE codven=$1)) r`, [ventaA.codven, leadA, leadB]));
+    const verA = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaA.codven]));
+    await corregirVentaHU022(ventaA.codven, null, unidadLibre, verA);
+    const trasCambio = await propietario(() => escalar<{ codlea: string; etapa: string; version: number; eventos: number;
+      importe: number; pagos: number }>(
+      `SELECT pg_catalog.jsonb_build_object('codlea',v.codlea::text,'etapa',l.estlea,'version',l.versionetlea,
+        'eventos',(SELECT count(*)::int FROM public.historialetapalead WHERE codlea=l.codlea),
+        'importe',v.impven,'pagos',(SELECT count(*)::int FROM public.pagoventa WHERE codven=v.codven)) r
+       FROM public.venta v JOIN public.lead l ON l.codlea=v.codlea WHERE v.codven=$1`, [ventaA.codven]));
+    assert.deepEqual(trasCambio, { codlea: leadA, etapa: 'Convertido', version: antes.versionA,
+      eventos: antes.eventosA, importe: antes.importe, pagos: antes.pagos });
+    const verAIntercambio = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaA.codven]));
+    const verBIntercambio = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaB.codven]));
+    await escalar('SELECT public.hu022_intercambiar_ventas($1,NULL,$2,$3,$4,NULL,$5,$6,$7,$8::uuid) r',
+      [ventaA.codven, unidadB, verAIntercambio, ventaB.codven, unidadLibre, verBIntercambio,
+        'Intercambio de moto sin alterar leads', claveNueva()]);
+    const despuesIntercambio = await propietario(() => escalar<{ leads: string[]; versiones: number[]; eventos: number[] }>(
+      `SELECT pg_catalog.jsonb_build_object(
+        'leads',ARRAY(SELECT codlea::text FROM public.venta WHERE codven IN ($1,$2) ORDER BY codven),
+        'versiones',ARRAY(SELECT versionetlea FROM public.lead WHERE codlea IN ($3,$4) ORDER BY codlea),
+        'eventos',ARRAY(SELECT (SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=l.codlea)
+          FROM public.lead l WHERE l.codlea IN ($3,$4) ORDER BY l.codlea)) r`, [ventaA.codven, ventaB.codven, leadA, leadB]));
+    assert.deepEqual(despuesIntercambio, { leads: [leadA, leadB], versiones: [antes.versionA, antes.versionB],
+      eventos: [antes.eventosA, antes.eventosB] });
+  });
+
+  await t.test('HU-017 CP-017-13: mover venta a otro lead registra ambas transiciones y replay no duplica', async () => {
+    const leadA = await crearLeadHU017(3, 'Nuevo', 1, 1); const leadB = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const unidad = await crearUnidadHU021(); await login(1);
+    const venta = await crearVenta(unidad, { codcli: 1, codlea: Number(leadA), clave: claveNueva() });
+    const preview = await escalar<{ venta: { lead: { codlea: string; etapa: string } | null } }>(
+      'SELECT public.hu022_preview_correccion_venta($1) r', [venta.codven]);
+    assert.deepEqual(preview.venta.lead, { codlea: leadA, etapa: 'Convertido' });
+    const ver = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [venta.codven]));
+    const clave = claveNueva(); const motivo = 'Corrección del lead vinculado';
+    const resultado = await corregirVentaLeadHU022(venta.codven, null, null, ver, true, leadB, motivo, clave);
+    assert.deepEqual((resultado.operaciones as Array<Record<string, unknown>>)[0]?.lead, { codlea: leadB, etapa: 'Convertido' });
+    assert.equal((await corregirVentaLeadHU022(venta.codven, null, null, ver, true, leadB, motivo, clave)).reutilizada, true);
+    await assert.rejects(corregirVentaLeadHU022(venta.codven, null, null, ver, true, null, motivo, clave), errorHttp('PT687', 409));
+    const leadC = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    await assert.rejects(corregirVentaLeadHU022(venta.codven, null, null, ver, true, leadC, motivo, clave), errorHttp('PT687', 409));
+    const historial = await propietario(() => escalar<{ codlea: string; etapaA: string; verA: number; etapaB: string;
+      verB: number; a: number; b: number; actorA: string; actorB: string; motivoA: string; motivoB: string }>(
+      `SELECT pg_catalog.jsonb_build_object('codlea',v.codlea::text,'etapaA',a.estlea,'verA',a.versionetlea,
+        'etapaB',b.estlea,'verB',b.versionetlea,
+        'a',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=a.codlea AND h.origen='Correccion'),
+        'b',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=b.codlea AND h.origen='Correccion'),
+        'actorA',(SELECT codusu::text FROM public.historialetapalead h WHERE h.codlea=a.codlea AND h.origen='Correccion'),
+        'actorB',(SELECT codusu::text FROM public.historialetapalead h WHERE h.codlea=b.codlea AND h.origen='Correccion'),
+        'motivoA',(SELECT motivo FROM public.historialetapalead h WHERE h.codlea=a.codlea AND h.origen='Correccion'),
+        'motivoB',(SELECT motivo FROM public.historialetapalead h WHERE h.codlea=b.codlea AND h.origen='Correccion')) r
+       FROM public.venta v JOIN public.lead a ON a.codlea=$2 JOIN public.lead b ON b.codlea=$3 WHERE v.codven=$1`,
+      [venta.codven, leadA, leadB]));
+    assert.deepEqual(historial, { codlea: leadB, etapaA: 'En seguimiento', verA: 3, etapaB: 'Convertido', verB: 2,
+      a: 1, b: 1, actorA: '1', actorB: '1', motivoA: motivo, motivoB: motivo });
+  });
+
+  await t.test('HU-017: otra venta conserva Convertido al mover vínculo y codleaNuevo null lo elimina', async () => {
+    const leadA = await crearLeadHU017(3, 'Nuevo', 1, 1); const leadB = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const unidadA = await crearUnidadHU021(); const unidadOtra = await crearUnidadHU021(); await login(1);
+    const a = await crearVenta(unidadA, { codcli: 1, codlea: Number(leadA), clave: claveNueva() });
+    await crearVenta(unidadOtra, { codcli: 1, codlea: Number(leadA), clave: claveNueva() });
+    const verA = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [a.codven]));
+    await corregirVentaLeadHU022(a.codven, null, null, verA, true, leadB, 'Mover una de dos ventas');
+    const viejo = await propietario(() => escalar<{ etapa: string; version: number; eventos: number; ventasVigentes: number }>(
+      `SELECT pg_catalog.jsonb_build_object('etapa',estlea,'version',versionetlea,
+        'eventos',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=lead.codlea AND h.origen='Correccion'),
+        'ventasVigentes',(SELECT count(*)::int FROM public.venta v WHERE v.codlea=lead.codlea AND v.estven<>'Cancelada')) r
+       FROM public.lead WHERE codlea=$1`, [leadA]));
+    assert.deepEqual(viejo, { etapa: 'Convertido', version: 2, eventos: 0, ventasVigentes: 1 });
+    const verB = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [a.codven]));
+    const quitado = await corregirVentaLeadHU022(a.codven, null, null, verB, true, null, 'Quitar vínculo');
+    assert.equal((quitado.operaciones as Array<Record<string, unknown>>)[0]?.lead, null);
+    assert.equal(await propietario(() => escalar<string | null>('SELECT codlea::text r FROM public.venta WHERE codven=$1', [a.codven])), null);
+    assert.equal(await propietario(() => escalar<string>('SELECT estlea r FROM public.lead WHERE codlea=$1', [leadA])), 'Convertido');
+  });
+
+  await t.test('HU-017: buyer-lead incompatible rechaza; lead sin comprador permite cambio de comprador', async () => {
+    const lead = await crearLeadHU017(3, 'Nuevo', 1, 1); const unidad = await crearUnidadHU021(); await login(1);
+    const venta = await crearVenta(unidad, { codcli: 1, codlea: Number(lead), clave: claveNueva() });
+    const ver = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [venta.codven]));
+    await assert.rejects(corregirVentaLeadHU022(venta.codven, '2', null, ver, false, null), errorHttp('PT740', 409));
+    await assert.rejects(corregirVentaLeadHU022(venta.codven, '2', null, ver, true, lead), errorHttp('PT740', 409));
+    const intacta = await propietario(() => escalar<{ codcli: string; codlea: string; estado: string; etapa: string; eventos: number }>(
+      `SELECT pg_catalog.jsonb_build_object('codcli',v.codcli::text,'codlea',v.codlea::text,'estado',u.estcomuni,
+        'etapa',l.estlea,'eventos',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.codlea=l.codlea AND h.origen='Correccion')) r
+       FROM public.venta v JOIN public.unidad u ON u.coduni=v.coduni JOIN public.lead l ON l.codlea=v.codlea WHERE v.codven=$1`, [venta.codven]));
+    assert.deepEqual(intacta, { codcli: '1', codlea: lead, estado: 'Vendida', etapa: 'Convertido', eventos: 0 });
+    const sinVinculo = await corregirVentaLeadHU022(venta.codven, '2', null, ver, true, null, 'Cambio de cliente sin lead');
+    assert.equal((sinVinculo.operaciones as Array<Record<string, unknown>>)[0]?.lead, null);
+    assert.equal(await propietario(() => escalar<string>('SELECT estlea r FROM public.lead WHERE codlea=$1', [lead])), 'En seguimiento');
+
+    const leadSinCliente = await crearLeadHU017(3, 'Nuevo', 1, null); const unidadNueva = await crearUnidadHU021();
+    await login(2);
+    const ventaAdmin = await crearVenta(unidadNueva, { codcli: 1, codlea: Number(leadSinCliente), clave: claveNueva() });
+    const verAdmin = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaAdmin.codven]));
+    const admin = await corregirVentaLeadHU022(ventaAdmin.codven, '2', null, verAdmin, true, leadSinCliente,
+      'Mantener lead sin comprador asociado');
+    assert.deepEqual((admin.operaciones as Array<Record<string, unknown>>)[0]?.lead,
+      { codlea: leadSinCliente, etapa: 'Convertido' });
+    assert.equal(await propietario(() => escalar<string | null>('SELECT codcli::text r FROM public.lead WHERE codlea=$1', [leadSinCliente])), null);
+
+    const leadCompradorNuevo = await crearLeadHU017(3, 'Nuevo', 1, 2);
+    const leadNeutro = await crearLeadHU017(3, 'Nuevo', 1, null); const unidadCompradorNuevo = await crearUnidadHU021();
+    await login(1);
+    const ventaConLeadNeutro = await crearVenta(unidadCompradorNuevo, { codcli: 1,
+      codlea: Number(leadNeutro), clave: claveNueva() });
+    const verNeutro = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaConLeadNeutro.codven]));
+    const cambioACompradorLead = await corregirVentaLeadHU022(ventaConLeadNeutro.codven, '2', null, verNeutro,
+      true, leadCompradorNuevo, 'Seleccionar lead del comprador nuevo');
+    assert.deepEqual((cambioACompradorLead.operaciones as Array<Record<string, unknown>>)[0]?.lead,
+      { codlea: leadCompradorNuevo, etapa: 'Convertido' });
+  });
+
+  await t.test('HU-017: lead destino inexistente y seguridad de la nueva firma HU-022', async () => {
+    const codlea = await crearLeadHU017(3, 'Nuevo', 1, 1); const unidad = await crearUnidadHU021(); await login(1);
+    const venta = await crearVenta(unidad, { codcli: 1, codlea: Number(codlea), clave: claveNueva() });
+    const ver = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [venta.codven]));
+    await assert.rejects(corregirVentaLeadHU022(venta.codven, null, null, ver, true, '999999', 'Lead no encontrado'), errorHttp('PT739', 404));
+    assert.equal(await propietario(() => escalar<string>('SELECT codlea::text r FROM public.venta WHERE codven=$1', [venta.codven])), codlea);
+    const permisos = await propietario(() => escalar<{ anon: boolean; authenticated: boolean; interno: boolean }>(
+      `SELECT pg_catalog.jsonb_build_object(
+        'anon',has_function_privilege('anon','public.hu022_corregir_venta(bigint,bigint,bigint,integer,text,uuid,boolean,bigint)','EXECUTE'),
+        'authenticated',has_function_privilege('authenticated','public.hu022_corregir_venta(bigint,bigint,bigint,integer,text,uuid,boolean,bigint)','EXECUTE'),
+        'interno',has_function_privilege('authenticated','public.hu022_corregir_venta_hu017_negocio(bigint,bigint,bigint,integer,text,uuid,boolean,bigint)','EXECUTE')) r`));
+    assert.deepEqual(permisos, { anon: false, authenticated: true, interno: false });
+  });
+
+  await t.test('HU-017 HU-022: fallo al guardar transición de lead revierte relación y auditoría de corrección', async () => {
+    const leadA = await crearLeadHU017(3, 'Nuevo', 1, 1); const leadB = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const unidad = await crearUnidadHU021(); await login(1);
+    const venta = await crearVenta(unidad, { codcli: 1, codlea: Number(leadA), clave: claveNueva() });
+    const ver = await propietario(() => escalar<number>('SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [venta.codven]));
+    await propietario(() => db.exec(`
+      CREATE FUNCTION public.hu017_test_fallar_correccion() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.origen='Correccion' THEN RAISE EXCEPTION USING ERRCODE='P0001', MESSAGE='fallo inyectado'; END IF; RETURN NEW; END $$;
+      CREATE TRIGGER hu017_test_fallar_correccion BEFORE INSERT ON public.historialetapalead
+      FOR EACH ROW EXECUTE FUNCTION public.hu017_test_fallar_correccion();`));
+    await assert.rejects(corregirVentaLeadHU022(venta.codven, null, null, ver, true, leadB, 'Forzar rollback'), error('P0001'));
+    await propietario(() => db.exec('DROP TRIGGER hu017_test_fallar_correccion ON public.historialetapalead; DROP FUNCTION public.hu017_test_fallar_correccion()'));
+    const estado = await propietario(() => escalar<{ lead: string; etapaA: string; etapaB: string; verA: number; verB: number;
+      correcciones: number; codcor: number }>(
+      `SELECT pg_catalog.jsonb_build_object('lead',v.codlea::text,'etapaA',a.estlea,'etapaB',b.estlea,
+        'verA',a.versionetlea,'verB',b.versionetlea,
+        'correcciones',(SELECT count(*)::int FROM public.historialetapalead h WHERE h.origen='Correccion' AND h.codven=v.codven),
+        'codcor',(SELECT count(*)::int FROM public.hu022_correccion_relacion_detalle d WHERE d.codven=v.codven)) r
+       FROM public.venta v JOIN public.lead a ON a.codlea=$2 JOIN public.lead b ON b.codlea=$3 WHERE v.codven=$1`,
+      [venta.codven, leadA, leadB]));
+    assert.deepEqual(estado, { lead: leadA, etapaA: 'Convertido', etapaB: 'Nuevo', verA: 2, verB: 1,
+      correcciones: 0, codcor: 0 });
   });
 
   await t.test('HU-021: solicitudes locales simultáneas de retorno no duplican el evento (PGlite, una sesión)', async () => {

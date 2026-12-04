@@ -1,4 +1,5 @@
 // HU-005 · Datos de apoyo para separar desde el panel: formulario, comprador y captura de transferencia.
+import type { MedioPagoSeparacion } from './medio-pago.types';
 
 export interface ParticipanteSeparacion {
   codusu: string;
@@ -74,7 +75,7 @@ export interface SeparacionActiva {
   confirmador: PersonaSeparacion | null;
   monto: number;
   fechaPago: string | null;
-  medioPago: string;
+  medioPago: MedioPagoSeparacion;
   referencia: string | null;
   rutaEvidencia: string | null;
   observacion: string | null;

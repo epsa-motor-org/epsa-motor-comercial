@@ -43,17 +43,20 @@ export function validarCorreccionRelacionVenta(
   codven: unknown, body: unknown, rawHeaders: readonly string[]
 ): CorreccionRelacionIndividualInput {
   const datos = objeto(body, 'El cuerpo');
-  const extra = Object.keys(datos).find(c => !['motivo', 'versionEsperada', 'codcliNuevo', 'coduniNuevo'].includes(c));
+  const extra = Object.keys(datos).find(c => !['motivo', 'versionEsperada', 'codcliNuevo', 'coduniNuevo', 'codleaNuevo'].includes(c));
   if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
-  if (datos.codcliNuevo === undefined && datos.coduniNuevo === undefined)
-    throw new ErrorHttp(400, 'Indica codcliNuevo, coduniNuevo o ambos');
+  if (datos.codcliNuevo === undefined && datos.coduniNuevo === undefined && datos.codleaNuevo === undefined)
+    throw new ErrorHttp(400, 'Indica codcliNuevo, coduniNuevo, codleaNuevo o una combinación');
   return {
     p_codven: validarIdCompra(codven, 'codven'),
     p_codcli_nuevo: campoOpcionalId(datos, 'codcliNuevo'),
     p_coduni_nuevo: campoOpcionalId(datos, 'coduniNuevo'),
     p_version_esperada: version(datos.versionEsperada, 'versionEsperada'),
     p_motivo: textoMotivo(datos.motivo),
-    p_idempotencia: claveDesdeRawHeaders(rawHeaders)
+    p_idempotencia: claveDesdeRawHeaders(rawHeaders),
+    p_actualizarlead: Object.prototype.hasOwnProperty.call(datos, 'codleaNuevo'),
+    p_codleanuevo: datos.codleaNuevo === undefined || datos.codleaNuevo === null
+      ? null : validarIdCompra(datos.codleaNuevo, 'codleaNuevo')
   };
 }
 

@@ -5,7 +5,7 @@ import type {
 } from '../types/venta.types';
 
 const CAMPOS_VENTA = [
-  'codcli', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad', 'adicionalTechoAcordado',
+  'codcli', 'codlea', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad', 'adicionalTechoAcordado',
   'descuento', 'motivoDescuento', 'codusuAutorizadorDescuento', 'confirmacionTelefonicaRecibida',
   'codsedEntregaPrevista', 'pagos', 'techo', 'comprobanteExterno', 'observacion'
 ] as const;
@@ -82,7 +82,7 @@ function validarTecho(valor: unknown): TechoVentaRequest | null {
   return { decision: datos.decision as 'Por definir' | 'Sin techo' };
 }
 
-function validarPagos(valor: unknown): PagoVentaInput[] {
+export function validarPagosVenta(valor: unknown): PagoVentaInput[] {
   if (valor === undefined) return [];
   if (!Array.isArray(valor)) throw new ErrorHttp(400, 'pagos debe ser una lista');
   return valor.map((pagoDesconocido, indice) => {
@@ -91,22 +91,22 @@ function validarPagos(valor: unknown): PagoVentaInput[] {
     if (extra) throw new ErrorHttp(400, `Campo no permitido en pagos[${indice}]: ${extra}`);
     const monto = validarImporte(pago.monto, `pagos[${indice}].monto`);
     const fecpag = fecha(pago.fecha, `pagos[${indice}].fecha`);
-    if (pago.medioPago !== 'Efectivo' && pago.medioPago !== 'Transferencia')
-      throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo o Transferencia');
+    if (pago.medioPago !== 'Efectivo' && pago.medioPago !== 'Transferencia' && pago.medioPago !== 'Depósito')
+      throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo, Transferencia o Depósito');
     if (typeof pago.ingresoConfirmado !== 'boolean')
       throw new ErrorHttp(400, `pagos[${indice}].ingresoConfirmado debe ser booleano`);
     if (!pago.ingresoConfirmado) throw new ErrorHttp(422, 'Confirma el ingreso antes de registrar el pago');
     const referencia = texto(pago.referencia, `pagos[${indice}].referencia`, 200);
     const rutaEvidencia = texto(pago.rutaEvidencia, `pagos[${indice}].rutaEvidencia`, 2048);
     const observacion = texto(pago.observacion, `pagos[${indice}].observacion`, 2000);
-    if (pago.medioPago === 'Transferencia') {
+    if (pago.medioPago === 'Transferencia' || pago.medioPago === 'Depósito') {
       if (!referencia || !rutaEvidencia)
-        throw new ErrorHttp(422, 'La transferencia requiere referencia y evidencia guardada');
+        throw new ErrorHttp(422, 'Transferencia o Depósito requiere referencia y evidencia guardada');
       if (typeof pago.codusuConfirmador !== 'number' || !Number.isSafeInteger(pago.codusuConfirmador)
         || pago.codusuConfirmador <= 0)
-        throw new ErrorHttp(422, 'La transferencia requiere un gerente confirmador válido');
+        throw new ErrorHttp(422, 'Transferencia o Depósito requiere un gerente confirmador válido');
       return {
-        monto, fecha: fecpag, medioPago: 'Transferencia', referencia, rutaEvidencia,
+        monto, fecha: fecpag, medioPago: pago.medioPago, referencia, rutaEvidencia,
         observacion, ingresoConfirmado: true,
         codusuConfirmador: pago.codusuConfirmador
       };
@@ -182,6 +182,7 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
   return {
     p_coduni: validarIdCompra(coduni, 'coduni'),
     p_codcli: idPositivo(datos.codcli, 'codcli'),
+    p_codlea: datos.codlea === undefined || datos.codlea === null ? null : idPositivo(datos.codlea, 'codlea'),
     p_codusuresp: idPositivo(datos.codusuResponsable, 'codusuResponsable'),
     p_codsedatencion: idPositivo(datos.codsedAtencion, 'codsedAtencion'),
     p_fecven: fecha(datos.fechaVenta, 'fechaVenta'),
@@ -192,7 +193,7 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
     p_codusuautorizadesc: codusuAutorizadorDescuento,
     p_conftelefonicadesc: confirmacionTelefonicaRecibida,
     p_codsedentregaprevista: entrega,
-    p_pagos: validarPagos(datos.pagos),
+    p_pagos: validarPagosVenta(datos.pagos),
     p_techo: techo,
     p_refcompven: comprobante?.referencia ?? null,
     p_feccompven: comprobante?.fecha ?? null,
