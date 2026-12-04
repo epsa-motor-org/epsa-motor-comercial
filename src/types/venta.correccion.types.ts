@@ -5,6 +5,8 @@ export interface CorreccionRelacionRequest {
   versionEsperada: number;
   codcliNuevo?: number;
   coduniNuevo?: number;
+  /** Ausente conserva el vínculo; null lo elimina; un ID lo reemplaza. */
+  codleaNuevo?: number | null;
 }
 
 export interface OperacionIntercambioRequest {
@@ -26,6 +28,8 @@ export interface CorreccionRelacionIndividualInput {
   p_version_esperada: number;
   p_motivo: string;
   p_idempotencia: string;
+  p_actualizarlead: boolean;
+  p_codleanuevo: string | null;
 }
 
 export interface IntercambioRelacionInput {
@@ -55,6 +59,7 @@ export interface VentaPreviewCorreccion {
   codven: string;
   versionRelacion: number;
   estado: string;
+  lead: { codlea: string; etapa: string } | null;
   comprador: { codcli: string; nombre: string };
   unidad: UnidadPreviewCorreccion;
   finanzas: {
@@ -106,6 +111,8 @@ export interface CorreccionRelacionOperacionResultado {
   estadoUnidadDestinoAnterior: string;
   estadoUnidadResultante: string;
   codsepVinculada: string | null;
+  /** Se devuelve en la corrección individual; el contrato de intercambio sigue intacto. */
+  lead?: { codlea: string; etapa: string } | null;
   venta: VentaPreviewCorreccion;
 }
 
@@ -124,7 +131,7 @@ export interface HistorialCorreccionRelacionItem {
   fecha: string;
   motivo: string;
   actor: { codusu: string; nombre: string };
-  operaciones: Array<Omit<CorreccionRelacionOperacionResultado, 'venta'>>;
+  operaciones: Array<Omit<CorreccionRelacionOperacionResultado, 'venta' | 'lead'>>;
 }
 
 export interface ErrorVentaCorreccionBD {

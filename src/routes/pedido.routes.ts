@@ -6,14 +6,36 @@ import { clavePedido, filtrosPedido, idPedido, validarPedido, validarAccionPedid
 import { responderErrorVenta } from '../utils/venta.errores';
 import { recibirEvidenciaVenta } from '../middleware/venta.evidencia';
 import { verificarBytesEvidencia, TIPO_EVIDENCIA } from '../utils/separacion.apoyo.validacion';
+import { codigoErrorPostgrest } from '../utils/postgrest.error';
 
 // PT400/403/404/409/422 son estados HTTP válidos de PostgREST. Nunca PT6xx/PT7xx.
 function errorPedido(res: Response, error: unknown) {
   if (error instanceof ErrorHttp) return res.status(error.status).json({ok:false,message:error.message});
   const e = error as {code?:string;message?:string};
-  if (/^PT6\d{2}$/.test(e?.code || '')) return responderErrorVenta(res,error);
-  if (['PT400','PT403','PT404','PT409','PT422'].includes(e?.code || ''))
-    return res.status(Number(e.code!.slice(2))).json({ok:false,message:e.message || 'No se pudo procesar el pedido'});
+  const codigo = codigoErrorPostgrest(error);
+  if (/^PT6\d{2}$/.test(codigo)) return responderErrorVenta(res,{code:codigo});
+  const codigosPedido017: Record<string,[number,string]> = {
+    PT741:[422,'El efectivo acumulado de la operación no puede superar S/ 2,000.00'],
+    PT742:[422,'El color debe estar activo y pertenecer al modelo del pedido, o quedar Por definir'],
+    PT743:[404,'No se encontró el lead seleccionado'],
+    PT744:[403,'El vendedor solo puede usar sus leads asignados'],
+    PT745:[422,'El lead seleccionado está vinculado a otro comprador']
+  };
+  if (codigo && codigosPedido017[codigo]) {
+    const [status,message]=codigosPedido017[codigo];
+    return res.status(status).json({ok:false,message});
+  }
+  const erroresPedido: Record<string,[number,string]> = {
+    PT400:[400,'Los datos del pedido no son válidos'],
+    PT403:[403,'No tienes permiso para realizar esta operación sobre el pedido'],
+    PT404:[404,'No se encontró el pedido o no tienes acceso'],
+    PT409:[409,'El pedido cambió o ya tiene una operación incompatible'],
+    PT422:[422,'Los datos o el estado del pedido no cumplen las reglas permitidas']
+  };
+  if (codigo && erroresPedido[codigo]) {
+    const [status,message]=erroresPedido[codigo];
+    return res.status(status).json({ok:false,message});
+  }
   const known: Record<string,[number,string]> = {
     '42501':[403,'No tienes permiso para acceder a este pedido'],
     '23505':[409,'El pedido o intento ya existe; actualiza la información'],
@@ -23,7 +45,7 @@ function errorPedido(res: Response, error: unknown) {
     '40P01':[409,'Otra operación está modificando el pedido; actualiza la información'],
     PGRST202:[503,'El servicio de pedidos todavía no está disponible']
   };
-  const [status,message] = known[e?.code || ''] || [500,'Error interno al procesar el pedido'];
+  const [status,message] = known[codigo || e?.code || ''] || [500,'Error interno al procesar el pedido'];
   return res.status(status).json({ok:false,message});
 }
 

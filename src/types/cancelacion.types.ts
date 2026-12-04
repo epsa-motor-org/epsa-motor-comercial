@@ -1,5 +1,6 @@
 import type { EntregaRegistrada } from './entrega.types';
 import type { RetornoRegistrado } from './retorno.types';
+import type { MedioPagoSeparacion } from './medio-pago.types';
 
 export interface CancelarOperacionRequest {
   motivo: string;
@@ -22,7 +23,7 @@ export interface CancelarVentaInput {
 
 export interface FinanzasCancelacionResultado {
   adelanto?: number;
-  medioPago?: string;
+  medioPago?: MedioPagoSeparacion;
   totalRecibido?: number;
   evidenciaConservada?: boolean;
   importe?: number | null;
