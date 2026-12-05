@@ -1,6 +1,6 @@
 import { ErrorHttp } from './errores';
 import { validarIdCompra } from './compra.validacion';
-import type { ActualizarConfiguracionTechoInput } from '../types/techo.types';
+import type { ActualizarConfiguracionTechoInput, ActualizarDatosInventarioInput } from '../types/techo.types';
 
 function objeto(valor: unknown, permitidos: readonly string[]): Record<string, unknown> {
   if (!valor || typeof valor !== 'object' || Array.isArray(valor))
@@ -40,5 +40,31 @@ export function validarActualizacionTecho(id: unknown, body: unknown): Actualiza
     p_codtte: codtte,
     p_codpro: codpro,
     p_detalle: detalle
+  };
+}
+
+export function validarDatosInventarioUnidad(id: unknown, body: unknown): ActualizarDatosInventarioInput {
+  const datos = objeto(body, ['colorTecho', 'precioUnidad']);
+
+  let colorTecho: string | null = null;
+  if (datos.colorTecho !== undefined && datos.colorTecho !== null) {
+    if (typeof datos.colorTecho !== 'string') throw new ErrorHttp(400, 'colorTecho debe ser texto o null');
+    const normalizado = datos.colorTecho.trim().replace(/\s+/g, ' ');
+    if ([...normalizado].length > 60) throw new ErrorHttp(400, 'colorTecho admite hasta 60 caracteres');
+    colorTecho = normalizado || null;
+  }
+
+  let precioUnidad: number | null = null;
+  if (datos.precioUnidad !== undefined && datos.precioUnidad !== null && datos.precioUnidad !== '') {
+    const num = typeof datos.precioUnidad === 'number' ? datos.precioUnidad : Number(datos.precioUnidad);
+    if (!Number.isFinite(num) || num < 0 || num > 999999.99)
+      throw new ErrorHttp(400, 'precioUnidad debe ser un monto válido entre 0 y 999999.99');
+    precioUnidad = Math.round(num * 100) / 100;
+  }
+
+  return {
+    p_coduni: validarIdUnidad(id),
+    p_coltecuni: colorTecho,
+    p_preuni: precioUnidad
   };
 }

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { actualizarConfiguracionTecho, consultarConfiguracionTecho, consultarProveedoresTecho, consultarTiposTecho } from '../controllers/techo.controller';
+import { actualizarConfiguracionTecho, actualizarDatosInventarioUnidad, consultarConfiguracionTecho, consultarProveedoresTecho, consultarTiposTecho } from '../controllers/techo.controller';
 import { autenticar, exigirGestion, exigirRoles } from '../middleware/autenticacion';
 import type { FabricaCliente } from '../middleware/autenticacion';
 
@@ -11,5 +11,6 @@ export function crearRutasTecho(fabrica?: FabricaCliente) {
   router.get('/catalogos/proveedores-techo', autenticar(fabrica), exigirRoles(...ROLES_CONSULTA), consultarProveedoresTecho);
   router.get('/:id/techo', autenticar(fabrica), exigirRoles(...ROLES_CONSULTA), consultarConfiguracionTecho);
   router.put('/:id/techo', autenticar(fabrica), exigirGestion, actualizarConfiguracionTecho);
+  router.patch('/:id/inventario-datos', autenticar(fabrica), exigirGestion, actualizarDatosInventarioUnidad);
   return router;
 }

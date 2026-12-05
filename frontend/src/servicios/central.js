@@ -68,6 +68,13 @@ export function unidadDesdeApi(x = {}) {
     ubicacion: x.ubicacionConfirmada || null,
     movimiento_activo: x.movimientoActivo ? { ...x.movimientoActivo, origen: x.ubicacionConfirmada || null } : null,
     comercial, preparacion, techoComercial,
+    marcaTecho: x.marcaTecho ?? preparacion?.techo?.proveedor ?? "",
+    codproTecho: x.codproTecho ? String(x.codproTecho) : "",
+    detalleTecho: x.detalleTecho ?? preparacion?.techo?.detalle ?? "",
+    colorTecho: x.colorTecho ?? "",
+    precioUnidad: x.precioUnidad ?? null,
+    precioModelo: x.precioModelo ?? null,
+    precio: x.precio ?? null,
   };
 }
 async function paginas(ruta, params, items) {
