@@ -466,13 +466,13 @@ export const OPINIONES = [
 export const ROLES = {
   gerente: {
     nombre: "Gerente",
-    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo", "permisos"],
+    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "motosVendidas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo", "permisos"],
     permisos: ["*"],
     descripcion: "Acceso total: crea, edita, desactiva y elimina. Administra sedes, usuarios y metas, y emite comprobantes.",
   },
   administradora: {
     nombre: "Administradora",
-    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo"],
+    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "motosVendidas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo"],
     permisos: ["ver", "crear", "editar", "mover", "modelos.editar", "modelos.publicar", "compras.registrar", "compras.factura", "unidades.gestionar", "unidades.precio", "unidades.trasladar", "leads.ausencia", "leads.asignar", "comprobantes.emitir", "ubicaciones.gestionar", "separaciones.registrar", "separaciones.gestionar"],
     descripcion: "Gestiona modelos, compras, facturas de proveedor, inventario, movimientos, preparación, separaciones y comprobantes de venta. No elimina ni administra usuarios.",
   },

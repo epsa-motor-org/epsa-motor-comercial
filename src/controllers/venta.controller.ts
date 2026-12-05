@@ -4,7 +4,7 @@ import { ErrorHttp } from '../utils/errores';
 import { validarIdCompra } from '../utils/compra.validacion';
 import {
   obtenerClaveIdempotenciaVenta, validarCrearVenta, validarGuardarTechoVenta,
-  validarGuardarComprobanteVenta, validarConsultaVentas
+  validarGuardarComprobanteVenta, validarConsultaVentas, validarActualizarClienteVenta
 } from '../utils/venta.validacion';
 import { responderErrorVenta } from '../utils/venta.errores';
 import { verificarBytesEvidencia } from '../utils/separacion.apoyo.validacion';
@@ -37,6 +37,21 @@ export const consultarVentas: RequestHandler = async (req, res) => {
   try {
     const filtros = validarConsultaVentas(req.query);
     const data = await servicio.consultarVentas(res.locals.db, filtros);
+    res.status(200).json({ ok: true, data });
+  } catch (error) { responderErrorVenta(res, error); }
+};
+
+export const listarMotosVendidas: RequestHandler = async (_req, res) => {
+  try {
+    const data = await servicio.listarMotosVendidas(res.locals.db);
+    res.status(200).json({ ok: true, data });
+  } catch (error) { responderErrorVenta(res, error); }
+};
+
+export const actualizarClienteVenta: RequestHandler = async (req, res) => {
+  try {
+    const input = validarActualizarClienteVenta(req.params.codven, req.body);
+    const data = await servicio.actualizarClienteVenta(res.locals.db, input);
     res.status(200).json({ ok: true, data });
   } catch (error) { responderErrorVenta(res, error); }
 };

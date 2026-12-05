@@ -12,6 +12,7 @@ export const GRUPOS_PANEL = [
       { to: "/admin/seguimiento", label: "Seguimiento", seccion: "seguimiento", icono: "seguimiento", descripcion: "Contactos y próximos recordatorios." },
       ...(MODO_REAL ? [] : [{ to: "/admin/separaciones", label: "Separaciones", seccion: "separaciones", icono: "separaciones", descripcion: "Motos separadas con adelanto." }]),
       { to: "/admin/ventas", label: "Ventas a clientes", seccion: "ventas", icono: "ventas", descripcion: "Ventas, pedidos, pagos y entregas." },
+      { to: "/admin/motos-vendidas", label: "Motos vendidas", seccion: "motosVendidas", icono: "motosVendidas", descripcion: "Directorio gerencial de motos vendidas y clientes." },
       { to: "/admin/pedidos", label: "Pedidos", seccion: "ventas", icono: "pedidos", enPermisos: false, descripcion: "Solicitudes sin unidad asignada." },
       ...(MODO_REAL ? [] : [{ to: "/admin/metas", label: "Metas", seccion: "metas", icono: "metas", descripcion: "Metas mensuales por sede." }]),
     ],
@@ -71,6 +72,7 @@ export const MODULOS_MENU = [
         icono: "ventas",
         tabs: [
           { to: "/admin/ventas", label: "Ventas a clientes", seccion: "ventas" },
+          { to: "/admin/motos-vendidas", label: "Motos vendidas", seccion: "motosVendidas" },
           { to: "/admin/pedidos", label: "Pedidos", seccion: "ventas" },
         ],
       },

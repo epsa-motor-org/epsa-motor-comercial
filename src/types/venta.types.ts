@@ -241,3 +241,76 @@ export interface ConsultaVentasResultado {
   limite: number;
   offset: number;
 }
+
+export interface MotoVendidaItem {
+  codven: string;
+  fechaVenta: string;
+  estadoVenta: string;
+  modalidad: string;
+  comprobante: string | null;
+  fechaComprobante: string | null;
+  observacion: string | null;
+  vendedor: string | null;
+  sede: string | null;
+  cliente: {
+    codcli: string;
+    nombres: string | null;
+    apellidoPaterno: string | null;
+    apellidoMaterno: string | null;
+    apellidos: string | null;
+    nombreCompleto: string | null;
+    codtdo: string | null;
+    tipoDocumento: string | null;
+    numeroDocumento: string | null;
+    celular: string | null;
+    correo: string | null;
+    direccion: string | null;
+  };
+  unidad: {
+    coduni: string;
+    fotoUrl: string | null;
+    modelo: string;
+    colorMoto: string | null;
+    motor: string | null;
+    chasis: string | null;
+    anioFabricacion: number | null;
+    anioModelo: number | null;
+    sku: string | null;
+    estadoPlaca: string;
+    placa: string | null;
+    tipoTecho: string;
+    decisionTecho: string | null;
+    marcaTecho: string | null;
+    colorTecho: string | null;
+    tamanoAro: string | null;
+    tipoAro: string | null;
+    tipoVentana: string | null;
+    equipamiento: Record<string, boolean>;
+  };
+  montos: {
+    precioBase: number | null;
+    adicionalTecho: number;
+    descuento: number;
+    totalVenta: number;
+    adelanto: number;
+    pagosRegistrados: number;
+    totalRecibido: number;
+    saldo: number;
+    metodosPago: string | null;
+    costoCompra: number | null;
+    costoEquipamiento: number | null;
+  };
+  entrega: {
+    entregada: boolean;
+    estado: string;
+    fechaEntrega: string | null;
+    receptor: string | null;
+    modalidad: string | null;
+    documentosPendientes: boolean;
+  };
+}
+
+export interface ActualizarClienteVentaInput {
+  codven: string;
+  datos: Record<string, unknown>;
+}

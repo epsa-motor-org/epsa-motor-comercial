@@ -26,7 +26,7 @@ const fechaCorta = (f) => formatoDia(f, { day: "numeric", month: "short", year: 
 const textoTecho = (t) => (!t?.decision ? "Sin dato" : t.decision === S.CON_TECHO ? t.nombre || "Con techo" : t.decision === S.SIN_TECHO ? "Sin techo" : "Por definir");
 
 export default function VentasCentral() {
-  const { puede } = useAuth();
+  const { puede, puedeVer } = useAuth();
   const registra = puede("separaciones.registrar");
   const [texto, setTexto] = useState("");
   const [q, setQ] = useState("");
@@ -48,6 +48,7 @@ export default function VentasCentral() {
   return (
     <div data-ventas-central>
       <PageHeader titulo="Ventas a clientes" ayuda="Ventas registradas, pagos, saldos y trazabilidad de cancelaciones.">
+        {puedeVer("motosVendidas") && <Link to="/admin/motos-vendidas" className="btn btn-secondary !py-2.5">Motos vendidas</Link>}
         <Link to="/admin/pedidos" className="btn btn-secondary !py-2.5">Pedidos sin unidad</Link>
         {registra && <button className="btn btn-primary !py-2.5" onClick={() => setEligiendo(true)} data-registrar-venta>+ Registrar venta</button>}
       </PageHeader>
