@@ -1,5 +1,5 @@
 // Panel lateral deslizable (Quick-Edit Drawer) en 3 pestañas limpias:
-// 1) Techo y foto (chips 1-clic con EPSA Motor/FIVESA/JAVICAR/FIBRAT/VILCHEZ + copiar techo/equipamiento/foto de otra unidad)
+// 1) Techo y foto (chips 1-clic con EPSA Motor/FIVESA/JAVICAR/FIBRAT/Fibraser/Fibras Vilchez + copiar techo/equipamiento/foto de otra unidad)
 // 2) Equipamiento (Tamaño/Tipo de aro, Tipo de ventana, Cámara de retroceso y Accesorios: Autoradio, Consola, Pantalla Android)
 // 3) Fábrica y precio (Año fab./mod., Fecha compra + días en stock, SKU Crosland, Condición física, Trámite/Placa y Precio/Costos/Margen solo Gerencia/Admin)
 import { useEffect, useMemo, useState } from "react";
@@ -261,7 +261,7 @@ export default function DrawerEditarUnidad({
     if (!gestiona || vendida) return;
     setError("");
     if (!elegido) { setError("Elige un tipo de techo."); setTab("techo"); return; }
-    if (requiereProveedor && !form.codpro) { setError("Elige la marca de techo (ej. EPSA Motor, JAVICAR, VILCHEZ)."); setTab("techo"); return; }
+    if (requiereProveedor && !form.codpro) { setError("Elige la marca de techo (ej. EPSA Motor, JAVICAR, Fibraser, Fibras Vilchez)."); setTab("techo"); return; }
     const det = !sinTecho ? String(form.detalle || "").trim().replace(/\s+/g, " ") : "";
     if ([...det].length > MAX_DETALLE) { setError(`El detalle admite hasta ${MAX_DETALLE} caracteres.`); setTab("techo"); return; }
 
@@ -678,7 +678,7 @@ export default function DrawerEditarUnidad({
               <div className="space-y-3.5 rounded-xl border border-slate-200/80 p-4 dark:border-white/10">
                 <div>
                   <h3 className="text-[13px] font-bold text-marino dark:text-white">Accesorios y multimedia</h3>
-                  <p className="text-[11.5px] text-slate-400">Habituales en fibras equipadas de terceros (JAVICAR, FIVESA, VILCHEZ).</p>
+                  <p className="text-[11.5px] text-slate-400">Habituales en fibras equipadas de terceros (JAVICAR, FIVESA, Fibraser, Fibras Vilchez).</p>
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">

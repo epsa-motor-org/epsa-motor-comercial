@@ -22,7 +22,7 @@ const DESCRIPCION_TECHO = {
   Lona: "Techo de lona de fábrica. No necesita proveedor externo.",
   "Techo clásico de fibra": "Fibra fabricada por EPSA Motor. No necesita proveedor externo.",
   "Fibra clásica equipada": "Fibra clásica con su equipamiento completo. No necesita proveedor externo.",
-  "Techo de fibra deportiva": "Fibra deportiva hecha por un proveedor externo: FIVESA, JAVICAR o FIBRAT.",
+  "Techo de fibra deportiva": "Fibra deportiva hecha por un proveedor externo: FIVESA, JAVICAR, FIBRAT, Fibraser o Fibras Vilchez.",
 };
 const limpiar = (t) => String(t || "").trim().replace(/\s+/g, " ");
 const DISP = { "No disponible": "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/70", Disponible: "bg-emerald-100 text-emerald-700", Separada: "bg-amber-100 text-amber-700", Vendida: "bg-slate-200 text-slate-600" };
