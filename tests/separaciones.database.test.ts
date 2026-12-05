@@ -100,6 +100,12 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
   async function escalar<T>(sql: string, params: unknown[] = []): Promise<T> {
     return (await db.query<Valor<T>>(sql, params)).rows[0].r;
   }
+  async function fechaLima(offsetDias = 0): Promise<string> {
+    return escalar<string>(
+      "SELECT ((pg_catalog.clock_timestamp() AT TIME ZONE 'America/Lima')::date + $1::integer)::text r",
+      [offsetDias]
+    );
+  }
   async function crearUnidad(etiqueta: string, situacion = 'No disponible'): Promise<string> {
     return administrativo(async () => {
       const compra = (await db.query<{ codcom: string }>(
@@ -145,6 +151,7 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
     } = {}
   ): Promise<SeparacionResultado> {
     const medio = opciones.medio ?? 'Transferencia';
+    const fecha = opciones.fecha ?? await fechaLima(0);
     const evidencia = opciones.evidencia === undefined
       ? medio === 'Transferencia' ? `separaciones/${coduni}/OP-QA-1234.pdf` : null
       : opciones.evidencia;
@@ -156,7 +163,7 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
         opciones.confirmador === undefined
           ? medio === 'Transferencia' ? 1 : null
           : opciones.confirmador,
-        opciones.monto ?? 250.00, opciones.fecha ?? '2026-11-04', medio,
+        opciones.monto ?? 250.00, fecha, medio,
         opciones.referencia === undefined ? 'OP-QA-1234' : opciones.referencia,
         evidencia,
         opciones.observacion === undefined ? 'Ingreso verificado en cuenta' : opciones.observacion,
@@ -178,11 +185,12 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
     } = {}
   ): Promise<SeparacionResultado> {
     const ruta = `separaciones/${coduni}/OP-QA-1234.pdf`;
+    const fecha = await fechaLima(0);
     await asegurarEvidencia(coduni, 'Transferencia', ruta);
     return escalar<SeparacionResultado>(
       'SELECT public.hu005_crear_separacion($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) r',
       [
-        coduni, 1, 3, 1, 250.00, '2026-11-04', 'Transferencia', 'OP-QA-1234',
+        coduni, 1, 3, 1, 250.00, fecha, 'Transferencia', 'OP-QA-1234',
         ruta, 'Ingreso verificado en cuenta', true,
         opciones.clave ?? randomUUID(), opciones.decisionTecho ?? 'Por definir', opciones.codtte ?? null
       ]
@@ -678,6 +686,36 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
       assert.equal((await crearSeparacion(mayor, { monto: 100.01 })).monto, 100.01);
     });
 
+    await t.test('fecha de adelanto: 30 días atrás se acepta y 31 días atrás se rechaza', async () => {
+      const hace30 = await fechaLima(-30);
+      const hace31 = await fechaLima(-31);
+      const unidad30 = await crearUnidad('FECHA-LIMITE-30');
+      await login(3);
+      const aceptada = await crearSeparacion(unidad30, {
+        fecha: hace30,
+        medio: 'Efectivo',
+        referencia: null,
+        evidencia: null,
+        observacion: 'Adelanto recibido en efectivo'
+      });
+      assert.equal(aceptada.fechaPago, hace30);
+      assert.equal(aceptada.estado, 'Activa');
+
+      const unidad31 = await crearUnidad('FECHA-LIMITE-31');
+      const estadoAntes = await operativo(unidad31);
+      await assert.rejects(crearSeparacion(unidad31, {
+        fecha: hace31,
+        medio: 'Efectivo',
+        referencia: null,
+        evidencia: null,
+        observacion: 'Adelanto recibido en efectivo'
+      }), error('PT437'));
+      assert.equal(await administrativo(() => escalar<number>(
+        'SELECT count(*)::int r FROM public.separacion WHERE coduni=$1', [unidad31]
+      )), 0);
+      assert.deepEqual(await operativo(unidad31), estadoAntes);
+    });
+
     await t.test('monto, fecha, medio y referencia inválidos se rechazan antes de escribir', async () => {
       const unidad = await crearUnidad('VALIDACION');
       await login(1);
@@ -730,7 +768,8 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
       await assert.rejects(administrativo(() => db.query(
         "INSERT INTO public.separacion(coduni,codcli,codusu,codusuresp,monadesep,fecpagsep,metpagsep,"
           + "refsep,rutavouchersep,obssep,ingconfsep,codusuconfsep,fecconfsep,idempotenciasep,estsep) "
-          + "VALUES ($1,1,1,3,20,'2026-11-04','Transferencia','OP-DUP',$3,"
+          + "VALUES ($1,1,1,3,20,((pg_catalog.clock_timestamp() AT TIME ZONE 'America/Lima')::date),"
+          + "'Transferencia','OP-DUP',$3,"
           + "'QA',true,1,now(),$2,'Activa')",
         [unidadConSeparacion, randomUUID(), rutaDuplicada]
       )), error('23505'));
