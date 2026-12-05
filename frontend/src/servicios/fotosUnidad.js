@@ -119,3 +119,46 @@ export async function eliminarFotoUnidad(foto) {
     }).catch(() => {});
   }
 }
+
+// Clona la foto principal de otra unidad a un objeto propio en Storage (evita enlaces compartidos que se rompan al borrar)
+export async function copiarFotoDesdeUnidad(coduniDestino, fotoOrigen, existentesDestino = [], codusu = null, reemplazar = true) {
+  if (!MODO_REAL || !fotoOrigen?.urlimguni) throw new Error("La unidad de referencia no tiene foto principal.");
+  const resp = await fetch(fotoOrigen.urlimguni);
+  if (!resp.ok) throw new Error("No se pudo descargar la foto de referencia.");
+  const blob = await resp.blob();
+  const ext = blob.type === "image/png" ? "png" : blob.type === "image/jpeg" ? "jpg" : "webp";
+  const ruta = `unidad-${coduniDestino}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+  const up = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${ruta}`, {
+    method: "POST",
+    headers: headersAuth({ "Content-Type": blob.type || "image/webp", "x-upsert": "false" }),
+    body: blob,
+  });
+  if (!up.ok) throw new Error("No se pudo copiar la foto al almacenamiento.");
+
+  if (reemplazar && existentesDestino.length) {
+    for (const vieja of existentesDestino) {
+      await eliminarFotoUnidad(vieja).catch(() => {});
+    }
+  }
+
+  const orden = reemplazar ? 1 : Math.min(MAX_FOTOS_UNIDAD, existentesDestino.length + 1);
+  const urlPublica = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${ruta}`;
+  const ins = await fetch(`${SUPABASE_URL}/rest/v1/imagenunidad`, {
+    method: "POST",
+    headers: headersAuth({ "Content-Type": "application/json", Prefer: "return=representation" }),
+    body: JSON.stringify({
+      coduni: Number(coduniDestino),
+      rutastorage: ruta,
+      urlimguni: urlPublica,
+      ordimguni: orden,
+      codusu: codusu ? Number(codusu) : null,
+    }),
+  });
+  if (!ins.ok) {
+    fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${ruta}`, { method: "DELETE", headers: headersAuth() }).catch(() => {});
+    throw new Error("No se pudo asociar la foto copiada a la unidad.");
+  }
+  const [fila] = await ins.json().catch(() => []);
+  return fila;
+}

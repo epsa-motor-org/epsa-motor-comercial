@@ -196,8 +196,8 @@ export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = n
   );
 }
 
-// Miniatura única limpia para la vista Tabla de Inventario (sin las 5 cajas vacías de +)
-export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir }) {
+// Miniatura única limpia para la vista Tabla de Inventario (sin las 5 cajas vacías de +; permite borrar foto directo)
+export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir, onEliminar = null }) {
   const [visorIdx, setVisorIdx] = useState(null);
   const principal = fotos[0] || null;
 
@@ -224,6 +224,17 @@ export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir }) {
               </span>
             )}
           </button>
+          {gestiona && onEliminar && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onEliminar(principal); }}
+              title="Eliminar foto principal"
+              aria-label="Eliminar foto principal"
+              className="absolute -right-1.5 -top-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-slate-900/80 text-white opacity-0 shadow transition hover:bg-acento group-hover/thumb:opacity-100 focus:opacity-100"
+            >
+              <IconTrash className="h-3 w-3" />
+            </button>
+          )}
           <div className="pointer-events-none invisible absolute bottom-full left-0 z-40 mb-2 hidden w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-2xl opacity-0 transition duration-150 group-hover/thumb:visible group-hover/thumb:opacity-100 dark:border-white/15 dark:bg-[#121a2b] lg:block">
             <img src={principal.urlimguni} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
           </div>

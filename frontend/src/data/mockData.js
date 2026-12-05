@@ -473,13 +473,13 @@ export const ROLES = {
   administradora: {
     nombre: "Administradora",
     puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo"],
-    permisos: ["ver", "crear", "editar", "mover", "modelos.editar", "modelos.publicar", "compras.registrar", "compras.factura", "unidades.gestionar", "unidades.trasladar", "leads.ausencia", "leads.asignar", "comprobantes.emitir", "ubicaciones.gestionar", "separaciones.registrar", "separaciones.gestionar"],
+    permisos: ["ver", "crear", "editar", "mover", "modelos.editar", "modelos.publicar", "compras.registrar", "compras.factura", "unidades.gestionar", "unidades.precio", "unidades.trasladar", "leads.ausencia", "leads.asignar", "comprobantes.emitir", "ubicaciones.gestionar", "separaciones.registrar", "separaciones.gestionar"],
     descripcion: "Gestiona modelos, compras, facturas de proveedor, inventario, movimientos, preparación, separaciones y comprobantes de venta. No elimina ni administra usuarios.",
   },
   vendedor: {
     nombre: "Vendedor",
-    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "inventario"],
-    permisos: ["ver", "crear", "unidades.observar", "separaciones.registrar"],
-    descripcion: "Atiende leads y seguimiento, consulta la disponibilidad, separa motos con adelanto y registra ventas. No ve compras, ubicaciones ni facturación.",
+    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "inventario", "movimientos"],
+    permisos: ["ver", "crear", "unidades.observar", "unidades.gestionar", "unidades.trasladar", "separaciones.registrar"],
+    descripcion: "Atiende leads y seguimiento, gestiona fotos, techo y ubicación del stock, separa motos con adelanto y registra ventas.",
   },
 };
