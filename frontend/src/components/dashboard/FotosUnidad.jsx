@@ -110,13 +110,11 @@ export function LightboxFotos({ fotos, indice, onIndice, onCerrar, onGestionar }
   );
 }
 
-// Bloque visual para la vista Cuadrícula de Inventario: foto grande + tira de 5 espacios interactivos
+// Bloque visual para la vista Cuadrícula de Inventario: solo 1 foto principal limpia (sin tira de 5 cajas +)
 export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = null }) {
-  const [activa, setActiva] = useState(0);
   const [visorIdx, setVisorIdx] = useState(null);
-  const idxSeguro = fotos.length ? Math.min(activa, fotos.length - 1) : 0;
-  const fotoPrincipal = fotos[idxSeguro] || null;
-  const restantes = Math.max(0, MAX_FOTOS_UNIDAD - fotos.length);
+  const idxSeguro = 0;
+  const fotoPrincipal = fotos[0] || null;
 
   return (
     <div>
@@ -187,53 +185,67 @@ export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = n
         )}
       </div>
 
-      {/* Tira interactiva de los 5 espacios */}
-      <div className="grid grid-cols-5 gap-1.5 border-b border-slate-100 bg-slate-50/70 p-2 dark:border-white/[0.07] dark:bg-white/[0.02]">
-        {fotos.slice(0, MAX_FOTOS_UNIDAD).map((f, idx) => {
-          const esActiva = idx === idxSeguro;
-          return (
-            <button
-              key={f.codimguni}
-              type="button"
-              onClick={() => setActiva(idx)}
-              onMouseEnter={() => setActiva(idx)}
-              onDoubleClick={() => setVisorIdx(idx)}
-              aria-label={`Ver foto ${idx + 1}`}
-              aria-pressed={esActiva}
-              className={`relative aspect-[4/3] overflow-hidden rounded-md border bg-slate-100 transition dark:bg-white/5 ${
-                esActiva
-                  ? "border-marino ring-2 ring-marino/25 dark:border-white dark:ring-white/30"
-                  : "border-slate-200 opacity-75 hover:opacity-100 dark:border-white/10"
-              }`}
-            >
-              <img src={f.urlimguni} alt={`Miniatura ${idx + 1}`} loading="lazy" className="h-full w-full object-cover" />
-            </button>
-          );
-        })}
+      <LightboxFotos
+        fotos={fotos}
+        indice={visorIdx}
+        onIndice={setVisorIdx}
+        onCerrar={() => setVisorIdx(null)}
+        onGestionar={gestiona ? onAbrir : null}
+      />
+    </div>
+  );
+}
 
-        {Array.from({ length: restantes }).map((_, i) => (
-          gestiona ? (
-            <button
-              key={`slot-${i}`}
-              type="button"
-              onClick={onAbrir}
-              title="Adjuntar foto"
-              aria-label={`Adjuntar foto ${fotos.length + i + 1}`}
-              className="grid aspect-[4/3] place-items-center rounded-md border border-dashed border-slate-300/90 bg-white/80 text-slate-400 transition hover:border-marino/50 hover:text-marino dark:border-white/15 dark:bg-white/[0.02] dark:text-slate-500 dark:hover:border-white/35 dark:hover:text-white"
-            >
-              <IconPlus className="h-3.5 w-3.5" />
-            </button>
-          ) : (
-            <span
-              key={`slot-${i}`}
-              className="grid aspect-[4/3] place-items-center rounded-md border border-dashed border-slate-200 bg-white/40 text-slate-300 dark:border-white/10 dark:bg-transparent dark:text-white/15"
-              aria-hidden="true"
-            >
-              <IconCamara className="h-3 w-3" />
-            </span>
-          )
-        ))}
-      </div>
+// Miniatura única limpia para la vista Tabla de Inventario (sin las 5 cajas vacías de +)
+export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir }) {
+  const [visorIdx, setVisorIdx] = useState(null);
+  const principal = fotos[0] || null;
+
+  return (
+    <div className="shrink-0" data-foto-principal>
+      {principal ? (
+        <div className="group/thumb relative">
+          <button
+            type="button"
+            onClick={() => setVisorIdx(0)}
+            title={fotos.length > 1 ? `Ver fotos (${fotos.length})` : "Ampliar foto"}
+            aria-label="Previsualizar foto principal del vehículo"
+            className="relative block h-11 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition hover:border-marino/60 hover:ring-2 hover:ring-marino/15 dark:border-white/15 dark:bg-white/5"
+          >
+            <img
+              src={principal.urlimguni}
+              alt="Foto principal"
+              loading="lazy"
+              className="h-full w-full object-cover transition duration-150 group-hover/thumb:scale-105"
+            />
+            {fotos.length > 1 && (
+              <span className="cifra absolute bottom-0.5 right-0.5 rounded bg-black/70 px-1 py-0.2 text-[10px] font-semibold text-white">
+                +{fotos.length - 1}
+              </span>
+            )}
+          </button>
+          <div className="pointer-events-none invisible absolute bottom-full left-0 z-40 mb-2 hidden w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-2xl opacity-0 transition duration-150 group-hover/thumb:visible group-hover/thumb:opacity-100 dark:border-white/15 dark:bg-[#121a2b] lg:block">
+            <img src={principal.urlimguni} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
+          </div>
+        </div>
+      ) : gestiona ? (
+        <button
+          type="button"
+          onClick={onAbrir}
+          title="Subir foto principal"
+          aria-label="Subir foto principal"
+          className="grid h-11 w-14 place-items-center rounded-lg border border-dashed border-slate-300/90 bg-slate-50/70 text-slate-400 transition hover:border-marino/50 hover:bg-marino-50/50 hover:text-marino dark:border-white/15 dark:bg-white/[0.02] dark:text-slate-500 dark:hover:border-white/35 dark:hover:text-white"
+        >
+          <IconCamara className="h-4 w-4" />
+        </button>
+      ) : (
+        <span
+          className="grid h-11 w-14 place-items-center rounded-lg border border-dashed border-slate-200 bg-slate-50/40 text-slate-300 dark:border-white/10 dark:bg-white/[0.01] dark:text-white/20"
+          aria-hidden="true"
+        >
+          <IconCamara className="h-4 w-4" />
+        </span>
+      )}
 
       <LightboxFotos
         fotos={fotos}
