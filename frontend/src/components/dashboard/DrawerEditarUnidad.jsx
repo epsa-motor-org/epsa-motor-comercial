@@ -59,15 +59,20 @@ export default function DrawerEditarUnidad({
   const [fotoRef, setFotoRef] = useState(null);
   const [copiarFoto, setCopiarFoto] = useState(true);
 
+  const coduni = unidad?.coduni ? String(unidad.coduni) : "";
+  const unidadInicialDetalle = unidad?.detalleTecho || "";
+  const unidadInicialColorTecho = unidad?.colorTecho || "";
+  const unidadInicialPrecio = unidad?.precioUnidad !== null && unidad?.precioUnidad !== undefined ? String(unidad.precioUnidad) : "";
+
   useEffect(() => {
-    if (!unidad) return undefined;
+    if (!coduni) return undefined;
     const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [unidad, onClose]);
+  }, [coduni, onClose]);
 
   useEffect(() => {
-    if (!unidad) return undefined;
+    if (!coduni) return undefined;
     let vivo = true;
     setError("");
     setCargando(true);
@@ -79,11 +84,11 @@ export default function DrawerEditarUnidad({
     setForm({
       codtte: "",
       codpro: "",
-      detalle: unidad.detalleTecho || "",
-      colorTecho: unidad.colorTecho || "",
-      precioUnidad: unidad.precioUnidad !== null && unidad.precioUnidad !== undefined ? String(unidad.precioUnidad) : "",
+      detalle: unidadInicialDetalle,
+      colorTecho: unidadInicialColorTecho,
+      precioUnidad: unidadInicialPrecio,
     });
-    Promise.all([api.tiposTechoApi(), api.proveedoresTechoApi(), api.techoUnidadApi(unidad.coduni)])
+    Promise.all([api.tiposTechoApi(), api.proveedoresTechoApi(), api.techoUnidadApi(coduni)])
       .then(([tt, pp, c]) => {
         if (!vivo) return;
         const tipos = tt.data || [];
@@ -95,14 +100,16 @@ export default function DrawerEditarUnidad({
           codtte: conf.tipoTecho?.codtte ? String(conf.tipoTecho.codtte) : (sinTecho ? String(sinTecho.codtte) : ""),
           codpro: conf.proveedor?.codpro ? String(conf.proveedor.codpro) : "",
           detalle: conf.detalle || "",
-          colorTecho: unidad.colorTecho || "",
-          precioUnidad: unidad.precioUnidad !== null && unidad.precioUnidad !== undefined ? String(unidad.precioUnidad) : "",
+          colorTecho: unidadInicialColorTecho,
+          precioUnidad: unidadInicialPrecio,
         });
       })
       .catch((e) => { if (vivo) setError(mensajeError(e)); })
       .finally(() => { if (vivo) setCargando(false); });
     return () => { vivo = false; };
-  }, [unidad]);
+  // Solo recargar el formulario al abrir otra unidad distinta (evita reinicios por auto-refresco del inventario)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coduni]);
 
   // Candidatas para copiar techo/foto (excluyendo la unidad actual)
   const candidatasRef = useMemo(() => {
