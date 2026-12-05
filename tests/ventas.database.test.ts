@@ -107,6 +107,9 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
      VALUES ($1,$2,$3,'Lead HU-017 QA','Manual','Llamada',$4) RETURNING codlea::text r`, [codmod, responsable, codcli, estado]));
   const cambiarEtapaHU017 = (codlea: string, etapa: string | null, motivo: string | null, version: number) =>
     escalar<Record<string, unknown>>('SELECT public.hu017_cambiar_etapa($1,$2,$3,$4) r', [codlea, etapa, motivo, version]);
+  const programarProximoHU018 = (codlea: string, fecha: string, version: number) =>
+    escalar<Record<string, unknown>>('SELECT public.hu018_programar_proximo_contacto($1::bigint,$2::date,$3::integer) r',
+      [codlea, fecha, version]);
   const guardarColorHU017 = (codlea: string, codcmo: string | null, porDefinir = false) =>
     escalar<Record<string, unknown>>('SELECT public.hu017_guardar_color_lead($1,$2,$3) r', [codlea, codcmo, porDefinir]);
   const crearVentaHistorica = (
@@ -369,6 +372,8 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     await db.exec(leer('supabase/migrations/202611190001_hu021_retorno_fisico.sql'));
     await db.exec(leer('supabase/migrations/202611190002_hu022_transporte_errores_postgrest.sql'));
     await db.exec(leer('supabase/migrations/20261120031745_hu021_transporte_errores_postgrest.sql'));
+    await db.exec(leer('supabase/migrations/20261120030916_hu031_pedidos_sin_unidad.sql'));
+    await db.exec(leer('supabase/migrations/20261120031744_hu031_adelantos_y_continuidad.sql'));
     await db.exec(leer('supabase/migrations/202610090001_hu014_registro_lead_manual.sql'));
     await db.exec(leer('supabase/migrations/202610100001_hu014_modelo_publicado.sql'));
     await db.exec(leer('supabase/migrations/202611270001_hu016_avance_comercial.sql'));
@@ -377,6 +382,8 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
       VALUES (1,3,'Lead legado HU-017','Manual','Llamada','Azul petróleo','Nuevo')`);
     await db.exec(leer('supabase/migrations/202612040001_hu017_etapas_venta_color.sql'));
     await db.exec(leer('supabase/migrations/202612040002_hu017_cancelacion_correccion.sql'));
+    await db.exec(leer('supabase/migrations/202612040003_hu017_pedido_efectivo.sql'));
+    await db.exec(leer('supabase/migrations/202612040004_hu018_proximo_contacto.sql'));
   } catch (error) {
     await db.exec('ROLLBACK');
     throw new Error(`HU-032 migration failed: ${(error as Error).message} ${JSON.stringify(error)}`);
@@ -406,6 +413,67 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
   });
 
   await t.after(() => db.close());
+
+  await t.test('HU-018: HU-006 y HU-022 cierran el contacto atómicamente; HU-021 no lo restaura', async () => {
+    const fecha = await escalar<string>("SELECT ((pg_catalog.clock_timestamp() AT TIME ZONE 'America/Lima')::date + 20)::text r");
+    const leadVenta = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    await login(3);
+    await programarProximoHU018(leadVenta, fecha, 1);
+    const unidadVenta = await crearUnidadHU021();
+    const venta = await crearVenta(unidadVenta, { codlea: Number(leadVenta), clave: claveNueva() });
+    const trasVenta = await propietario(() => escalar<{ etapa: string; fecha: string | null; version: number; cierres: number }>(
+      `SELECT jsonb_build_object('etapa',l.estlea,'fecha',l.fecprolea::text,'version',l.versionprolea,
+        'cierres',(SELECT count(*)::int FROM historialproximocontacto h WHERE h.codlea=l.codlea AND h.tiphpc='Cierre')) r
+       FROM public.lead l WHERE l.codlea=$1`, [leadVenta]));
+    assert.deepEqual(trasVenta, { etapa: 'Convertido', fecha: null, version: 3, cierres: 1 });
+
+    await login(1);
+    await cancelarVentaHU021(venta.codven, 'Prueba HU018 sin entrega', null);
+    const trasCancelacion = await propietario(() => escalar<{ etapa: string; fecha: string | null; version: number; cierres: number }>(
+      `SELECT jsonb_build_object('etapa',l.estlea,'fecha',l.fecprolea::text,'version',l.versionprolea,
+        'cierres',(SELECT count(*)::int FROM historialproximocontacto h WHERE h.codlea=l.codlea AND h.tiphpc='Cierre')) r
+       FROM public.lead l WHERE l.codlea=$1`, [leadVenta]));
+    assert.deepEqual(trasCancelacion, { etapa: 'En seguimiento', fecha: null, version: 3, cierres: 1 });
+
+    const leadOrigen = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    const leadDestino = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    await login(3);
+    await programarProximoHU018(leadDestino, fecha, 1);
+    const unidadCorreccion = await crearUnidadHU021();
+    const ventaCorreccion = await crearVenta(unidadCorreccion, { codlea: Number(leadOrigen), clave: claveNueva() });
+    const versionVenta = await propietario(() => escalar<number>(
+      'SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaCorreccion.codven]));
+    await login(1);
+    await corregirVentaLeadHU022(ventaCorreccion.codven, null, null, versionVenta, true, leadDestino);
+    const trasCorreccion = await propietario(() => escalar<{ etapa: string; fecha: string | null; version: number; cierres: number }>(
+      `SELECT jsonb_build_object('etapa',l.estlea,'fecha',l.fecprolea::text,'version',l.versionprolea,
+        'cierres',(SELECT count(*)::int FROM historialproximocontacto h WHERE h.codlea=l.codlea AND h.tiphpc='Cierre')) r
+       FROM public.lead l WHERE l.codlea=$1`, [leadDestino]));
+    assert.deepEqual(trasCorreccion, { etapa: 'Convertido', fecha: null, version: 3, cierres: 1 });
+  });
+
+  await t.test('HU-018: un fallo al escribir Cierre revierte venta, etapa, fecha y versión', async () => {
+    const fecha = await escalar<string>("SELECT ((pg_catalog.clock_timestamp() AT TIME ZONE 'America/Lima')::date + 25)::text r");
+    const codlea = await crearLeadHU017(3, 'Nuevo', 1, 1);
+    await login(3);
+    await programarProximoHU018(codlea, fecha, 1);
+    const unidad = await crearUnidadHU021();
+    await propietario(() => db.exec(`
+      CREATE FUNCTION public.hu018_test_fallar_cierre() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.tiphpc='Cierre' THEN RAISE EXCEPTION USING ERRCODE='PT777',MESSAGE='falla controlada';END IF;RETURN NEW;END $$;
+      CREATE TRIGGER hu018_test_fallar_cierre BEFORE INSERT ON public.historialproximocontacto
+        FOR EACH ROW EXECUTE FUNCTION public.hu018_test_fallar_cierre();`));
+    await assert.rejects(crearVenta(unidad, { codlea: Number(codlea), clave: claveNueva() }));
+    await propietario(() => db.exec(`DROP TRIGGER hu018_test_fallar_cierre ON public.historialproximocontacto;
+      DROP FUNCTION public.hu018_test_fallar_cierre();`));
+    const trasFallo = await propietario(() => escalar<{ etapa: string; fecha: string; version: number; ventas: number; unidad: string; eventos: number }>(
+      `SELECT jsonb_build_object('etapa',l.estlea,'fecha',l.fecprolea::text,'version',l.versionprolea,
+        'ventas',(SELECT count(*)::int FROM public.venta WHERE codlea=l.codlea),
+        'unidad',(SELECT estcomuni FROM public.unidad WHERE coduni=$2),
+        'eventos',(SELECT count(*)::int FROM historialproximocontacto WHERE codlea=l.codlea)) r
+       FROM public.lead l WHERE l.codlea=$1`, [codlea, unidad]));
+    assert.deepEqual(trasFallo, { etapa: 'Nuevo', fecha, version: 2, ventas: 0, unidad: 'Disponible', eventos: 1 });
+  });
 
   await t.test('HU-017 CP-017-01: cambio manual registra versión, motivo, autor y hora en historial append-only', async () => {
     const codlea = await crearLeadHU017(3);
@@ -1064,9 +1132,13 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     assert.equal(pagos, 1, 'resolver el techo conserva el pago existente sin duplicarlo');
 
     const sobrepago = await crearVenta(codunis[33]!, { techo: { decision: 'Por definir' }, clave: claveNueva() });
+    const rutaSobrepago = `ventas/${codunis[33]}/sobrepago-hu006.pdf`;
+    await asegurarEvidenciaVenta(codunis[33]!, rutaSobrepago);
     await propietario(() => db.query(`INSERT INTO public.pagoventa(
-      codven,nropagven,codusuautorpag,montopagven,fecpagven,metpagven,obspagven,ingconfpag,codusuconfpag,fecconfpag
-    ) VALUES ($1,1,3,10001,'2026-11-09','Efectivo','Pago histórico de control',true,3,CURRENT_TIMESTAMP)`, [sobrepago.codven]));
+      codven,nropagven,codusuautorpag,montopagven,fecpagven,metpagven,refpagven,rutavoucherven,obspagven,
+      ingconfpag,codusuconfpag,fecconfpag
+    ) VALUES ($1,1,3,10001,'2026-11-09','Transferencia','REF-SOBREPAGO',$2,'Pago histórico de control',true,1,CURRENT_TIMESTAMP)`,
+      [sobrepago.codven, rutaSobrepago]));
     await assert.rejects(guardarTechoVenta(sobrepago.codven, 'Sin techo', null), error('PT621'));
     const techoTrasRechazo = await propietario(() => escalar<{ decision: string; total: number }>(
       `SELECT jsonb_build_object('decision',dectechoven,'total',impven) r FROM public.venta WHERE codven=$1`, [sobrepago.codven]));
