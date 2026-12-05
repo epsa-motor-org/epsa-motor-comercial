@@ -5,8 +5,8 @@ import { Link } from "../../components/dashboard/LinkPanel";
 import { useAuth } from "../../context/AuthContext";
 import { inventarioApi, useConsultaCentral } from "../../servicios/central";
 import { techoDe } from "../../servicios/inventarioCentral";
-import { listarFotosUnidades } from "../../servicios/fotosUnidad";
-import { PageHeader, SearchInput, Vacio, btnMini, useToast } from "../../components/ui";
+import { eliminarFotoUnidad, listarFotosUnidades } from "../../servicios/fotosUnidad";
+import { PageHeader, SearchInput, Vacio, btnMini, useConfirm, useToast } from "../../components/ui";
 import { AbrirPorNumero, AvisoConexion, BarraActualizacion, ColorUnidad, PillComercial, TextoUbicacion, capital, sinApi } from "../../components/dashboard/Central";
 import { ModalTrasladoCentral, ModalUbicacionInicial } from "../../components/dashboard/ModalesCentral";
 import { FotoPrincipalUnidad, FotosUnidadModal, GaleriaTarjetaUnidad } from "../../components/dashboard/FotosUnidad";
@@ -174,7 +174,9 @@ function CabeceraFiltro({
 export default function InventarioCentral() {
   const { puede } = useAuth();
   const toast = useToast();
+  const confirmar = useConfirm();
   const gestiona = puede("unidades.gestionar");
+  const puedeEditarPrecio = puede("unidades.precio");
   const { state } = useLocation();
 
   const [vista, setVista] = useState(leerVista);
@@ -324,6 +326,17 @@ export default function InventarioCentral() {
   );
 
   const recargar = () => { consulta.refrescar(true); cargarFotos(); };
+  const eliminarFotoRapida = async (foto) => {
+    if (!gestiona || !foto) return;
+    if (!(await confirmar({ titulo: "Eliminar foto", texto: "¿Quitar la foto principal de esta unidad?", boton: "Eliminar" }))) return;
+    try {
+      await eliminarFotoUnidad(foto);
+      toast("Foto eliminada");
+      cargarFotos();
+    } catch (e) {
+      toast(e?.message || "No se pudo eliminar la foto", "error");
+    }
+  };
   const setCampo = (k, v) => setF((prev) => ({ ...prev, [k]: v }));
   const limpiarTodo = () => setF({ ...FILTROS_VACIOS });
 
@@ -822,6 +835,7 @@ export default function InventarioCentral() {
                               fotos={fotos}
                               gestiona={gestiona}
                               onAbrir={() => setUnidadFotos(u)}
+                              onEliminar={eliminarFotoRapida}
                             />
                           </td>
                         )}
@@ -862,19 +876,37 @@ export default function InventarioCentral() {
 
                         {cols.tipoTecho && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 font-medium text-slate-700 dark:text-slate-200">
-                            <span className={u._tipoTecho === "Sin techo" ? "text-slate-400 font-normal" : ""}>{u._tipoTecho}</span>
+                            {gestiona ? (
+                              <button type="button" onClick={() => setUnidadDrawer(u)} title="Clic para cambiar techo" className={`text-left hover:underline ${u._tipoTecho === "Sin techo" ? "font-normal text-slate-400" : ""}`}>
+                                {u._tipoTecho}
+                              </button>
+                            ) : (
+                              <span className={u._tipoTecho === "Sin techo" ? "font-normal text-slate-400" : ""}>{u._tipoTecho}</span>
+                            )}
                           </td>
                         )}
 
                         {cols.marcaTecho && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 text-[12.5px] text-slate-600 dark:text-slate-300">
-                            {u._marcaTecho === "Sin marca" ? <span className="text-slate-300 dark:text-white/25">—</span> : u._marcaTecho}
+                            {gestiona ? (
+                              <button type="button" onClick={() => setUnidadDrawer(u)} title="Clic para cambiar marca de techo" className="text-left hover:underline">
+                                {u._marcaTecho === "Sin marca" ? <span className="text-slate-300 dark:text-white/25">—</span> : u._marcaTecho}
+                              </button>
+                            ) : (
+                              u._marcaTecho === "Sin marca" ? <span className="text-slate-300 dark:text-white/25">—</span> : u._marcaTecho
+                            )}
                           </td>
                         )}
 
                         {cols.colorTecho && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 text-[12.5px] text-slate-700 dark:text-slate-200">
-                            {u.colorTecho ? <ColorUnidad color={u.colorTecho} /> : <span className="text-slate-300 dark:text-white/25">—</span>}
+                            {gestiona ? (
+                              <button type="button" onClick={() => setUnidadDrawer(u)} title="Clic para cambiar color de techo" className="text-left hover:underline">
+                                {u.colorTecho ? <ColorUnidad color={u.colorTecho} /> : <span className="text-slate-300 dark:text-white/25">—</span>}
+                              </button>
+                            ) : (
+                              u.colorTecho ? <ColorUnidad color={u.colorTecho} /> : <span className="text-slate-300 dark:text-white/25">—</span>
+                            )}
                           </td>
                         )}
 
@@ -943,7 +975,10 @@ export default function InventarioCentral() {
       <DrawerEditarUnidad
         unidad={unidadDrawerActual}
         fotos={unidadDrawerActual ? (fotosMapa[String(unidadDrawerActual.coduni)] || []) : []}
+        todasUnidades={enriquecidas}
+        fotosMapa={fotosMapa}
         gestiona={gestiona}
+        puedeEditarPrecio={puedeEditarPrecio}
         onClose={() => setUnidadDrawer(null)}
         onGuardado={recargar}
         onAbrirFotos={(u) => setUnidadFotos(u)}
