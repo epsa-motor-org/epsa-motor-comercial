@@ -43,3 +43,85 @@ export const ROLES_LIMITABLES = [
   { id: "administradora", nombre: "Administradora" },
   { id: "vendedor", nombre: "Vendedor" },
 ];
+
+// Menú lateral consolidado (7 módulos limpios con pestañas internas, preservando rutas y permisos)
+export const MODULOS_MENU = [
+  {
+    titulo: "Gestión Comercial",
+    modulos: [
+      {
+        id: "resumen",
+        label: "Resumen",
+        icono: "resumen",
+        end: true,
+        tabs: [{ to: "/admin", label: "Resumen", seccion: "resumen", end: true }],
+      },
+      {
+        id: "leads",
+        label: "Leads y seguimiento",
+        icono: "leads",
+        tabs: [
+          { to: "/admin/leads", label: "Leads", seccion: "leads" },
+          { to: "/admin/seguimiento", label: "Seguimiento", seccion: "seguimiento" },
+        ],
+      },
+      {
+        id: "ventas",
+        label: "Ventas y pedidos",
+        icono: "ventas",
+        tabs: [
+          { to: "/admin/ventas", label: "Ventas a clientes", seccion: "ventas" },
+          { to: "/admin/pedidos", label: "Pedidos", seccion: "ventas" },
+        ],
+      },
+    ],
+  },
+  {
+    titulo: "Operaciones",
+    modulos: [
+      {
+        id: "inventario",
+        label: "Inventario",
+        icono: "inventario",
+        tabs: [
+          { to: "/admin/inventario", label: "Unidades", seccion: "inventario" },
+          { to: "/admin/disponibilidad", label: "Disponibilidad", seccion: "disponibilidad" },
+          { to: "/admin/preparacion", label: "Preparación", seccion: "preparacion" },
+          { to: "/admin/movimientos", label: "Movimientos", seccion: "movimientos" },
+        ],
+      },
+      {
+        id: "abastecimiento",
+        label: "Abastecimiento",
+        icono: "compras",
+        tabs: [
+          { to: "/admin/compras", label: "Compras a proveedor", seccion: "compras" },
+          { to: "/admin/facturas-recibidas", label: "Facturas recibidas", seccion: "facturasRecibidas" },
+        ],
+      },
+    ],
+  },
+  {
+    titulo: "Administración",
+    modulos: [
+      {
+        id: "catalogo",
+        label: "Catálogo",
+        icono: "modelos",
+        tabs: [
+          { to: "/admin/modelos", label: "Modelos", seccion: "modelos" },
+          { to: "/admin/ubicaciones", label: "Ubicaciones", seccion: "ubicaciones" },
+        ],
+      },
+      {
+        id: "equipo",
+        label: "Equipo y accesos",
+        icono: "equipo",
+        tabs: [
+          { to: "/admin/equipo", label: "Equipo", seccion: "equipo" },
+          { to: "/admin/permisos", label: "Roles y permisos", seccion: "permisos" },
+        ],
+      },
+    ],
+  },
+];

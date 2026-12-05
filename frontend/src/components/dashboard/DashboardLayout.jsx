@@ -6,7 +6,7 @@ import { RESERVA_INSIGNIA } from "../ui";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../ThemeContext";
 import { ROLES } from "../../data/mockData";
-import { GRUPOS_PANEL } from "../../data/secciones";
+import { MODULOS_MENU } from "../../data/secciones";
 import Login from "../../pages/dashboard/Login.HU-007";
 
 // Íconos del menú
@@ -47,6 +47,13 @@ export default function DashboardLayout() {
   // Antes de mostrar el menú se leen los permisos del rol (así no aparece por un instante una sección desactivada)
   if (!permisos.listo) return <div className="grid min-h-screen place-items-center bg-slate-50 text-[14px] text-slate-400 dark:bg-[#0b1220]">Cargando tu panel…</div>;
 
+  const coincideRuta = (ruta, end) => (end ? pathname === ruta : pathname === ruta || pathname.startsWith(`${ruta}/`));
+  const moduloActivo = MODULOS_MENU.flatMap((g) => g.modulos).find((m) =>
+    m.tabs.some((t) => coincideRuta(t.to, t.end))
+  );
+  const tabsActivas = (moduloActivo?.tabs || []).filter((t) => puedeVer(t.seccion));
+  const mostrarTabs = tabsActivas.length > 1 && tabsActivas.some((t) => pathname === t.to);
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-[#0b1220]">
       {/* Barra superior */}
@@ -55,6 +62,7 @@ export default function DashboardLayout() {
           <button className="grid h-9 w-9 place-items-center rounded-md hover:bg-white/10 lg:hidden" onClick={() => setOpen((o) => !o)} aria-label="Abrir menú">{open ? <IconClose /> : <IconMenu />}</button>
           <Link to="/admin"><img src="/images/logo-epsa.svg" alt="EPSA Motor" className="h-10 w-auto" /></Link>
           <span className="hidden border-l border-white/20 pl-3 text-[14px] text-white/60 sm:inline">Gestión comercial</span>
+          <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-200 ring-1 ring-amber-300/35">Preview UX · Staging</span>
         </div>
         <div className="flex items-center gap-2 text-[14px] sm:gap-3">
           <button onClick={toggle} aria-label="Cambiar tema" className="grid h-9 w-9 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white">{dark ? <IconSun /> : <IconMoon />}</button>
@@ -69,21 +77,28 @@ export default function DashboardLayout() {
 
       <div className="flex flex-1">
         {open && <div className="fixed inset-0 top-16 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
-        {/* Menú lateral en 3 bloques */}
+        {/* Menú lateral consolidado en 3 bloques (7 módulos limpios) */}
         <aside className={`${open ? "translate-x-0" : "-translate-x-full"} fixed bottom-0 top-16 z-30 w-64 overflow-y-auto border-r border-slate-200 bg-white transition-transform dark:border-white/10 dark:bg-[#0f1830] lg:static lg:translate-x-0`}>
           <nav className="flex min-h-full flex-col px-3 py-4" aria-label="Secciones del panel">
-            {GRUPOS_PANEL.map((g) => {
-              const items = g.items.filter((i) => puedeVer(i.seccion));
-              if (!items.length) return null;
+            {MODULOS_MENU.map((g) => {
+              const modulos = g.modulos
+                .map((m) => ({ ...m, visibles: m.tabs.filter((t) => puedeVer(t.seccion)) }))
+                .filter((m) => m.visibles.length > 0);
+              if (!modulos.length) return null;
               return (
                 <div key={g.titulo} className="mb-5">
                   <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">{g.titulo}</p>
-                  {items.map((it) => (
-                    <NavLink key={it.to} to={it.to} end={it.end}
-                      className={({ isActive }) => `mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors ${isActive ? "bg-marino text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"}`}>
-                      <Ico n={it.icono || it.seccion} />{it.label}
-                    </NavLink>
-                  ))}
+                  {modulos.map((m) => {
+                    const destino = m.visibles[0].to;
+                    const activo = m.id === moduloActivo?.id;
+                    return (
+                      <Link key={m.id} to={destino}
+                        className={`mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors ${activo ? "bg-marino text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"}`}>
+                        <Ico n={m.icono} />
+                        <span className="truncate">{m.label}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
               );
             })}
@@ -95,7 +110,21 @@ export default function DashboardLayout() {
           </nav>
         </aside>
         {/* Contenido */}
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8" style={{ paddingBottom: `calc(2rem + ${RESERVA_INSIGNIA})` }}><div className="fade-in mx-auto max-w-[1500px]"><Outlet /></div></main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8" style={{ paddingBottom: `calc(2rem + ${RESERVA_INSIGNIA})` }}>
+          <div className="fade-in mx-auto max-w-[1500px]">
+            {mostrarTabs && (
+              <div className="mb-5 flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-white/10" role="navigation" aria-label={`Subsecciones de ${moduloActivo?.label}`}>
+                {tabsActivas.map((t) => (
+                  <NavLink key={t.to} to={t.to} end={t.end}
+                    className={({ isActive }) => `border-b-2 px-4 py-2.5 text-[13.5px] transition-colors ${isActive ? "border-marino font-semibold text-marino dark:border-white dark:text-white" : "border-transparent font-medium text-slate-500 hover:text-marino dark:text-slate-400 dark:hover:text-white"}`}>
+                    {t.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+            <Outlet />
+          </div>
+        </main>
       </div>
     </div>
   );
