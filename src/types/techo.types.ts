@@ -39,6 +39,20 @@ export interface ConfiguracionTecho {
   detalle: string | null;
 }
 
+export interface ActualizarDatosInventarioInput {
+  p_coduni: string;
+  p_coltecuni: string | null;
+  p_preuni: number | null;
+}
+
+export interface DatosInventarioUnidad {
+  coduni: string;
+  colorTecho: string | null;
+  precioUnidad: number | null;
+  precioModelo: number | null;
+  precio: number | null;
+}
+
 export interface ErrorTechoBD {
   code?: string;
 }
