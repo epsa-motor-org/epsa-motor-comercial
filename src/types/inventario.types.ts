@@ -29,6 +29,14 @@ export interface InventarioUnidad {
   /** Estado actual HU-033 derivado de preparacionunidad; fuente operativa de preparación. */
   preparacionOperativa: PreparacionUnidadActual;
   situacionComercial: string;
+  /** Campos extendidos de UX Inventario (color de techo, marca de techo y precio editable). */
+  marcaTecho?: string | null;
+  codproTecho?: string | null;
+  detalleTecho?: string | null;
+  colorTecho?: string | null;
+  precioUnidad?: number | null;
+  precioModelo?: number | null;
+  precio?: number | null;
 }
 
 export interface InventarioResultado {
