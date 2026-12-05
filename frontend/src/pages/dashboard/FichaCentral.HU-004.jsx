@@ -384,7 +384,7 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
     if (!(await confirmar({ titulo: "Guardar techo", texto: `¿Guardar «${elegido.nomtte}»${prov ? ` (${prov.nompro})` : ""}?`, boton: "Guardar" }))) return;
     setGuardando(true);
     try {
-      const r = await api.guardarTechoUnidadApi(unidad.coduni, { codtte: elegido.codtte, codpro: prov?.codpro ?? null, dettecuni: det || null });
+      const r = await api.guardarTechoUnidadApi(unidad.coduni, { codtte: String(elegido.codtte), codpro: prov ? String(prov.codpro) : null, detalle: det || null });
       const conf = r.data || {};
       const v = { techo: conf.tipoTecho?.nombre || elegido.nomtte, proveedor: conf.proveedor?.nombre || "", detalle: conf.detalle || "" };
       setF(v); setInicial(v);
