@@ -6,7 +6,7 @@ import type { FormatoEvidencia } from '../types/separacion.apoyo.types';
 import type {
   CrearVentaInput, CrearVentaResultado, EvidenciaVentaSubida, GuardarTechoVentaInput,
   GuardarTechoVentaResultado, GuardarComprobanteVentaInput, GuardarComprobanteVentaResultado,
-  ConsultaVentasInput, ConsultaVentasResultado
+  ConsultaVentasInput, ConsultaVentasResultado, MotoVendidaItem, ActualizarClienteVentaInput
 } from '../types/venta.types';
 
 export const BUCKET_EVIDENCIA_VENTA = 'ventas-evidencia';
@@ -39,6 +39,23 @@ export async function consultarVentas(
   const { data, error } = await db.rpc('hu006_listar_ventas_http', filtros);
   if (error) throw error;
   return data as ConsultaVentasResultado;
+}
+
+export async function listarMotosVendidas(db: SupabaseClient): Promise<MotoVendidaItem[]> {
+  const { data, error } = await db.rpc('ux_listar_motos_vendidas');
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as MotoVendidaItem[];
+}
+
+export async function actualizarClienteVenta(
+  db: SupabaseClient, input: ActualizarClienteVentaInput
+): Promise<Record<string, unknown>> {
+  const { data, error } = await db.rpc('ux_actualizar_cliente_venta', {
+    p_codven: Number(input.codven),
+    p_datos: input.datos
+  });
+  if (error) throw error;
+  return (data ?? {}) as Record<string, unknown>;
 }
 
 function errorStorage(error: unknown): never {
