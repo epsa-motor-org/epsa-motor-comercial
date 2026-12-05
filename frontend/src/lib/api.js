@@ -417,6 +417,7 @@ export const tiposTechoApi = () => pedir("/api/unidades/catalogos/tipos-techo");
 export const proveedoresTechoApi = () => pedir("/api/unidades/catalogos/proveedores-techo");
 export const techoUnidadApi = (coduni) => pedir(`/api/unidades/${coduni}/techo`);
 export const guardarTechoUnidadApi = (coduni, b) => pedir(`/api/unidades/${coduni}/techo`, { metodo: "PUT", cuerpo: b });
+export const guardarDatosInventarioUnidadApi = (coduni, b) => pedir(`/api/unidades/${coduni}/inventario-datos`, { metodo: "PATCH", cuerpo: b });
 // HU-009 · Ficha de un modelo
 export const modeloPublicadoApi = (codmod) => pedir(`/api/modelos/${codmod}`, { privada: false });
 export const listarUnidadesCompra = (id) => pedir(`/api/compras/${id}/unidades`);

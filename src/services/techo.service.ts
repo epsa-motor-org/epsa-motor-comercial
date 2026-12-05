@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
-  ActualizarConfiguracionTechoInput, ConfiguracionTecho,
-  ProveedorTechoCatalogo, TipoTechoCatalogo
+  ActualizarConfiguracionTechoInput, ActualizarDatosInventarioInput, ConfiguracionTecho,
+  DatosInventarioUnidad, ProveedorTechoCatalogo, TipoTechoCatalogo
 } from '../types/techo.types';
 
 async function consultar<T>(db: SupabaseClient, funcion: string, parametros?: Record<string, unknown>): Promise<T> {
@@ -21,3 +21,6 @@ export const obtenerConfiguracionTecho = (db: SupabaseClient, coduni: string) =>
 
 export const actualizarConfiguracionTecho = (db: SupabaseClient, datos: ActualizarConfiguracionTechoInput) =>
   consultar<ConfiguracionTecho>(db, 'hu004_actualizar_configuracion_techo', { ...datos });
+
+export const actualizarDatosInventarioUnidad = (db: SupabaseClient, datos: ActualizarDatosInventarioInput) =>
+  consultar<DatosInventarioUnidad>(db, 'ux_actualizar_unidad_inventario', { ...datos });
