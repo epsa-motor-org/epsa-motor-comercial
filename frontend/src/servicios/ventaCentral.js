@@ -45,6 +45,11 @@ export const ventasApi = ({ q = "", limite = LIMITE_VENTAS, offset = 0 } = {}) =
 // Comprobante externo ya emitido (referencia y fecha reales); no se emite ni modifica ningún documento
 export const guardarComprobanteVentaApi = (codven, referencia, fecha) =>
   pedir(`/api/ventas/${codven}/comprobante`, { metodo: "PUT", cuerpo: { referencia, fecha } }).then((r) => r.data);
+// Panel gerencial Motos vendidas (exclusivo Gerente y Administradora)
+export const motosVendidasApi = () =>
+  pedir("/api/ventas/motos-vendidas").then((r) => (Array.isArray(r.data) ? r.data : []));
+export const actualizarClienteVentaApi = (codven, datos) =>
+  pedir(`/api/ventas/${codven}/cliente`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
 export const urlEvidenciaVentaApi = (ruta) => urlFirmadaStorage(BUCKET_VENTAS, ruta, 300);
 // Sedes activas (las mismas de la web)
 export const sedesVentaApi = () => pedir("/api/sedes", { privada: false }).then((r) => (r.data || []).map((x) => ({ codsed: String(x.codsed), nombre: x.nomsed, direccion: x.dirsed || "" })));

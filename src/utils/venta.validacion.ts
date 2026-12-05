@@ -261,3 +261,59 @@ export function validarGuardarComprobanteVenta(codven: unknown, body: unknown) {
     p_fecha: fecha(datos.fecha, 'fecha')
   };
 }
+
+const CAMPOS_CLIENTE_VENTA = [
+  'nombres', 'apellidoPaterno', 'apellidoMaterno', 'codtdo', 'numeroDocumento',
+  'celular', 'correo', 'direccion', 'estadoPlaca', 'placa', 'observacion'
+] as const;
+
+export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
+  const id = validarIdCompra(codven, 'codven');
+  const datos = objeto(body, 'El cuerpo');
+  const claves = Object.keys(datos);
+  if (!claves.length) throw new ErrorHttp(400, 'Envía al menos un campo para actualizar');
+  const extra = claves.find(campo => !CAMPOS_CLIENTE_VENTA.includes(campo as typeof CAMPOS_CLIENTE_VENTA[number]));
+  if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
+
+  const limpio: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(datos, 'nombres')) {
+    const v = texto(datos.nombres, 'nombres', 100);
+    if (!v) throw new ErrorHttp(400, 'El nombre del cliente es obligatorio');
+    limpio.nombres = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'apellidoPaterno')) {
+    limpio.apellidoPaterno = texto(datos.apellidoPaterno, 'apellidoPaterno', 100);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'apellidoMaterno')) {
+    limpio.apellidoMaterno = texto(datos.apellidoMaterno, 'apellidoMaterno', 100);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'codtdo')) {
+    limpio.codtdo = datos.codtdo === null || datos.codtdo === '' ? null : idPositivo(datos.codtdo, 'codtdo');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'numeroDocumento')) {
+    limpio.numeroDocumento = texto(datos.numeroDocumento, 'numeroDocumento', 20);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'celular')) {
+    limpio.celular = texto(datos.celular, 'celular', 25);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'correo')) {
+    const v = texto(datos.correo, 'correo', 120);
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new ErrorHttp(400, 'Correo electrónico inválido');
+    limpio.correo = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'direccion')) {
+    limpio.direccion = texto(datos.direccion, 'direccion', 200);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'estadoPlaca')) {
+    const v = texto(datos.estadoPlaca, 'estadoPlaca', 30) ?? 'Sin iniciar';
+    if (!['Sin iniciar', 'Con tarjeta/placa'].includes(v)) throw new ErrorHttp(400, 'estadoPlaca inválido');
+    limpio.estadoPlaca = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'placa')) {
+    limpio.placa = texto(datos.placa, 'placa', 20);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'observacion')) {
+    limpio.observacion = texto(datos.observacion, 'observacion', 500);
+  }
+  return { codven: id, datos: limpio };
+}
