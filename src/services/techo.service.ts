@@ -23,4 +23,4 @@ export const actualizarConfiguracionTecho = (db: SupabaseClient, datos: Actualiz
   consultar<ConfiguracionTecho>(db, 'hu004_actualizar_configuracion_techo', { ...datos });
 
 export const actualizarDatosInventarioUnidad = (db: SupabaseClient, datos: ActualizarDatosInventarioInput) =>
-  consultar<DatosInventarioUnidad>(db, 'ux_actualizar_unidad_inventario', { ...datos });
+  consultar<DatosInventarioUnidad>(db, 'ux_actualizar_ficha_inventario', { ...datos });
