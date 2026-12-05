@@ -29,7 +29,7 @@ export interface InventarioUnidad {
   /** Estado actual HU-033 derivado de preparacionunidad; fuente operativa de preparación. */
   preparacionOperativa: PreparacionUnidadActual;
   situacionComercial: string;
-  /** Campos extendidos de UX Inventario (color de techo, marca de techo y precio editable). */
+  /** Campos extendidos de UX Inventario (techo, ficha técnica, equipamiento y costos). */
   marcaTecho?: string | null;
   codproTecho?: string | null;
   detalleTecho?: string | null;
@@ -37,6 +37,26 @@ export interface InventarioUnidad {
   precioUnidad?: number | null;
   precioModelo?: number | null;
   precio?: number | null;
+  anioFabricacion?: number | null;
+  anioModelo?: number | null;
+  fechaCompra?: string | null;
+  fechaCompraPropia?: string | null;
+  fechaCompraFactura?: string | null;
+  sku?: string | null;
+  estadoPlaca?: string | null;
+  placa?: string | null;
+  condicionFisica?: string | null;
+  tamanoAro?: string | null;
+  tipoAro?: string | null;
+  tipoVentana?: string | null;
+  equipamiento?: {
+    camaraRetroceso?: boolean;
+    autoradio?: boolean;
+    consola?: boolean;
+    pantallaAndroid?: boolean;
+  };
+  costoCompra?: number | null;
+  costoEquipamiento?: number | null;
 }
 
 export interface InventarioResultado {

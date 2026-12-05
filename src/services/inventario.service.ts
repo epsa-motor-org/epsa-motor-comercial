@@ -12,7 +12,29 @@ interface ExtraUnidadInventario {
   precioUnidad: number | null;
   precioModelo: number | null;
   precio: number | null;
+  anioFabricacion?: number | null;
+  anioModelo?: number | null;
+  fechaCompra?: string | null;
+  fechaCompraPropia?: string | null;
+  fechaCompraFactura?: string | null;
+  sku?: string | null;
+  estadoPlaca?: string | null;
+  placa?: string | null;
+  condicionFisica?: string | null;
+  tamanoAro?: string | null;
+  tipoAro?: string | null;
+  tipoVentana?: string | null;
+  equipamiento?: {
+    camaraRetroceso?: boolean;
+    autoradio?: boolean;
+    consola?: boolean;
+    pantallaAndroid?: boolean;
+  } | null;
+  costoCompra?: number | null;
+  costoEquipamiento?: number | null;
 }
+
+const numONull = (v: unknown): number | null => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 export async function consultarInventario(
   db: SupabaseClient,
@@ -36,9 +58,24 @@ export async function consultarInventario(
         codproTecho: ex.codpro ?? null,
         detalleTecho: ex.detalleTecho ?? null,
         colorTecho: ex.colorTecho ?? null,
-        precioUnidad: ex.precioUnidad !== null && ex.precioUnidad !== undefined ? Number(ex.precioUnidad) : null,
-        precioModelo: ex.precioModelo !== null && ex.precioModelo !== undefined ? Number(ex.precioModelo) : null,
-        precio: ex.precio !== null && ex.precio !== undefined ? Number(ex.precio) : null
+        precioUnidad: numONull(ex.precioUnidad),
+        precioModelo: numONull(ex.precioModelo),
+        precio: numONull(ex.precio),
+        anioFabricacion: numONull(ex.anioFabricacion),
+        anioModelo: numONull(ex.anioModelo),
+        fechaCompra: ex.fechaCompra ?? null,
+        fechaCompraPropia: ex.fechaCompraPropia ?? null,
+        fechaCompraFactura: ex.fechaCompraFactura ?? null,
+        sku: ex.sku ?? null,
+        estadoPlaca: ex.estadoPlaca ?? 'Sin iniciar',
+        placa: ex.placa ?? null,
+        condicionFisica: ex.condicionFisica ?? null,
+        tamanoAro: ex.tamanoAro ?? null,
+        tipoAro: ex.tipoAro ?? null,
+        tipoVentana: ex.tipoVentana ?? null,
+        equipamiento: ex.equipamiento && typeof ex.equipamiento === 'object' ? ex.equipamiento : {},
+        costoCompra: numONull(ex.costoCompra),
+        costoEquipamiento: numONull(ex.costoEquipamiento)
       };
     });
   }

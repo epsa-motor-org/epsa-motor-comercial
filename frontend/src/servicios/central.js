@@ -75,6 +75,21 @@ export function unidadDesdeApi(x = {}) {
     precioUnidad: x.precioUnidad ?? null,
     precioModelo: x.precioModelo ?? null,
     precio: x.precio ?? null,
+    anioFabricacion: x.anioFabricacion ?? null,
+    anioModelo: x.anioModelo ?? null,
+    fechaCompra: x.fechaCompra ?? null,
+    fechaCompraPropia: x.fechaCompraPropia ?? null,
+    fechaCompraFactura: x.fechaCompraFactura ?? null,
+    sku: x.sku ?? "",
+    estadoPlaca: x.estadoPlaca ?? "Sin iniciar",
+    placa: x.placa ?? "",
+    condicionFisica: x.condicionFisica ?? "",
+    tamanoAro: x.tamanoAro ?? "",
+    tipoAro: x.tipoAro ?? "",
+    tipoVentana: x.tipoVentana ?? "",
+    equipamiento: x.equipamiento && typeof x.equipamiento === "object" ? x.equipamiento : {},
+    costoCompra: x.costoCompra ?? null,
+    costoEquipamiento: x.costoEquipamiento ?? null,
   };
 }
 async function paginas(ruta, params, items) {
