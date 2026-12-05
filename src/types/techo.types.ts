@@ -41,8 +41,7 @@ export interface ConfiguracionTecho {
 
 export interface ActualizarDatosInventarioInput {
   p_coduni: string;
-  p_coltecuni: string | null;
-  p_preuni: number | null;
+  p_datos: Record<string, unknown>;
 }
 
 export interface DatosInventarioUnidad {
@@ -51,6 +50,19 @@ export interface DatosInventarioUnidad {
   precioUnidad: number | null;
   precioModelo: number | null;
   precio: number | null;
+  anioFabricacion?: number | null;
+  anioModelo?: number | null;
+  fechaCompra?: string | null;
+  sku?: string | null;
+  estadoPlaca?: string | null;
+  placa?: string | null;
+  condicionFisica?: string | null;
+  tamanoAro?: string | null;
+  tipoAro?: string | null;
+  tipoVentana?: string | null;
+  equipamiento?: Record<string, boolean>;
+  costoCompra?: number | null;
+  costoEquipamiento?: number | null;
 }
 
 export interface ErrorTechoBD {

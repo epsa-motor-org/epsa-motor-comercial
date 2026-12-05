@@ -1,4 +1,4 @@
-// HU-004 · Inventario moderno · 1 sola foto, filtros en cabeceras, selector de columnas, color/marca de techo, precio editable y panel rápido
+// HU-004 · Inventario moderno · 1 sola foto, filtros en cabeceras, selector de columnas, equipamiento, ficha técnica, costos (solo Gerencia/Admin) y panel rápido de 3 pestañas
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Link } from "../../components/dashboard/LinkPanel";
@@ -14,21 +14,30 @@ import DrawerEditarUnidad from "../../components/dashboard/DrawerEditarUnidad";
 
 const POR_PAGINA = 20;
 const CLAVE_VISTA = "epsa-vista-inventario-v3";
-const CLAVE_COLUMNAS = "epsa-cols-inventario-v1";
+const CLAVE_COLUMNAS = "epsa-cols-inventario-v2";
 
-const COLUMNAS_DEF = [
-  { id: "foto", label: "Imagen" },
-  { id: "series", label: "Motor y chasis" },
-  { id: "color", label: "Color vehículo" },
-  { id: "ubicacion", label: "Ubicación" },
-  { id: "tipoTecho", label: "Tipo de techo" },
-  { id: "marcaTecho", label: "Marca techo" },
-  { id: "colorTecho", label: "Color techo" },
-  { id: "estado", label: "Estado" },
-  { id: "precio", label: "Precio" },
+const COLUMNAS_BASE = [
+  { id: "foto", label: "Imagen", def: true },
+  { id: "series", label: "Motor y chasis", def: true },
+  { id: "color", label: "Color vehículo", def: true },
+  { id: "ubicacion", label: "Ubicación", def: true },
+  { id: "tipoTecho", label: "Tipo de techo", def: true },
+  { id: "marcaTecho", label: "Marca techo", def: true },
+  { id: "colorTecho", label: "Color techo", def: true },
+  { id: "equipamiento", label: "Equipamiento (resumen)", def: true },
+  { id: "anios", label: "Año fab. / modelo", def: false },
+  { id: "fechaCompra", label: "Fecha compra / días", def: false },
+  { id: "aro", label: "Aro (tamaño y tipo)", def: false },
+  { id: "ventana", label: "Tipo de ventana", def: false },
+  { id: "condicion", label: "Condición física", def: false },
+  { id: "placa", label: "Trámite / Placa", def: false },
+  { id: "sku", label: "SKU Crosland", def: false },
+  { id: "estado", label: "Estado", def: true },
+  { id: "precio", label: "Precio", def: true },
+  { id: "margen", label: "Costo / Margen", def: false, soloFinanzas: true },
 ];
 
-const COLUMNAS_DEFAULT = Object.fromEntries(COLUMNAS_DEF.map((c) => [c.id, true]));
+const COLUMNAS_DEFAULT = Object.fromEntries(COLUMNAS_BASE.map((c) => [c.id, c.def]));
 
 const FILTROS_VACIOS = {
   q: "",
@@ -38,6 +47,12 @@ const FILTROS_VACIOS = {
   tipoTecho: "",
   marcaTecho: "",
   colorTecho: "",
+  equipamiento: "",
+  anios: "",
+  aro: "",
+  ventana: "",
+  condicion: "",
+  placa: "",
   estado: "",
   precioFiltro: "",
   ordenPrecio: "",
@@ -55,6 +70,13 @@ function leerColumnas() {
     const raw = JSON.parse(localStorage.getItem(CLAVE_COLUMNAS) || "null");
     return raw && typeof raw === "object" ? { ...COLUMNAS_DEFAULT, ...raw } : { ...COLUMNAS_DEFAULT };
   } catch { return { ...COLUMNAS_DEFAULT }; }
+}
+
+function diasStockDe(iso) {
+  if (!iso) return null;
+  const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
 }
 
 const formatoPrecio = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v)) ? `S/ ${Number(v).toLocaleString("es-PE", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}` : "—");
@@ -113,7 +135,6 @@ const IconResumen = () => (
   </svg>
 );
 
-// Cabecera de tabla con menú de filtro integrado (se abre debajo de la columna, cierra con Escape o clic fuera)
 function CabeceraFiltro({
   titulo,
   id,
@@ -141,9 +162,9 @@ function CabeceraFiltro({
       {abierto && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full z-40 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-left normal-case tracking-normal shadow-xl dark:border-white/15 dark:bg-[#121a2b] ${alinear === "right" ? "right-2" : "left-2"}`}
+          className={`absolute top-full z-40 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-1.5 text-left normal-case tracking-normal shadow-xl dark:border-white/15 dark:bg-[#121a2b] ${alinear === "right" ? "right-2" : "left-2"}`}
         >
-          <div className="max-h-64 overflow-y-auto space-y-0.5">
+          <div className="max-h-64 space-y-0.5 overflow-y-auto">
             <button
               type="button"
               onClick={() => { onElegir(""); onToggle(""); }}
@@ -179,6 +200,11 @@ export default function InventarioCentral() {
   const puedeEditarPrecio = puede("unidades.precio");
   const { state } = useLocation();
 
+  const columnasDisponibles = useMemo(
+    () => COLUMNAS_BASE.filter((c) => !c.soloFinanzas || puedeEditarPrecio),
+    [puedeEditarPrecio]
+  );
+
   const [vista, setVista] = useState(leerVista);
   const [cols, setCols] = useState(leerColumnas);
   const [f, setF] = useState(() => ({
@@ -191,11 +217,10 @@ export default function InventarioCentral() {
 
   const [modal, setModal] = useState(null);
   const [unidadFotos, setUnidadFotos] = useState(null);
-  const [unidadDrawer, setUnidadDrawer] = useState(null);
+  const [drawerState, setDrawerState] = useState({ unidad: null, tab: "techo" });
   const [fotosMapa, setFotosMapa] = useState({});
   const [faltaSqlFotos, setFaltaSqlFotos] = useState(false);
 
-  // Cerrar popovers con Escape o clic fuera
   useEffect(() => {
     const cerrar = () => { setPopoverAbierto(""); setMenuCols(false); };
     const onKey = (e) => { if (e.key === "Escape") cerrar(); };
@@ -203,6 +228,9 @@ export default function InventarioCentral() {
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("click", cerrar); window.removeEventListener("keydown", onKey); };
   }, []);
+
+  const abrirDrawer = (u, tab = "techo") => setDrawerState({ unidad: u, tab });
+  const cerrarDrawer = () => setDrawerState({ unidad: null, tab: "techo" });
 
   const cambiarVista = (v) => { setVista(v); try { localStorage.setItem(CLAVE_VISTA, v); } catch { /* sin almacenamiento */ } };
   const toggleCol = (id) => {
@@ -222,7 +250,6 @@ export default function InventarioCentral() {
   const todas = datos?.unidades || [];
   const ubicaciones = datos?.ubicaciones || [];
 
-  // Enriquecer cada unidad con campos normalizados para filtrar en cabeceras sin duplicar lógica
   const enriquecidas = useMemo(() => todas.map((u) => {
     const t = techoDe(u.preparacion);
     const tipoTecho = t.config || "Sin techo";
@@ -230,6 +257,27 @@ export default function InventarioCentral() {
     const colorTecho = u.colorTecho || "";
     const ubiNombre = u.movimiento_activo ? "En tránsito" : (u.ubicacion?.nomubi || "Sin ubicación");
     const estado = u.movimiento_activo ? "En tránsito" : (u.comercial || "Sin dato");
+    const eq = u.equipamiento || {};
+    const tagsEquipo = [];
+    if (u.tamanoAro) tagsEquipo.push(`Aro ${u.tamanoAro}${u.tipoAro ? ` ${u.tipoAro}` : ""}`);
+    else if (u.tipoAro) tagsEquipo.push(`Aro ${u.tipoAro}`);
+    if (eq.camaraRetroceso) tagsEquipo.push("Cámara");
+    if (eq.pantallaAndroid) tagsEquipo.push("Android");
+    if (eq.consola) tagsEquipo.push("Consola");
+    if (eq.autoradio) tagsEquipo.push("Autoradio");
+
+    const aniosTxt = u.anioFabricacion || u.anioModelo
+      ? `${u.anioFabricacion || "—"} / ${u.anioModelo || "—"}`
+      : "Sin año";
+    const aroTxt = u.tamanoAro || u.tipoAro
+      ? `${u.tamanoAro || "—"}${u.tipoAro ? ` · ${u.tipoAro}` : ""}`
+      : "Sin dato";
+    const precioNum = u.precio !== null && u.precio !== undefined ? Number(u.precio) : null;
+    const cCompra = u.costoCompra !== null && u.costoCompra !== undefined ? Number(u.costoCompra) : null;
+    const cEquip = u.costoEquipamiento !== null && u.costoEquipamiento !== undefined ? Number(u.costoEquipamiento) : null;
+    const costoTotal = cCompra !== null || cEquip !== null ? (cCompra || 0) + (cEquip || 0) : null;
+    const margen = precioNum !== null && costoTotal !== null ? precioNum - costoTotal : null;
+
     return {
       ...u,
       _tipoTecho: tipoTecho,
@@ -239,12 +287,20 @@ export default function InventarioCentral() {
       _ubiNombre: ubiNombre,
       _ubiId: u.ubicacion?.codubi ? `id:${u.ubicacion.codubi}` : "",
       _estado: estado,
-      _precioNum: u.precio !== null && u.precio !== undefined ? Number(u.precio) : null,
+      _precioNum: precioNum,
       _precioEditado: u.precioUnidad !== null && u.precioUnidad !== undefined,
+      _tagsEquipo: tagsEquipo,
+      _aniosTxt: aniosTxt,
+      _aroTxt: aroTxt,
+      _ventanaTxt: u.tipoVentana || "Sin dato",
+      _condTxt: u.condicionFisica || "Sin dato",
+      _placaEstado: u.estadoPlaca || "Sin iniciar",
+      _diasStock: diasStockDe(u.fechaCompra),
+      _costoTotal: costoTotal,
+      _margen: margen,
     };
   }), [todas]);
 
-  // Opciones reales para cada cabecera con conteo
   const opcionesDe = useCallback((campo) => {
     const m = new Map();
     enriquecidas.forEach((u) => {
@@ -263,7 +319,21 @@ export default function InventarioCentral() {
   const opcionesTipoTecho = useMemo(() => opcionesDe("_tipoTecho"), [opcionesDe]);
   const opcionesMarcaTecho = useMemo(() => opcionesDe("_marcaTecho"), [opcionesDe]);
   const opcionesColorTecho = useMemo(() => opcionesDe("_colorTecho"), [opcionesDe]);
+  const opcionesAnios = useMemo(() => opcionesDe("_aniosTxt"), [opcionesDe]);
+  const opcionesAro = useMemo(() => opcionesDe("_aroTxt"), [opcionesDe]);
+  const opcionesVentana = useMemo(() => opcionesDe("_ventanaTxt"), [opcionesDe]);
+  const opcionesCond = useMemo(() => opcionesDe("_condTxt"), [opcionesDe]);
+  const opcionesPlaca = useMemo(() => opcionesDe("_placaEstado"), [opcionesDe]);
   const opcionesEstado = useMemo(() => opcionesDe("_estado"), [opcionesDe]);
+
+  const opcionesEquipo = useMemo(() => [
+    { valor: "camaraRetroceso", label: "Con cámara de retroceso", n: enriquecidas.filter((u) => u.equipamiento?.camaraRetroceso).length },
+    { valor: "pantallaAndroid", label: "Con Pantalla Android", n: enriquecidas.filter((u) => u.equipamiento?.pantallaAndroid).length },
+    { valor: "consola", label: "Con Consola", n: enriquecidas.filter((u) => u.equipamiento?.consola).length },
+    { valor: "autoradio", label: "Con Autoradio", n: enriquecidas.filter((u) => u.equipamiento?.autoradio).length },
+    { valor: "conAlguno", label: "Con equipamiento", n: enriquecidas.filter((u) => u._tagsEquipo.length > 0).length },
+    { valor: "sinEquipo", label: "Sin equipamiento", n: enriquecidas.filter((u) => u._tagsEquipo.length === 0).length },
+  ], [enriquecidas]);
 
   const lista = useMemo(() => {
     const q = f.q.trim().toLowerCase();
@@ -278,12 +348,21 @@ export default function InventarioCentral() {
       if (f.tipoTecho && u._tipoTecho !== f.tipoTecho) return false;
       if (f.marcaTecho && u._marcaTecho !== f.marcaTecho) return false;
       if (f.colorTecho && u._colorTecho !== f.colorTecho) return false;
+      if (f.anios && u._aniosTxt !== f.anios) return false;
+      if (f.aro && u._aroTxt !== f.aro) return false;
+      if (f.ventana && u._ventanaTxt !== f.ventana) return false;
+      if (f.condicion && u._condTxt !== f.condicion) return false;
+      if (f.placa && u._placaEstado !== f.placa) return false;
       if (f.estado && u._estado !== f.estado) return false;
+      if (f.equipamiento) {
+        if (f.equipamiento === "conAlguno" && u._tagsEquipo.length === 0) return false;
+        else if (f.equipamiento === "sinEquipo" && u._tagsEquipo.length > 0) return false;
+        else if (!["conAlguno", "sinEquipo"].includes(f.equipamiento) && !u.equipamiento?.[f.equipamiento]) return false;
+      }
       if (f.precioFiltro === "editado" && !u._precioEditado) return false;
       if (f.precioFiltro === "modelo" && u._precioEditado) return false;
-      if (f.precioFiltro === "sin" && u._precioNum !== null) return false;
       if (q) {
-        const texto = `${u.coduni} ${u.nommod} ${u.nummotuni} ${u.chauni} ${u._colorVeh} ${u._ubiNombre} ${u._tipoTecho} ${u._marcaTecho} ${u._colorTecho}`.toLowerCase();
+        const texto = `${u.coduni} ${u.nommod} ${u.nummotuni} ${u.chauni} ${u._colorVeh} ${u._ubiNombre} ${u._tipoTecho} ${u._marcaTecho} ${u._colorTecho} ${u.sku || ""} ${u.placa || ""} ${u._tagsEquipo.join(" ")}`.toLowerCase();
         if (!texto.includes(q)) return false;
       }
       return true;
@@ -319,10 +398,9 @@ export default function InventarioCentral() {
 
   useEffect(() => { cargarFotos(); }, [cargarFotos]);
 
-  // Mantener unidad del drawer sincronizada al recargar
   const unidadDrawerActual = useMemo(
-    () => (unidadDrawer ? enriquecidas.find((u) => u.coduni === unidadDrawer.coduni) || unidadDrawer : null),
-    [unidadDrawer, enriquecidas]
+    () => (drawerState.unidad ? enriquecidas.find((u) => u.coduni === drawerState.unidad.coduni) || drawerState.unidad : null),
+    [drawerState.unidad, enriquecidas]
   );
 
   const recargar = () => { consulta.refrescar(true); cargarFotos(); };
@@ -346,7 +424,6 @@ export default function InventarioCentral() {
     toast(`${etiqueta} copiado: ${val}`);
   };
 
-  // Chips de filtros activos (debajo del buscador, solo cuando hay filtros aplicados)
   const filtrosActivos = useMemo(() => {
     const arr = [];
     if (f.modelo) arr.push({ k: "modelo", texto: `Modelo: ${f.modelo}` });
@@ -360,11 +437,20 @@ export default function InventarioCentral() {
     if (f.tipoTecho) arr.push({ k: "tipoTecho", texto: `Techo: ${f.tipoTecho}` });
     if (f.marcaTecho) arr.push({ k: "marcaTecho", texto: `Marca techo: ${f.marcaTecho}` });
     if (f.colorTecho) arr.push({ k: "colorTecho", texto: `Color techo: ${f.colorTecho}` });
+    if (f.equipamiento) {
+      const lb = opcionesEquipo.find((x) => x.valor === f.equipamiento)?.label || f.equipamiento;
+      arr.push({ k: "equipamiento", texto: lb });
+    }
+    if (f.anios) arr.push({ k: "anios", texto: `Año: ${f.anios}` });
+    if (f.aro) arr.push({ k: "aro", texto: `Aro: ${f.aro}` });
+    if (f.ventana) arr.push({ k: "ventana", texto: `Ventana: ${f.ventana}` });
+    if (f.condicion) arr.push({ k: "condicion", texto: `Condición: ${f.condicion}` });
+    if (f.placa) arr.push({ k: "placa", texto: `Placa: ${f.placa}` });
     if (f.estado) arr.push({ k: "estado", texto: `Estado: ${f.estado}` });
-    if (f.precioFiltro) arr.push({ k: "precioFiltro", texto: f.precioFiltro === "editado" ? "Precio editado" : f.precioFiltro === "modelo" ? "Precio del modelo" : "Sin precio" });
+    if (f.precioFiltro) arr.push({ k: "precioFiltro", texto: f.precioFiltro === "editado" ? "Precio editado" : "Precio catálogo" });
     if (f.ordenPrecio) arr.push({ k: "ordenPrecio", texto: f.ordenPrecio === "asc" ? "Precio: menor → mayor" : "Precio: mayor → menor" });
     return arr;
-  }, [f, ubicaciones]);
+  }, [f, ubicaciones, opcionesEquipo]);
 
   const resumenModelos = useMemo(() => {
     const mapa = new Map();
@@ -384,7 +470,7 @@ export default function InventarioCentral() {
 
   if (sinApi(consulta)) return (
     <div>
-      <PageHeader titulo="Inventario" ayuda="Unidades identificadas, ubicación, techo, precio y edición rápida." />
+      <PageHeader titulo="Inventario" ayuda="Unidades identificadas, ubicación, techo, equipamiento, ficha técnica y precio." />
       <AvisoConexion consulta={consulta} que="el inventario central" />
       <div className="mt-5"><AbrirPorNumero texto="Abre una unidad por su número para consultar su ficha." /></div>
     </div>
@@ -393,17 +479,17 @@ export default function InventarioCentral() {
   const nLibres = enriquecidas.filter((u) => u._estado === "Libre").length;
   const nConTecho = enriquecidas.filter((u) => u._tipoTecho !== "Sin techo").length;
   const nOper = enriquecidas.filter((u) => u._estado === "Separada" || u._estado === "En tránsito").length;
-  const colsVisiblesCount = COLUMNAS_DEF.filter((c) => cols[c.id]).length;
+  const colsVisiblesCount = columnasDisponibles.filter((c) => cols[c.id]).length;
 
   return (
     <div className="space-y-4">
-      <PageHeader titulo="Inventario" ayuda="Filtra directo desde las cabeceras de la tabla, muestra u oculta columnas y edita techo o precio desde el panel rápido.">
+      <PageHeader titulo="Inventario" ayuda="Filtra en cabeceras, personaliza columnas y edita techo, equipamiento, fábrica o costos desde el panel rápido.">
         <BarraActualizacion consulta={consulta} />
         {puede("compras.registrar") && <Link className="btn btn-primary !py-2 !px-4 text-[13.5px]" to="/admin/compras">Compras</Link>}
       </PageHeader>
       <AvisoConexion consulta={consulta} que="el inventario central" />
 
-      {/* 4 KPIs ejecutivos clicables */}
+      {/* 4 KPIs clicables */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           type="button"
@@ -445,19 +531,18 @@ export default function InventarioCentral() {
         </button>
       </div>
 
-      {/* Barra superior limpia: SOLO Buscador + Columnas + Selector de vista (filtros viven en las cabeceras) */}
+      {/* Barra superior limpia: Buscador + Columnas + Selector 3 vistas */}
       <div className="rounded-xl border border-slate-200/85 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-[#121a2b]">
         <div className="flex flex-wrap items-center gap-2.5">
           <SearchInput
             id="inv-buscar"
             value={f.q}
-            maxLength={50}
+            maxLength={60}
             onChange={(v) => setCampo("q", v)}
-            placeholder="Buscar por motor, chasis, modelo, color, sede o techo…"
+            placeholder="Buscar por motor, chasis, SKU, placa, modelo, techo o accesorio…"
             className="min-w-[220px] flex-1"
           />
 
-          {/* Selector Mostrar / Ocultar columnas */}
           {vista === "tabla" && (
             <div className="relative" onClick={(e) => e.stopPropagation()}>
               <button
@@ -468,17 +553,17 @@ export default function InventarioCentral() {
               >
                 <IconColumnas />
                 <span>Columnas</span>
-                <span className="cifra rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500 dark:bg-white/10 dark:text-slate-300">{colsVisiblesCount}/{COLUMNAS_DEF.length}</span>
+                <span className="cifra rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500 dark:bg-white/10 dark:text-slate-300">{colsVisiblesCount}/{columnasDisponibles.length}</span>
               </button>
 
               {menuCols && (
-                <div className="absolute right-0 top-full z-40 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-white/15 dark:bg-[#121a2b]">
+                <div className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-white/15 dark:bg-[#121a2b]">
                   <div className="mb-1.5 flex items-center justify-between px-2 py-1">
                     <span className="text-[11.5px] font-bold uppercase tracking-wide text-slate-400">Mostrar columnas</span>
                     <button type="button" onClick={resetCols} className="text-[11.5px] font-semibold text-marino hover:underline dark:text-sky-300">Restablecer</button>
                   </div>
-                  <div className="space-y-0.5">
-                    {COLUMNAS_DEF.map((c) => (
+                  <div className="max-h-72 space-y-0.5 overflow-y-auto">
+                    {columnasDisponibles.map((c) => (
                       <label key={c.id} className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-[12.5px] text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5">
                         <span>{c.label}</span>
                         <input
@@ -495,7 +580,6 @@ export default function InventarioCentral() {
             </div>
           )}
 
-          {/* Selector de 3 vistas */}
           <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]" role="group" aria-label="Cambiar vista">
             {[
               { id: "tabla", label: "Tabla", icon: <IconLista /> },
@@ -521,7 +605,6 @@ export default function InventarioCentral() {
           </div>
         </div>
 
-        {/* Chips de filtros activos (solo aparecen si el usuario filtró en alguna cabecera) */}
         {(filtrosActivos.length > 0 || f.q) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-white/[0.08]">
             <span className="cifra mr-1 text-[12px] text-slate-400">{lista.length} de {enriquecidas.length}:</span>
@@ -668,9 +751,17 @@ export default function InventarioCentral() {
                       </div>
                     </div>
 
+                    {u._tagsEquipo.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {u._tagsEquipo.map((tag) => (
+                          <span key={tag} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-200">{tag}</span>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-white/[0.08]">
                       {gestiona && (
-                        <button type="button" onClick={() => setUnidadDrawer(u)} className="btn btn-primary flex-1 !py-1.5 text-[12.5px]">
+                        <button type="button" onClick={() => abrirDrawer(u, "techo")} className="btn btn-primary flex-1 !py-1.5 text-[12.5px]">
                           <IconEditar /> Editar
                         </button>
                       )}
@@ -710,81 +801,21 @@ export default function InventarioCentral() {
                         Foto
                       </th>
                     )}
-                    <CabeceraFiltro
-                      titulo={cols.series ? "Vehículo / Series" : "Vehículo"}
-                      id="modelo"
-                      abierto={popoverAbierto === "modelo"}
-                      onToggle={setPopoverAbierto}
-                      valor={f.modelo}
-                      opciones={opcionesModelo}
-                      onElegir={(v) => setCampo("modelo", v)}
-                    />
-                    {cols.color && (
-                      <CabeceraFiltro
-                        titulo="Color"
-                        id="color"
-                        abierto={popoverAbierto === "color"}
-                        onToggle={setPopoverAbierto}
-                        valor={f.color}
-                        opciones={opcionesColor}
-                        onElegir={(v) => setCampo("color", v)}
-                      />
-                    )}
-                    {cols.ubicacion && (
-                      <CabeceraFiltro
-                        titulo="Ubicación"
-                        id="ubicacion"
-                        abierto={popoverAbierto === "ubicacion"}
-                        onToggle={setPopoverAbierto}
-                        valor={f.ubicacion.startsWith("id:") ? "" : f.ubicacion}
-                        opciones={opcionesUbicacion}
-                        onElegir={(v) => setCampo("ubicacion", v)}
-                      />
-                    )}
-                    {cols.tipoTecho && (
-                      <CabeceraFiltro
-                        titulo="Tipo techo"
-                        id="tipoTecho"
-                        abierto={popoverAbierto === "tipoTecho"}
-                        onToggle={setPopoverAbierto}
-                        valor={f.tipoTecho}
-                        opciones={opcionesTipoTecho}
-                        onElegir={(v) => setCampo("tipoTecho", v)}
-                      />
-                    )}
-                    {cols.marcaTecho && (
-                      <CabeceraFiltro
-                        titulo="Marca techo"
-                        id="marcaTecho"
-                        abierto={popoverAbierto === "marcaTecho"}
-                        onToggle={setPopoverAbierto}
-                        valor={f.marcaTecho}
-                        opciones={opcionesMarcaTecho}
-                        onElegir={(v) => setCampo("marcaTecho", v)}
-                      />
-                    )}
-                    {cols.colorTecho && (
-                      <CabeceraFiltro
-                        titulo="Color techo"
-                        id="colorTecho"
-                        abierto={popoverAbierto === "colorTecho"}
-                        onToggle={setPopoverAbierto}
-                        valor={f.colorTecho}
-                        opciones={opcionesColorTecho}
-                        onElegir={(v) => setCampo("colorTecho", v)}
-                      />
-                    )}
-                    {cols.estado && (
-                      <CabeceraFiltro
-                        titulo="Estado"
-                        id="estado"
-                        abierto={popoverAbierto === "estado"}
-                        onToggle={setPopoverAbierto}
-                        valor={f.estado}
-                        opciones={opcionesEstado}
-                        onElegir={(v) => setCampo("estado", v)}
-                      />
-                    )}
+                    <CabeceraFiltro titulo={cols.series ? "Vehículo / Series" : "Vehículo"} id="modelo" abierto={popoverAbierto === "modelo"} onToggle={setPopoverAbierto} valor={f.modelo} opciones={opcionesModelo} onElegir={(v) => setCampo("modelo", v)} />
+                    {cols.color && <CabeceraFiltro titulo="Color" id="color" abierto={popoverAbierto === "color"} onToggle={setPopoverAbierto} valor={f.color} opciones={opcionesColor} onElegir={(v) => setCampo("color", v)} />}
+                    {cols.ubicacion && <CabeceraFiltro titulo="Ubicación" id="ubicacion" abierto={popoverAbierto === "ubicacion"} onToggle={setPopoverAbierto} valor={f.ubicacion.startsWith("id:") ? "" : f.ubicacion} opciones={opcionesUbicacion} onElegir={(v) => setCampo("ubicacion", v)} />}
+                    {cols.tipoTecho && <CabeceraFiltro titulo="Tipo techo" id="tipoTecho" abierto={popoverAbierto === "tipoTecho"} onToggle={setPopoverAbierto} valor={f.tipoTecho} opciones={opcionesTipoTecho} onElegir={(v) => setCampo("tipoTecho", v)} />}
+                    {cols.marcaTecho && <CabeceraFiltro titulo="Marca techo" id="marcaTecho" abierto={popoverAbierto === "marcaTecho"} onToggle={setPopoverAbierto} valor={f.marcaTecho} opciones={opcionesMarcaTecho} onElegir={(v) => setCampo("marcaTecho", v)} />}
+                    {cols.colorTecho && <CabeceraFiltro titulo="Color techo" id="colorTecho" abierto={popoverAbierto === "colorTecho"} onToggle={setPopoverAbierto} valor={f.colorTecho} opciones={opcionesColorTecho} onElegir={(v) => setCampo("colorTecho", v)} />}
+                    {cols.equipamiento && <CabeceraFiltro titulo="Equipamiento" id="equipamiento" abierto={popoverAbierto === "equipamiento"} onToggle={setPopoverAbierto} valor={f.equipamiento} opciones={opcionesEquipo} onElegir={(v) => setCampo("equipamiento", v)} />}
+                    {cols.anios && <CabeceraFiltro titulo="Fab. / Mod." id="anios" abierto={popoverAbierto === "anios"} onToggle={setPopoverAbierto} valor={f.anios} opciones={opcionesAnios} onElegir={(v) => setCampo("anios", v)} />}
+                    {cols.fechaCompra && <th className="whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Compra / Días</th>}
+                    {cols.aro && <CabeceraFiltro titulo="Aro" id="aro" abierto={popoverAbierto === "aro"} onToggle={setPopoverAbierto} valor={f.aro} opciones={opcionesAro} onElegir={(v) => setCampo("aro", v)} />}
+                    {cols.ventana && <CabeceraFiltro titulo="Ventana" id="ventana" abierto={popoverAbierto === "ventana"} onToggle={setPopoverAbierto} valor={f.ventana} opciones={opcionesVentana} onElegir={(v) => setCampo("ventana", v)} />}
+                    {cols.condicion && <CabeceraFiltro titulo="Condición" id="condicion" abierto={popoverAbierto === "condicion"} onToggle={setPopoverAbierto} valor={f.condicion} opciones={opcionesCond} onElegir={(v) => setCampo("condicion", v)} />}
+                    {cols.placa && <CabeceraFiltro titulo="Placa" id="placa" abierto={popoverAbierto === "placa"} onToggle={setPopoverAbierto} valor={f.placa} opciones={opcionesPlaca} onElegir={(v) => setCampo("placa", v)} />}
+                    {cols.sku && <th className="whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">SKU Crosland</th>}
+                    {cols.estado && <CabeceraFiltro titulo="Estado" id="estado" abierto={popoverAbierto === "estado"} onToggle={setPopoverAbierto} valor={f.estado} opciones={opcionesEstado} onElegir={(v) => setCampo("estado", v)} />}
                     {cols.precio && (
                       <CabeceraFiltro
                         titulo="Precio"
@@ -801,23 +832,20 @@ export default function InventarioCentral() {
                         extra={(
                           <div className="space-y-0.5">
                             <p className="px-2 py-0.5 text-[10.5px] font-bold uppercase text-slate-400">Ordenar</p>
-                            <button
-                              type="button"
-                              onClick={() => { setCampo("ordenPrecio", f.ordenPrecio === "asc" ? "" : "asc"); setPopoverAbierto(""); }}
-                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12.5px] ${f.ordenPrecio === "asc" ? "bg-marino font-semibold text-white dark:bg-white dark:text-marino" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"}`}
-                            >
+                            <button type="button" onClick={() => { setCampo("ordenPrecio", f.ordenPrecio === "asc" ? "" : "asc"); setPopoverAbierto(""); }} className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12.5px] ${f.ordenPrecio === "asc" ? "bg-marino font-semibold text-white dark:bg-white dark:text-marino" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"}`}>
                               <span>Menor a mayor</span>{f.ordenPrecio === "asc" && <span>✓</span>}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => { setCampo("ordenPrecio", f.ordenPrecio === "desc" ? "" : "desc"); setPopoverAbierto(""); }}
-                              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12.5px] ${f.ordenPrecio === "desc" ? "bg-marino font-semibold text-white dark:bg-white dark:text-marino" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"}`}
-                            >
+                            <button type="button" onClick={() => { setCampo("ordenPrecio", f.ordenPrecio === "desc" ? "" : "desc"); setPopoverAbierto(""); }} className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12.5px] ${f.ordenPrecio === "desc" ? "bg-marino font-semibold text-white dark:bg-white dark:text-marino" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"}`}>
                               <span>Mayor a menor</span>{f.ordenPrecio === "desc" && <span>✓</span>}
                             </button>
                           </div>
                         )}
                       />
+                    )}
+                    {puedeEditarPrecio && cols.margen && (
+                      <th className="whitespace-nowrap px-3.5 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Costo / Margen
+                      </th>
                     )}
                     <th className="whitespace-nowrap px-3.5 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Acciones
@@ -831,12 +859,7 @@ export default function InventarioCentral() {
                       <tr key={u.coduni} className="align-middle transition hover:bg-slate-50/80 dark:hover:bg-white/[0.025]" data-unidad={u.coduni}>
                         {cols.foto && (
                           <td className="px-3.5 py-2.5">
-                            <FotoPrincipalUnidad
-                              fotos={fotos}
-                              gestiona={gestiona}
-                              onAbrir={() => setUnidadFotos(u)}
-                              onEliminar={eliminarFotoRapida}
-                            />
+                            <FotoPrincipalUnidad fotos={fotos} gestiona={gestiona} onAbrir={() => setUnidadFotos(u)} onEliminar={eliminarFotoRapida} />
                           </td>
                         )}
 
@@ -877,7 +900,7 @@ export default function InventarioCentral() {
                         {cols.tipoTecho && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 font-medium text-slate-700 dark:text-slate-200">
                             {gestiona ? (
-                              <button type="button" onClick={() => setUnidadDrawer(u)} title="Clic para cambiar techo" className={`text-left hover:underline ${u._tipoTecho === "Sin techo" ? "font-normal text-slate-400" : ""}`}>
+                              <button type="button" onClick={() => abrirDrawer(u, "techo")} title="Editar techo" className={`text-left hover:underline ${u._tipoTecho === "Sin techo" ? "font-normal text-slate-400" : ""}`}>
                                 {u._tipoTecho}
                               </button>
                             ) : (
@@ -889,7 +912,7 @@ export default function InventarioCentral() {
                         {cols.marcaTecho && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 text-[12.5px] text-slate-600 dark:text-slate-300">
                             {gestiona ? (
-                              <button type="button" onClick={() => setUnidadDrawer(u)} title="Clic para cambiar marca de techo" className="text-left hover:underline">
+                              <button type="button" onClick={() => abrirDrawer(u, "techo")} title="Editar marca de techo" className="text-left hover:underline">
                                 {u._marcaTecho === "Sin marca" ? <span className="text-slate-300 dark:text-white/25">—</span> : u._marcaTecho}
                               </button>
                             ) : (
@@ -901,12 +924,81 @@ export default function InventarioCentral() {
                         {cols.colorTecho && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 text-[12.5px] text-slate-700 dark:text-slate-200">
                             {gestiona ? (
-                              <button type="button" onClick={() => setUnidadDrawer(u)} title="Clic para cambiar color de techo" className="text-left hover:underline">
+                              <button type="button" onClick={() => abrirDrawer(u, "techo")} title="Editar color de techo" className="text-left hover:underline">
                                 {u.colorTecho ? <ColorUnidad color={u.colorTecho} /> : <span className="text-slate-300 dark:text-white/25">—</span>}
                               </button>
                             ) : (
                               u.colorTecho ? <ColorUnidad color={u.colorTecho} /> : <span className="text-slate-300 dark:text-white/25">—</span>
                             )}
+                          </td>
+                        )}
+
+                        {cols.equipamiento && (
+                          <td className="px-3.5 py-2.5">
+                            {u._tagsEquipo.length > 0 ? (
+                              <button type="button" onClick={() => gestiona && abrirDrawer(u, "equipo")} className="flex flex-wrap gap-1 text-left">
+                                {u._tagsEquipo.map((tag) => (
+                                  <span key={tag} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">{tag}</span>
+                                ))}
+                              </button>
+                            ) : (
+                              <button type="button" onClick={() => gestiona && abrirDrawer(u, "equipo")} className="text-[12px] text-slate-300 hover:text-marino dark:text-white/25 dark:hover:text-white">
+                                —
+                              </button>
+                            )}
+                          </td>
+                        )}
+
+                        {cols.anios && (
+                          <td className="cifra whitespace-nowrap px-3.5 py-2.5 text-[12.5px] text-slate-700 dark:text-slate-200">
+                            {u._aniosTxt === "Sin año" ? <span className="text-slate-300 dark:text-white/25">—</span> : u._aniosTxt}
+                          </td>
+                        )}
+
+                        {cols.fechaCompra && (
+                          <td className="cifra whitespace-nowrap px-3.5 py-2.5 text-[12px]">
+                            {u.fechaCompra ? (
+                              <div>
+                                <div className="font-medium text-slate-700 dark:text-slate-200">{String(u.fechaCompra).slice(0, 10)}</div>
+                                {u._diasStock !== null && <div className="text-[11px] text-slate-400">{u._diasStock} d en stock</div>}
+                              </div>
+                            ) : <span className="text-slate-300 dark:text-white/25">—</span>}
+                          </td>
+                        )}
+
+                        {cols.aro && (
+                          <td className="whitespace-nowrap px-3.5 py-2.5 text-[12.5px] text-slate-700 dark:text-slate-200">
+                            {u._aroTxt === "Sin dato" ? <span className="text-slate-300 dark:text-white/25">—</span> : u._aroTxt}
+                          </td>
+                        )}
+
+                        {cols.ventana && (
+                          <td className="whitespace-nowrap px-3.5 py-2.5 text-[12px] text-slate-700 dark:text-slate-200">
+                            {u.tipoVentana || <span className="text-slate-300 dark:text-white/25">—</span>}
+                          </td>
+                        )}
+
+                        {cols.condicion && (
+                          <td className="whitespace-nowrap px-3.5 py-2.5 text-[12px] text-slate-700 dark:text-slate-200">
+                            {u.condicionFisica || <span className="text-slate-300 dark:text-white/25">—</span>}
+                          </td>
+                        )}
+
+                        {cols.placa && (
+                          <td className="whitespace-nowrap px-3.5 py-2.5 text-[12px]">
+                            {u._placaEstado === "Con tarjeta/placa" ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                {u.placa || "Con tarjeta/placa"}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">Sin iniciar</span>
+                            )}
+                          </td>
+                        )}
+
+                        {cols.sku && (
+                          <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11.5px] text-slate-600 dark:text-slate-300">
+                            {u.sku || <span className="text-slate-300 dark:text-white/25">—</span>}
                           </td>
                         )}
 
@@ -925,13 +1017,28 @@ export default function InventarioCentral() {
                           </td>
                         )}
 
+                        {puedeEditarPrecio && cols.margen && (
+                          <td className="cifra whitespace-nowrap px-3.5 py-2.5 text-right text-[12px]">
+                            {u._costoTotal !== null ? (
+                              <div>
+                                <div className="text-slate-500 dark:text-slate-400">C: {formatoPrecio(u._costoTotal)}</div>
+                                {u._margen !== null && (
+                                  <div className={`font-bold ${u._margen >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-acento"}`}>
+                                    +{formatoPrecio(u._margen)}
+                                  </div>
+                                )}
+                              </div>
+                            ) : <span className="text-slate-300 dark:text-white/25">—</span>}
+                          </td>
+                        )}
+
                         <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
                             {gestiona && (
                               <button
                                 type="button"
-                                onClick={() => setUnidadDrawer(u)}
-                                title="Editar techo, color de techo, precio o foto"
+                                onClick={() => abrirDrawer(u, "techo")}
+                                title="Editar techo, equipamiento, fábrica o precio"
                                 className="inline-flex items-center gap-1 rounded-lg bg-marino px-2.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-marino-700 dark:bg-white dark:text-marino dark:hover:bg-slate-200"
                               >
                                 <IconEditar /> Editar
@@ -979,7 +1086,8 @@ export default function InventarioCentral() {
         fotosMapa={fotosMapa}
         gestiona={gestiona}
         puedeEditarPrecio={puedeEditarPrecio}
-        onClose={() => setUnidadDrawer(null)}
+        tabInicial={drawerState.tab}
+        onClose={cerrarDrawer}
         onGuardado={recargar}
         onAbrirFotos={(u) => setUnidadFotos(u)}
         onAbrirTraslado={(u) => setModal({ tipo: u.ubicacion ? "traslado" : "inicial", u })}
