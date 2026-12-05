@@ -62,7 +62,6 @@ export default function DashboardLayout() {
           <button className="grid h-9 w-9 place-items-center rounded-md hover:bg-white/10 lg:hidden" onClick={() => setOpen((o) => !o)} aria-label="Abrir menú">{open ? <IconClose /> : <IconMenu />}</button>
           <Link to="/admin"><img src="/images/logo-epsa.svg" alt="EPSA Motor" className="h-10 w-auto" /></Link>
           <span className="hidden border-l border-white/20 pl-3 text-[14px] text-white/60 sm:inline">Gestión comercial</span>
-          <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-200 ring-1 ring-amber-300/35">Preview UX · Staging</span>
         </div>
         <div className="flex items-center gap-2 text-[14px] sm:gap-3">
           <button onClick={toggle} aria-label="Cambiar tema" className="grid h-9 w-9 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white">{dark ? <IconSun /> : <IconMoon />}</button>
