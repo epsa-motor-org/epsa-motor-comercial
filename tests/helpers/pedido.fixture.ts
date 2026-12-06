@@ -9,9 +9,11 @@ export const MIGRACIONES_PEDIDO = [
     .filter(n => n !== 'supabase/migrations/20261117072549_hu006_errores_http_controlados.sql'),
   '202611150003_hu032_entrega_moto_vendida.sql','20261117072549_hu006_errores_http_controlados.sql',
   '202611190001_hu021_retorno_fisico.sql',MIGRACION_PEDIDO,'20261120031744_hu031_adelantos_y_continuidad.sql',
-  '202610090001_hu014_registro_lead_manual.sql','202610100001_hu014_modelo_publicado.sql','202611270001_hu016_avance_comercial.sql',
+  '202610090001_hu014_registro_lead_manual.sql','202610100001_hu014_modelo_publicado.sql',
+  '202610220001_hu015_asignacion_leads.sql','202610310001_hu015_responsable_sin_http_407.sql',
+  '202611270001_hu016_avance_comercial.sql',
   '202612040001_hu017_etapas_venta_color.sql','202612040002_hu017_cancelacion_correccion.sql',
-  '202612040003_hu017_pedido_efectivo.sql'
+  '202612040003_hu017_pedido_efectivo.sql','202612040004_hu018_proximo_contacto.sql'
 ];
 export const SQL_IDENTIDAD_PEDIDO = `CREATE SCHEMA auth; CREATE SCHEMA storage;
   CREATE TABLE auth.users(id uuid PRIMARY KEY);
@@ -38,12 +40,15 @@ export const SQL_DATOS_PEDIDO = `INSERT INTO auth.users(id) VALUES ${IDENTIDADES
   INSERT INTO cliente(nomcli,apepatcli,telcli) VALUES ('PRUEBA QA CODEX','Comprador','987654323');
   INSERT INTO ubicacion(nomubi,tipubi) VALUES ('Comas EPSA-TEST','Sede');
   INSERT INTO sede(codubi) SELECT codubi FROM ubicacion WHERE nomubi='Comas EPSA-TEST';`;
-export async function basePedido() {
+export async function basePedido(incluirHu018 = true) {
   const db = new PGlite();
   await db.exec('CREATE ROLE anon; CREATE ROLE authenticated;');
   await db.exec(SQL_IDENTIDAD_PEDIDO);
   await db.exec(readFileSync('tests/fixtures/esquema-base.sql','utf8'));
-  for (const n of MIGRACIONES_PEDIDO) await db.exec(readFileSync(`supabase/migrations/${n}`,'utf8'));
+  for (const n of MIGRACIONES_PEDIDO) {
+    if (!incluirHu018 && n === '202612040004_hu018_proximo_contacto.sql') continue;
+    await db.exec(readFileSync(`supabase/migrations/${n}`,'utf8'));
+  }
   await db.exec(SQL_DATOS_PEDIDO);
   return db;
 }

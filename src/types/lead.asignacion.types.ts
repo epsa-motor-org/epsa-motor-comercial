@@ -36,6 +36,8 @@ export interface LeadGestion {
   estlea: string;
   obslea: string | null;
   fecreglea: string;
+  proximoContacto: string | null;
+  versionProximoContacto: number;
   codusu: string | null;
   responsable: ResponsableLead | null;
 }
