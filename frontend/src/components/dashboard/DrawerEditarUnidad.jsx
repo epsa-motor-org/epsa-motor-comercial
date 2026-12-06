@@ -89,6 +89,7 @@ export default function DrawerEditarUnidad({
     estadoPlaca: "Sin iniciar",
     placa: "",
     precioUnidad: "",
+    precioTecho: "",
     costoCompra: "",
     costoEquipamiento: "",
   });
@@ -143,6 +144,7 @@ export default function DrawerEditarUnidad({
       estadoPlaca: unidad?.estadoPlaca || "Sin iniciar",
       placa: unidad?.placa || "",
       precioUnidad: strNum(unidad?.precioUnidad),
+      precioTecho: strNum(unidad?.precioTecho),
       costoCompra: strNum(unidad?.costoCompra),
       costoEquipamiento: strNum(unidad?.costoEquipamiento),
     };
@@ -244,8 +246,10 @@ export default function DrawerEditarUnidad({
   const principal = fotos[0] || null;
   const precioBaseModelo = unidad.precioModelo !== null && unidad.precioModelo !== undefined ? Number(unidad.precioModelo) : null;
 
-  // Cálculo en vivo de costo total y margen (solo Gerencia/Admin)
-  const precioEfectivo = form.precioUnidad !== "" ? Number(form.precioUnidad) : precioBaseModelo;
+  // Cálculo en vivo de Total armada (base + techo) y margen (solo Gerencia/Admin)
+  const precioBaseEfectivo = form.precioUnidad !== "" ? Number(form.precioUnidad) : precioBaseModelo;
+  const precioTechoNum = form.precioTecho !== "" ? Number(form.precioTecho) : 0;
+  const precioEfectivo = precioBaseEfectivo !== null ? precioBaseEfectivo + (Number.isFinite(precioTechoNum) ? precioTechoNum : 0) : null;
   const cCompra = form.costoCompra !== "" ? Number(form.costoCompra) : null;
   const cEquip = form.costoEquipamiento !== "" ? Number(form.costoEquipamiento) : null;
   const tieneAlgunCosto = cCompra !== null || cEquip !== null;
@@ -302,7 +306,8 @@ export default function DrawerEditarUnidad({
         placa: String(form.placa || "").trim().toUpperCase() || null,
       };
       if (puedeEditarPrecio) {
-        payloadFicha.precioUnidad = parseMonto(form.precioUnidad, "Precio");
+        payloadFicha.precioUnidad = parseMonto(form.precioUnidad, "Precio base");
+        payloadFicha.precioTecho = parseMonto(form.precioTecho, "Precio techo / equipamiento");
         payloadFicha.costoCompra = parseMonto(form.costoCompra, "Costo de compra");
         payloadFicha.costoEquipamiento = parseMonto(form.costoEquipamiento, "Costo de equipamiento");
       }
@@ -822,21 +827,46 @@ export default function DrawerEditarUnidad({
                   )}
                 </div>
 
-                <div>
-                  <label htmlFor="dr-precio" className="field-label">Precio de venta (S/)</label>
-                  <input
-                    id="dr-precio"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="999999.99"
-                    className="field-input cifra font-semibold"
-                    disabled={!puedeEditarPrecio || vendida || guardando}
-                    value={form.precioUnidad}
-                    onChange={(e) => setForm((p) => ({ ...p, precioUnidad: e.target.value }))}
-                    placeholder={precioBaseModelo !== null ? `Catálogo: ${fmtSoles(precioBaseModelo)}` : "Sin precio"}
-                  />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="dr-precio" className="field-label">Precio base moto (S/)</label>
+                    <input
+                      id="dr-precio"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="999999.99"
+                      className="field-input cifra font-semibold"
+                      disabled={!puedeEditarPrecio || vendida || guardando}
+                      value={form.precioUnidad}
+                      onChange={(e) => setForm((p) => ({ ...p, precioUnidad: e.target.value }))}
+                      placeholder={precioBaseModelo !== null ? `Catálogo: ${fmtSoles(precioBaseModelo)}` : "Precio base"}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="dr-precio-techo" className="field-label">Precio techo / armada (S/)</label>
+                    <input
+                      id="dr-precio-techo"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="999999.99"
+                      className="field-input cifra font-semibold"
+                      disabled={!puedeEditarPrecio || vendida || guardando}
+                      value={form.precioTecho}
+                      onChange={(e) => setForm((p) => ({ ...p, precioTecho: e.target.value }))}
+                      placeholder={sinTecho ? "0 (sin techo)" : "Ej: 4000"}
+                    />
+                  </div>
                 </div>
+                {precioEfectivo !== null && (
+                  <div className="flex items-center justify-between rounded-xl bg-marino/[0.04] px-3.5 py-2 text-[12.5px] dark:bg-white/[0.05]">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      Total venta {precioTechoNum > 0 ? "(armada con techo)" : "(base)"}
+                    </span>
+                    <b className="cifra text-[14px] font-extrabold text-marino dark:text-white">{fmtSoles(precioEfectivo)}</b>
+                  </div>
+                )}
 
                 {puedeEditarPrecio && (
                   <>
