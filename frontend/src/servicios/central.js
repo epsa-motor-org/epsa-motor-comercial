@@ -74,6 +74,8 @@ export function unidadDesdeApi(x = {}) {
     colorTecho: x.colorTecho ?? "",
     precioUnidad: x.precioUnidad ?? null,
     precioModelo: x.precioModelo ?? null,
+    precioBase: x.precioBase ?? x.precioUnidad ?? x.precioModelo ?? null,
+    precioTecho: x.precioTecho ?? null,
     precio: x.precio ?? null,
     anioFabricacion: x.anioFabricacion ?? null,
     anioModelo: x.anioModelo ?? null,

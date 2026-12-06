@@ -5,7 +5,8 @@ import type {
 } from '../types/venta.types';
 
 const CAMPOS_VENTA = [
-  'codcli', 'codlea', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad', 'adicionalTechoAcordado',
+  'codcli', 'codlea', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad',
+  'precioBaseAcordado', 'adicionalTechoAcordado',
   'descuento', 'motivoDescuento', 'codusuAutorizadorDescuento', 'confirmacionTelefonicaRecibida',
   'codsedEntregaPrevista', 'pagos', 'techo', 'comprobanteExterno', 'observacion'
 ] as const;
@@ -82,7 +83,7 @@ function validarTecho(valor: unknown): TechoVentaRequest | null {
   return { decision: datos.decision as 'Por definir' | 'Sin techo' };
 }
 
-export function validarPagosVenta(valor: unknown): PagoVentaInput[] {
+export function validarPagosVenta(valor: unknown, esGerencia = false): PagoVentaInput[] {
   if (valor === undefined) return [];
   if (!Array.isArray(valor)) throw new ErrorHttp(400, 'pagos debe ser una lista');
   return valor.map((pagoDesconocido, indice) => {
@@ -91,27 +92,33 @@ export function validarPagosVenta(valor: unknown): PagoVentaInput[] {
     if (extra) throw new ErrorHttp(400, `Campo no permitido en pagos[${indice}]: ${extra}`);
     const monto = validarImporte(pago.monto, `pagos[${indice}].monto`);
     const fecpag = fecha(pago.fecha, `pagos[${indice}].fecha`);
-    if (pago.medioPago !== 'Efectivo' && pago.medioPago !== 'Transferencia' && pago.medioPago !== 'Depósito')
-      throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo, Transferencia o Depósito');
+    if (pago.medioPago !== 'Efectivo' && pago.medioPago !== 'Transferencia'
+      && pago.medioPago !== 'Depósito' && pago.medioPago !== 'Yape / Plin')
+      throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo, Transferencia, Depósito o Yape / Plin');
     if (typeof pago.ingresoConfirmado !== 'boolean')
       throw new ErrorHttp(400, `pagos[${indice}].ingresoConfirmado debe ser booleano`);
     if (!pago.ingresoConfirmado) throw new ErrorHttp(422, 'Confirma el ingreso antes de registrar el pago');
     const referencia = texto(pago.referencia, `pagos[${indice}].referencia`, 200);
     const rutaEvidencia = texto(pago.rutaEvidencia, `pagos[${indice}].rutaEvidencia`, 2048);
     const observacion = texto(pago.observacion, `pagos[${indice}].observacion`, 2000);
-    if (pago.medioPago === 'Transferencia' || pago.medioPago === 'Depósito') {
-      if (!referencia || !rutaEvidencia)
-        throw new ErrorHttp(422, 'Transferencia o Depósito requiere referencia y evidencia guardada');
-      if (typeof pago.codusuConfirmador !== 'number' || !Number.isSafeInteger(pago.codusuConfirmador)
-        || pago.codusuConfirmador <= 0)
-        throw new ErrorHttp(422, 'Transferencia o Depósito requiere un gerente confirmador válido');
+    if (pago.medioPago === 'Transferencia' || pago.medioPago === 'Depósito' || pago.medioPago === 'Yape / Plin') {
+      if (!esGerencia && (!referencia || !rutaEvidencia))
+        throw new ErrorHttp(422, 'Transferencia, Depósito o Yape / Plin requiere referencia y evidencia guardada');
+      let codusuConfirmador: number | null = null;
+      if (pago.codusuConfirmador !== undefined && pago.codusuConfirmador !== null) {
+        if (typeof pago.codusuConfirmador !== 'number' || !Number.isSafeInteger(pago.codusuConfirmador)
+          || pago.codusuConfirmador <= 0)
+          throw new ErrorHttp(422, 'Confirmador de pago inválido');
+        codusuConfirmador = pago.codusuConfirmador;
+      } else if (!esGerencia) {
+        throw new ErrorHttp(422, 'Transferencia, Depósito o Yape / Plin requiere un gerente confirmador válido');
+      }
       return {
         monto, fecha: fecpag, medioPago: pago.medioPago, referencia, rutaEvidencia,
-        observacion, ingresoConfirmado: true,
-        codusuConfirmador: pago.codusuConfirmador
+        observacion, ingresoConfirmado: true, codusuConfirmador
       };
     }
-    if (!observacion) throw new ErrorHttp(422, 'El efectivo requiere una observación de recepción');
+    if (!esGerencia && !observacion) throw new ErrorHttp(422, 'El efectivo requiere una observación de recepción');
     if (referencia || rutaEvidencia || (pago.codusuConfirmador !== undefined && pago.codusuConfirmador !== null))
       throw new ErrorHttp(422, 'El efectivo no requiere referencia, voucher ni confirmador separado');
     return { monto, fecha: fecpag, medioPago: 'Efectivo', referencia: null,
@@ -149,7 +156,7 @@ export function obtenerClaveIdempotenciaVenta(rawHeaders: readonly string[]): st
   return validarClaveIdempotencia(valores[0]);
 }
 
-export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown): CrearVentaInput {
+export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown, esGerencia = false): CrearVentaInput {
   const datos = objeto(body, 'El cuerpo');
   const extra = Object.keys(datos).find(campo => !CAMPOS_VENTA.includes(campo as typeof CAMPOS_VENTA[number]));
   if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
@@ -158,6 +165,8 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
   const comprobante = validarComprobante(datos.comprobanteExterno);
   const obsven = texto(datos.observacion, 'observacion', 2000);
   const techo = validarTecho(datos.techo);
+  const precioBaseAcordado = datos.precioBaseAcordado === undefined || datos.precioBaseAcordado === null
+    ? null : validarImporte(datos.precioBaseAcordado, 'precioBaseAcordado');
   const adicionalTechoAcordado = datos.adicionalTechoAcordado === undefined || datos.adicionalTechoAcordado === null
     ? null : validarAdicionalTecho(datos.adicionalTechoAcordado, 'adicionalTechoAcordado');
   const descuento = datos.descuento === undefined ? 0 : validarDescuento(datos.descuento);
@@ -187,13 +196,14 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
     p_codsedatencion: idPositivo(datos.codsedAtencion, 'codsedAtencion'),
     p_fecven: fecha(datos.fechaVenta, 'fechaVenta'),
     p_modcomven: datos.modalidad as ModalidadVenta,
+    p_prebaseacordado: precioBaseAcordado,
     p_adicionalacordado: adicionalTechoAcordado,
     p_descuento: descuento,
     p_motivodescuento: motivoDescuento,
     p_codusuautorizadesc: codusuAutorizadorDescuento,
     p_conftelefonicadesc: confirmacionTelefonicaRecibida,
     p_codsedentregaprevista: entrega,
-    p_pagos: validarPagosVenta(datos.pagos),
+    p_pagos: validarPagosVenta(datos.pagos, esGerencia),
     p_techo: techo,
     p_refcompven: comprobante?.referencia ?? null,
     p_feccompven: comprobante?.fecha ?? null,
@@ -316,4 +326,32 @@ export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
     limpio.observacion = texto(datos.observacion, 'observacion', 500);
   }
   return { codven: id, datos: limpio };
+}
+
+const CAMPOS_COMPLETAR_CLIENTE = ['codtdo', 'numeroDocumento', 'correo', 'direccion'] as const;
+
+export function validarCompletarClienteVenta(codcli: unknown, body: unknown) {
+  const id = validarIdCompra(codcli, 'codcli');
+  const datos = objeto(body, 'El cuerpo');
+  const claves = Object.keys(datos);
+  if (!claves.length) throw new ErrorHttp(400, 'Envía al menos un campo para actualizar');
+  const extra = claves.find(campo => !CAMPOS_COMPLETAR_CLIENTE.includes(campo as typeof CAMPOS_COMPLETAR_CLIENTE[number]));
+  if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
+  const limpio: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(datos, 'codtdo')) {
+    const v = datos.codtdo;
+    limpio.codtdo = v === null || v === '' ? null : idPositivo(typeof v === 'string' ? Number(v) : v, 'codtdo');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'numeroDocumento')) {
+    limpio.numeroDocumento = texto(datos.numeroDocumento, 'numeroDocumento', 20);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'correo')) {
+    const v = texto(datos.correo, 'correo', 120);
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new ErrorHttp(400, 'Correo electrónico inválido');
+    limpio.correo = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'direccion')) {
+    limpio.direccion = texto(datos.direccion, 'direccion', 200);
+  }
+  return { codcli: id, datos: limpio };
 }

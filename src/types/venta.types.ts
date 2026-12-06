@@ -44,7 +44,8 @@ export interface CrearVentaRequest {
   codsedAtencion: number;
   fechaVenta: string;
   modalidad: ModalidadVenta;
-  /** El precio base se obtiene en PostgreSQL desde modelo.premod. */
+  /** Precio base acordado editable (si se omite, PostgreSQL toma modelo.premod). */
+  precioBaseAcordado?: number | null;
   adicionalTechoAcordado?: number;
   descuento?: number;
   motivoDescuento?: string;
@@ -77,6 +78,7 @@ export interface CrearVentaInput {
   p_fecven: string;
   p_modcomven: ModalidadVenta;
   p_adicionalacordado: number | null;
+  p_prebaseacordado: number | null;
   p_descuento: number;
   p_motivodescuento: string | null;
   p_codusuautorizadesc: string | null;
@@ -327,5 +329,10 @@ export interface MotoVendidaItem {
 
 export interface ActualizarClienteVentaInput {
   codven: string;
+  datos: Record<string, unknown>;
+}
+
+export interface CompletarClienteVentaInput {
+  codcli: string;
   datos: Record<string, unknown>;
 }
