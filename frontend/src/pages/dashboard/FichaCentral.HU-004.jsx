@@ -355,6 +355,7 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
   const tipos = cat ? TIPOS_TECHO.map((n) => cat.tipos.find((x) => x.nomtte === n)).filter(Boolean) : [];
   if (cat) cat.tipos.forEach((x) => { if (!tipos.some((y) => y.codtte === x.codtte)) tipos.push(x); });
   const elegido = cat?.tipos.find((x) => x.nomtte === f.techo);
+  const sinTecho = !elegido || elegido.nomtte === "Sin techo";
   const requiere = Boolean(elegido?.reqprotte);
   const comp = !ventaCancelada ? unidad.techoComercial : null;
   const vendidaPorDefinir = !ventaCancelada && unidad.comercial === "Vendida" && comp?.decision === "Por definir";
@@ -366,7 +367,7 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
     if (comp.decision === "Con techo") return comp.codtte ? String(x.codtte) === String(comp.codtte) : x.nomtte === comp.nombre;
     return true;
   };
-  const cambio = inicial && (f.techo !== inicial.techo || (requiere ? f.proveedor : "") !== inicial.proveedor || (requiere ? limpiar(f.detalle) : "") !== limpiar(inicial.detalle));
+  const cambio = inicial && (f.techo !== inicial.techo || (!sinTecho ? f.proveedor : "") !== inicial.proveedor || (!sinTecho ? limpiar(f.detalle) : "") !== limpiar(inicial.detalle));
   const difAcordado = comp && inicial && comp.decision !== "Por definir" && (
     (comp.decision === "Sin techo" && inicial.techo && inicial.techo !== "Sin techo") ? `Techo físico (${inicial.techo}) difiere del acordado (sin techo).`
       : (comp.decision === "Con techo" && comp.nombre && inicial.techo && inicial.techo !== comp.nombre) ? `Techo físico (${inicial.techo}) difiere del acordado (${comp.nombre}).` : ""
@@ -376,9 +377,9 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
     e.preventDefault();
     const x = {};
     if (!elegido) x.techo = "Elige el tipo de techo.";
-    const prov = requiere ? cat.proveedores.find((pp) => pp.nompro === f.proveedor) : null;
-    if (requiere && !prov) x.proveedor = "Elige el proveedor.";
-    const det = requiere ? limpiar(f.detalle) : "";
+    const prov = !sinTecho && f.proveedor ? cat.proveedores.find((pp) => pp.nompro === f.proveedor) : null;
+    if (requiere && !prov) x.proveedor = "Elige la marca o proveedor de techo.";
+    const det = !sinTecho ? limpiar(f.detalle) : "";
     if (det && [...det].length > MAX_DETALLE_TECHO) x.detalle = `Máximo ${MAX_DETALLE_TECHO} caracteres.`;
     setErr(x); if (Object.keys(x).length) return;
     if (!(await confirmar({ titulo: "Guardar techo", texto: `¿Guardar «${elegido.nomtte}»${prov ? ` (${prov.nompro})` : ""}?`, boton: "Guardar" }))) return;
@@ -417,18 +418,18 @@ function ConfigTecho({ unidad, gestiona, onGuardado, ventaCancelada = null }) {
                   data-bloqueado={permitido(x) ? undefined : "si"}
                   className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13.5px] font-semibold transition ${permitido(x) ? "cursor-pointer" : "cursor-not-allowed opacity-45"} ${f.techo === x.nomtte ? "border-marino bg-marino-50/70 text-marino dark:border-white/50 dark:bg-white/10 dark:text-white" : "border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-slate-300"}`}
                 >
-                  <input type="radio" name="techo-central" className="h-3.5 w-3.5 accent-[#0e2c52]" checked={f.techo === x.nomtte} disabled={!permitido(x)} onChange={() => setF({ ...f, techo: x.nomtte, proveedor: x.reqprotte ? f.proveedor : "", detalle: x.reqprotte ? f.detalle : "" })} />
+                  <input type="radio" name="techo-central" className="h-3.5 w-3.5 accent-[#0e2c52]" checked={f.techo === x.nomtte} disabled={!permitido(x)} onChange={() => setF({ ...f, techo: x.nomtte, proveedor: x.nomtte === "Sin techo" ? "" : f.proveedor, detalle: x.nomtte === "Sin techo" ? "" : f.detalle })} />
                   <span>{x.nomtte}</span>
                 </label>
               ))}
             </div>
             {err.techo && <p className="mt-1 text-[12px] font-medium text-acento">{err.techo}</p>}
           </fieldset>
-          {requiere && (
+          {!sinTecho && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Campo etiqueta="Proveedor" error={err.proveedor}>
+              <Campo etiqueta={requiere ? "Marca / proveedor *" : "Marca / proveedor (opcional)"} error={err.proveedor}>
                 <select className="field-input" value={f.proveedor} onChange={(e) => setF({ ...f, proveedor: e.target.value })}>
-                  <option value="">Seleccionar</option>
+                  <option value="">{requiere ? "Seleccionar" : "Sin especificar"}</option>
                   {cat.proveedores.map((pp) => <option key={pp.codpro}>{pp.nompro}</option>)}
                 </select>
               </Campo>
