@@ -190,7 +190,7 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
             )}
             {(form.celular || item.cliente?.celular) && (
               <a
-                href={`tel:${(form.celular || item.cliente?.celular).replace(/\s+/g, "")}`}
+                href={`tel:${String(form.celular || item.cliente?.celular || "").replace(/\s+/g, "")}`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-semibold text-marino transition hover:bg-slate-50 dark:border-white/15 dark:text-white dark:hover:bg-white/5"
               >
                 Llamar
