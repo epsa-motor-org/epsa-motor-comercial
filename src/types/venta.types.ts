@@ -282,6 +282,9 @@ export interface MotoVendidaItem {
     celular: string | null;
     correo: string | null;
     direccion: string | null;
+    departamento: string | null;
+    provincia: string | null;
+    distrito: string | null;
   };
   unidad: {
     coduni: string;

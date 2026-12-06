@@ -274,7 +274,8 @@ export function validarGuardarComprobanteVenta(codven: unknown, body: unknown) {
 
 const CAMPOS_CLIENTE_VENTA = [
   'nombres', 'apellidoPaterno', 'apellidoMaterno', 'codtdo', 'numeroDocumento',
-  'celular', 'correo', 'direccion', 'estadoPlaca', 'placa', 'observacion'
+  'celular', 'correo', 'direccion', 'departamento', 'provincia', 'distrito',
+  'estadoPlaca', 'placa', 'observacion'
 ] as const;
 
 export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
@@ -298,7 +299,8 @@ export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
     limpio.apellidoMaterno = texto(datos.apellidoMaterno, 'apellidoMaterno', 100);
   }
   if (Object.prototype.hasOwnProperty.call(datos, 'codtdo')) {
-    limpio.codtdo = datos.codtdo === null || datos.codtdo === '' ? null : idPositivo(datos.codtdo, 'codtdo');
+    const v = datos.codtdo;
+    limpio.codtdo = v === null || v === '' ? null : idPositivo(typeof v === 'string' ? Number(v) : v, 'codtdo');
   }
   if (Object.prototype.hasOwnProperty.call(datos, 'numeroDocumento')) {
     limpio.numeroDocumento = texto(datos.numeroDocumento, 'numeroDocumento', 20);
@@ -314,6 +316,15 @@ export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
   if (Object.prototype.hasOwnProperty.call(datos, 'direccion')) {
     limpio.direccion = texto(datos.direccion, 'direccion', 200);
   }
+  if (Object.prototype.hasOwnProperty.call(datos, 'departamento')) {
+    limpio.departamento = texto(datos.departamento, 'departamento', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'provincia')) {
+    limpio.provincia = texto(datos.provincia, 'provincia', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'distrito')) {
+    limpio.distrito = texto(datos.distrito, 'distrito', 80);
+  }
   if (Object.prototype.hasOwnProperty.call(datos, 'estadoPlaca')) {
     const v = texto(datos.estadoPlaca, 'estadoPlaca', 30) ?? 'Sin iniciar';
     if (!['Sin iniciar', 'Con tarjeta/placa'].includes(v)) throw new ErrorHttp(400, 'estadoPlaca inválido');
@@ -328,7 +339,9 @@ export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
   return { codven: id, datos: limpio };
 }
 
-const CAMPOS_COMPLETAR_CLIENTE = ['codtdo', 'numeroDocumento', 'correo', 'direccion'] as const;
+const CAMPOS_COMPLETAR_CLIENTE = [
+  'codtdo', 'numeroDocumento', 'correo', 'direccion', 'departamento', 'provincia', 'distrito'
+] as const;
 
 export function validarCompletarClienteVenta(codcli: unknown, body: unknown) {
   const id = validarIdCompra(codcli, 'codcli');
@@ -352,6 +365,15 @@ export function validarCompletarClienteVenta(codcli: unknown, body: unknown) {
   }
   if (Object.prototype.hasOwnProperty.call(datos, 'direccion')) {
     limpio.direccion = texto(datos.direccion, 'direccion', 200);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'departamento')) {
+    limpio.departamento = texto(datos.departamento, 'departamento', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'provincia')) {
+    limpio.provincia = texto(datos.provincia, 'provincia', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'distrito')) {
+    limpio.distrito = texto(datos.distrito, 'distrito', 80);
   }
   return { codcli: id, datos: limpio };
 }

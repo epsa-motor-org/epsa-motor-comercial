@@ -14,6 +14,7 @@ import SeccionPendiente from "../../components/dashboard/SeccionPendiente";
 import VenderMotoCentral from "../../components/dashboard/VenderCentral";
 import DrawerMotoVendida from "../../components/dashboard/DrawerMotoVendida";
 import ElegirMotoVentaModal from "../../components/dashboard/ElegirMotoVentaModal";
+import { formatoUbigeo } from "../../components/dashboard/SelectorUbigeoPeru";
 
 const POR_PAGINA = 25;
 const CLAVE_COLUMNAS = "epsa-cols-motos-vendidas-v1";
@@ -25,6 +26,7 @@ const COLUMNAS_BASE = [
   { id: "apellidos", label: "Apellidos", def: true },
   { id: "celular", label: "Celular / WhatsApp", def: true },
   { id: "documento", label: "Documento (DNI/RUC)", def: false },
+  { id: "ubigeo", label: "Ubigeo (Dep./Prov./Dist.)", def: false },
   { id: "correo", label: "Correo", def: false },
   { id: "direccion", label: "Dirección", def: false },
   { id: "color", label: "Color moto", def: true },
@@ -45,6 +47,7 @@ const FILTROS_VACIOS = {
   segmento: "vigentes",
   modelo: "",
   color: "",
+  departamento: "",
   placa: "",
   pago: "",
   entrega: "",
@@ -162,7 +165,7 @@ function exportarCsv(filas) {
   };
   const cabeceras = [
     "N° Venta", "Fecha venta", "Estado", "Nombres", "Apellido paterno", "Apellido materno",
-    "Tipo doc.", "N° documento", "Celular", "Correo", "Dirección",
+    "Tipo doc.", "N° documento", "Celular", "Correo", "Departamento", "Provincia", "Distrito", "Dirección",
     "Modelo", "Color moto", "Motor", "Chasis", "Año fab.", "Año mod.", "Estado placa", "Placa",
     "Tipo techo", "Marca techo", "Color techo", "Equipamiento",
     "Modalidad", "Total (S/)", "Recibido (S/)", "Saldo (S/)",
@@ -179,7 +182,7 @@ function exportarCsv(filas) {
     const margen = tieneCostos && v.estadoVenta !== "Cancelada" ? (Number(m.totalVenta || 0) - Number(costoTotal)).toFixed(2) : "";
     lineas.push([
       v.codven, v.fechaVenta, v.estadoVenta, c.nombres, c.apellidoPaterno, c.apellidoMaterno,
-      c.tipoDocumento, c.numeroDocumento, c.celular, c.correo, c.direccion,
+      c.tipoDocumento, c.numeroDocumento, c.celular, c.correo, c.departamento, c.provincia, c.distrito, c.direccion,
       u.modelo, u.colorMoto, u.motor, u.chasis, u.anioFabricacion, u.anioModelo, u.estadoPlaca, u.placa,
       u.tipoTecho, u.marcaTecho, u.colorTecho, resumenEquip(u).join(" / "),
       v.modalidad, m.totalVenta, m.totalRecibido, m.saldo,
@@ -234,6 +237,7 @@ export default function MotosVendidas() {
     return {
       modelos: uniq(raw.map((r) => r.unidad?.modelo)),
       colores: uniq(raw.map((r) => r.unidad?.colorMoto)),
+      departamentos: uniq(raw.map((r) => r.cliente?.departamento)),
       vendedores: uniq(raw.map((r) => r.vendedor)),
       sedes: uniq(raw.map((r) => r.sede)),
     };
@@ -251,6 +255,7 @@ export default function MotosVendidas() {
 
       if (filtros.modelo && v.unidad?.modelo !== filtros.modelo) return false;
       if (filtros.color && v.unidad?.colorMoto !== filtros.color) return false;
+      if (filtros.departamento && v.cliente?.departamento !== filtros.departamento) return false;
       if (filtros.placa === "Con placa" && !v.unidad?.placa) return false;
       if (filtros.placa === "Sin placa" && Boolean(v.unidad?.placa)) return false;
       if (filtros.pago === "Pagada" && (cancelada || Number(v.montos?.saldo || 0) > 0)) return false;
@@ -266,6 +271,7 @@ export default function MotosVendidas() {
           v.codven, v.comprobante, v.vendedor, v.sede,
           v.cliente?.nombres, v.cliente?.apellidoPaterno, v.cliente?.apellidoMaterno,
           v.cliente?.numeroDocumento, v.cliente?.celular, v.cliente?.correo, v.cliente?.direccion,
+          v.cliente?.departamento, v.cliente?.provincia, v.cliente?.distrito,
           v.unidad?.modelo, v.unidad?.colorMoto, v.unidad?.motor, v.unidad?.chasis, v.unidad?.placa,
           v.unidad?.tipoTecho, v.unidad?.marcaTecho, v.unidad?.colorTecho,
         ].filter(Boolean).join(" ").toLowerCase();
@@ -312,7 +318,7 @@ export default function MotosVendidas() {
   const visibles = filtradas.slice((pagActual - 1) * POR_PAGINA, pagActual * POR_PAGINA);
 
   const hayFiltros = Boolean(
-    filtros.q || filtros.modelo || filtros.color || filtros.placa || filtros.pago || filtros.entrega || filtros.vendedor || filtros.sede || filtros.segmento !== "vigentes"
+    filtros.q || filtros.modelo || filtros.color || filtros.departamento || filtros.placa || filtros.pago || filtros.entrega || filtros.vendedor || filtros.sede || filtros.segmento !== "vigentes"
   );
 
   if (sinApi(consulta)) return <SeccionPendiente titulo="Motos vendidas" />;
@@ -488,6 +494,11 @@ export default function MotosVendidas() {
                   {cols.apellidos && <th className="px-3 py-3 text-[11.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Apellidos</th>}
                   {cols.celular && <th className="px-3 py-3 text-[11.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Celular</th>}
                   {cols.documento && <th className="px-3 py-3 text-[11.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Documento</th>}
+                  {cols.ubigeo && (
+                    <th className="px-3 py-3">
+                      <CabeceraFiltro titulo="Ubigeo" id="departamento" abierto={filtroAbierto} setAbierto={setFiltroAbierto} valor={filtros.departamento} opciones={opciones.departamentos} onCambiar={(v) => setF("departamento", v)} />
+                    </th>
+                  )}
                   {cols.correo && <th className="px-3 py-3 text-[11.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Correo</th>}
                   {cols.direccion && <th className="px-3 py-3 text-[11.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Dirección</th>}
                   {cols.color && (
@@ -598,6 +609,18 @@ export default function MotosVendidas() {
                         <td className="whitespace-nowrap px-3 py-3 text-[12.5px]">
                           {c.numeroDocumento ? (
                             <><span className="text-[11px] text-slate-400">{c.tipoDocumento || "Doc."} </span><span className="font-mono font-semibold">{c.numeroDocumento}</span></>
+                          ) : <span className="text-slate-400">—</span>}
+                        </td>
+                      )}
+                      {cols.ubigeo && (
+                        <td className="max-w-[200px] truncate px-3 py-3 text-[12px] text-slate-600 dark:text-slate-300" title={formatoUbigeo(c)}>
+                          {c.distrito || c.provincia || c.departamento ? (
+                            <>
+                              <p className="font-medium text-marino dark:text-white">{c.distrito || c.provincia || c.departamento}</p>
+                              {(c.provincia || c.departamento) && (
+                                <p className="text-[11px] text-slate-400">{[c.provincia, c.departamento].filter(Boolean).join(" · ")}</p>
+                              )}
+                            </>
                           ) : <span className="text-slate-400">—</span>}
                         </td>
                       )}
