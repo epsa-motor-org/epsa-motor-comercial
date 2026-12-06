@@ -55,7 +55,7 @@ export default function VentasCentral() {
       <AvisoConexion consulta={consulta} que="las ventas" />
 
       <FilterBar hayFiltro={Boolean(texto)} onLimpiar={() => setTexto("")}>
-        <SearchInput id="ven-buscar" value={texto} maxLength={V.MAX_BUSQUEDA_VENTAS} onChange={setTexto} placeholder="Buscar comprador, celular, motor, chasis o comprobante…" className="min-w-[240px] flex-1" data-buscar-ventas />
+        <SearchInput id="ven-buscar" value={texto} maxLength={V.MAX_BUSQUEDA_VENTAS} onChange={setTexto} placeholder="Buscar comprador, celular, motor o chasis…" className="min-w-[240px] flex-1" data-buscar-ventas />
         {d && <span className="cifra px-2 text-[12.5px] font-medium text-slate-400" data-total-ventas={d.total}>{d.total} venta{d.total === 1 ? "" : "s"}</span>}
         <BarraActualizacion consulta={consulta} />
       </FilterBar>
@@ -63,13 +63,13 @@ export default function VentasCentral() {
       {consulta.error && !d && <Aviso tipo="error">No se pudieron cargar las ventas: {mensajeError(consulta.error)}</Aviso>}
       {!d && !consulta.error && <p className="text-[13.5px] text-slate-500">Cargando las ventas…</p>}
       {d && (lista.length === 0 ? (
-        <Vacio titulo={q ? "No hay ventas con esa búsqueda" : "Todavía no hay ventas registradas"} texto={q ? "Busca por nombre o celular del comprador, motor, chasis o número de comprobante." : "Registra una venta con «Registrar venta» o desde la ficha de una moto libre o separada."} />
+        <Vacio titulo={q ? "No hay ventas con esa búsqueda" : "Todavía no hay ventas registradas"} texto={q ? "Busca por nombre o celular del comprador, motor o chasis." : "Registra una venta con «Registrar venta» o desde la ficha de una moto libre o separada."} />
       ) : (
         <>
           <Tabla columnas={["Fecha", "Comprador", "Moto", "Total", "Recibido y saldo", "Responsable", ""]}>
             {lista.map((v) => { const cancelada = v.estado === "Cancelada"; return (
               <tr key={v.codven} className={`align-top ${cancelada ? "bg-slate-50/70 text-slate-500 dark:bg-white/[0.03]" : ""}`} data-venta-fila={v.codven} data-coduni={v.unidad?.coduni} data-estado={v.estado}>
-                <td className="px-4 py-3 text-slate-500"><span className="whitespace-nowrap">{fechaCorta(v.fecha)}</span><span className="block text-[12px]">{v.modalidad}</span><span className="block text-[12px] text-slate-400">{v.comprobanteExterno ? v.comprobanteExterno.referencia : "Sin comprobante"}</span></td>
+                <td className="px-4 py-3 text-slate-500"><span className="whitespace-nowrap">{fechaCorta(v.fecha)}</span><span className="block text-[12px]">{v.modalidad}</span></td>
                 <td className="px-4 py-3"><p className="font-semibold text-marino dark:text-white">{v.comprador?.nombre || "Sin dato"}</p>{v.estado && v.estado !== "Registrada" && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${cancelada ? "bg-red-50 text-acento dark:bg-red-500/10 dark:text-red-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`} data-estado-venta={v.estado}>{cancelada ? "Venta cancelada" : v.estado}</span>}{v.comprador?.celular && <p className="cifra text-[12.5px] text-slate-400">{v.comprador.celular}</p>}</td>
                 <td className="px-4 py-3">{v.modelo?.nombre}<span className="block text-[12px] text-slate-400 [overflow-wrap:anywhere]">Motor {v.unidad?.motor}</span><span className="block text-[12px] text-slate-400 [overflow-wrap:anywhere]">Chasis {v.unidad?.chasis}</span></td>
                 <td className="px-4 py-3" data-total={v.total} data-techo={v.techo?.decision}>

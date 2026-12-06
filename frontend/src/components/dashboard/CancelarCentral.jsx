@@ -46,7 +46,7 @@ function DineroOperacion({ tipo, op }) {
       {adelanto > 0 && <Dato k="Adelanto de la separación" data="adelanto"><span className="cifra">{S.soles(adelanto)}</span></Dato>}
       <Dato k="Pagos" data="pagos">{op.pagos?.length ? <><span className="cifra">{S.soles(pagos)}</span>{` en ${op.pagos.length} pago${op.pagos.length === 1 ? "" : "s"}`}</> : "Ninguno"}</Dato>
       <Dato k="Total recibido" data="recibido"><span className="cifra" data-recibido={op.totalRecibido}>{S.soles(op.totalRecibido)}</span></Dato>
-      <Dato k="Comprobante">{op.comprobanteExterno ? `${op.comprobanteExterno.referencia}: se conserva, no se anula` : "Sin comprobante registrado"}</Dato>
+      {op.comprobanteExterno && <Dato k="Comprobante">{`${op.comprobanteExterno.referencia}: se conserva, no se anula`}</Dato>}
     </dl>
   );
 }
