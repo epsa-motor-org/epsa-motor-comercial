@@ -4,7 +4,12 @@
 // otra: sus pagos, adelanto, evidencias, importes y comprobante siguen en ella. Antes de confirmar se revisa el antes y
 // el después; queda un evento con el motivo, quién y cuándo. La moto anterior vuelve a quedar libre si no tiene otro
 // compromiso. Si la red falla, se revisa el historial de la venta antes de decir nada.
+// HU-017 (vínculo con el interesado): si la venta está vinculada a un interesado y cambia el comprador, se decide de
+// forma explícita qué pasa con ese vínculo (mantenerlo, pasarlo al interesado elegido o quitarlo); el servidor lo exige
+// (PT740). Si la moto nueva no es la que pidió el interesado, se confirma que el cliente la decidió.
 import { useEffect, useRef, useState } from "react";
+import { seguimientoListarApi } from "../../lib/api";
+import * as H from "../../lib/hu017";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
 import { inventarioApi, sinRespuesta, useConsultaCentral, useIntento } from "../../servicios/central";
@@ -20,6 +25,7 @@ import { fechaLarga } from "../../lib/validar";
 import { BuscarInteresado, Opcion } from "./SepararCentral";
 import { trasladoDe } from "../../servicios/inventarioCentral";
 
+const ETAPA_LEAD = { Convertido: "Venta concretada", Cerrado: "Cerrado sin venta" };
 const COMPRADOR_VACIO = { nombres: "", apellidoPaterno: "", apellidoMaterno: "", telefono: "" };
 const FIRMA_COMPRADOR = (c) => JSON.stringify([S.limpio(c.nombres), S.limpio(c.apellidoPaterno), S.limpio(c.apellidoMaterno), c.telefono]);
 const NO_CONFIRMADO = "No se pudo confirmar si la corrección se guardó porque falló la conexión. Vuelve a pulsar «Confirmar corrección»: este mismo envío no se registrará dos veces.";
@@ -54,6 +60,9 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
   const [coduni, setCoduni] = useState(""); const [qMoto, setQMoto] = useState("");
   const [otra, setOtra] = useState(null); // venta B del intercambio: { item, preview }
   const [motivo, setMotivo] = useState("");
+  // HU-017: decisión sobre el interesado vinculado (mantener | otro | quitar) y confirmación de cambio de preferencia
+  const [vinculo, setVinculo] = useState(""); const [prefOk, setPrefOk] = useState(false);
+  const [leadsDetalle, setLeadsDetalle] = useState(null);
   const [paso, setPaso] = useState("form"); // form | revision
   const [intentado, setIntentado] = useState(false);
   const [err, setErr] = useState({}); const [enviando, setEnviando] = useState(""); const [bloqueada, setBloqueada] = useState(false);
@@ -81,6 +90,30 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
   const elegida = motos.find((m) => String(m.unidad.coduni) === String(coduni)) || null;
   const largoMotivo = C.normalizar(motivo).length;
 
+  // HU-017: vínculo con el interesado. La vista previa trae lead: { codlea, etapa } | null
+  const leadActual = p?.lead?.codlea ? p.lead : null;
+  const leadElegido = desdeLead?.codlead && String(desdeLead.codlead) !== String(leadActual?.codlea || "") ? desdeLead : null;
+  const decideVinculo = cambiaComprador && Boolean(leadActual || leadElegido);
+  const vinculoEfectivo = decideVinculo ? vinculo || (leadActual ? "" : "ninguno") : "";
+  // Interesado con el que queda la venta (para comparar la moto con lo que pidió)
+  const codleaFinal = !cambiaComprador ? leadActual?.codlea
+    : vinculoEfectivo === "mantener" ? leadActual?.codlea : vinculoEfectivo === "otro" ? leadElegido?.codlead : null;
+  const leadFinal = codleaFinal && leadsDetalle ? leadsDetalle.find((l) => String(l.codlea) === String(codleaFinal)) || null : null;
+  const diferencias = cambiaMoto && elegida?.ok && leadFinal ? H.diferenciasPreferencia(leadFinal, elegida.unidad) : [];
+  useEffect(() => {
+    if (!codleaFinal || !cambiaMoto || leadsDetalle) return undefined;
+    let vivo = true;
+    seguimientoListarApi().then((d) => { if (vivo) setLeadsDetalle(Array.isArray(d) ? d : []); }).catch(() => { if (vivo) setLeadsDetalle([]); });
+    return () => { vivo = false; };
+  }, [codleaFinal, cambiaMoto]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cuerpoVinculo = () => {
+    if (!decideVinculo) return {};
+    if (vinculoEfectivo === "mantener") return { codleaNuevo: Number(leadActual.codlea) };
+    if (vinculoEfectivo === "otro") return { codleaNuevo: Number(leadElegido.codlead) };
+    if (vinculoEfectivo === "quitar") return { codleaNuevo: null };
+    return {};
+  };
+
   // Intercambio: cada venta queda con la moto de la otra
   const pB = otra?.preview?.venta;
   const motoDe = (cod) => unidades?.find((u) => String(u.coduni) === String(cod)) || null;
@@ -98,10 +131,12 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
     if (cambiaComprador) {
       if (bloqueoComprador) e.que = "Esta venta ya tiene dinero recibido o comprobante: cambiar su comprador solo lo confirma el gerente.";
       Object.assign(e, Object.fromEntries(Object.entries(S.erroresComprador(nuevo)).map(([k, v]) => [`c_${k}`, v])));
+      if (decideVinculo && !vinculoEfectivo) e.vinculo = "Decide qué pasa con el interesado vinculado a esta venta.";
     }
     if (cambiaMoto) {
       if (!elegida) e.moto = "Elige la moto a la que pasa la venta.";
       else if (!elegida.ok) e.moto = `No se puede elegir esa moto: ${elegida.motivo}`;
+      else if (diferencias.length && !prefOk) e.preferencia = "Confirma que el cliente decidió esta moto, distinta de la que pidió.";
     }
     if (que === C.INTERCAMBIO) {
       if (!pB) e.otra = "Elige la otra venta.";
@@ -172,7 +207,7 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
       ? { motivo: C.normalizar(motivo), operaciones: [
           { codven: Number(p.codven), versionEsperada: Number(p.versionRelacion), coduniNuevo: Number(pB.unidad.coduni) },
           { codven: Number(pB.codven), versionEsperada: Number(pB.versionRelacion), coduniNuevo: Number(p.unidad.coduni) }] }
-      : { motivo: C.normalizar(motivo), versionEsperada: Number(p.versionRelacion), ...(codcliNuevo ? { codcliNuevo: Number(codcliNuevo) } : {}), ...(cambiaMoto ? { coduniNuevo: Number(coduni) } : {}) };
+      : { motivo: C.normalizar(motivo), versionEsperada: Number(p.versionRelacion), ...(codcliNuevo ? { codcliNuevo: Number(codcliNuevo) } : {}), ...(cambiaMoto ? { coduniNuevo: Number(coduni) } : {}), ...cuerpoVinculo() };
     const clave = intento(C.firmaCorreccion([vta.codven, datos, renovar]));
     setEnviando(intercambio ? "Intercambiando…" : "Corrigiendo…");
     try {
@@ -263,6 +298,7 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
                 <Dato k="Comprador" data="comprador"><Cambio cambia={cambioCli} antes={ant?.comprador?.nombre || `Cliente N° ${o.codcliAnterior}`} despues={o.venta?.comprador?.nombre || S.nombreComprador(registrado?.comprador) || `Cliente N° ${o.codcliNuevo}`} /></Dato>
                 <Dato k="Moto" data="moto"><Cambio cambia={cambioMoto} antes={C.textoMoto(motoPreview(ant?.unidad))} despues={C.textoMoto(nueva)} /></Dato>
                 {cambioMoto && o.estadoUnidadOrigenResultante && hecho.tipo !== "Intercambio" && <Dato k="La moto anterior queda" data="moto-anterior"><span data-estado-origen={o.estadoUnidadOrigenResultante}>{C.textoEstado(o.estadoUnidadOrigenResultante, String(unidad?.coduni) === String(o.coduniAnterior) ? trasladoDe(unidad) : "")}</span></Dato>}
+                {o.lead !== undefined && (o.lead || ant?.lead) && <Dato k="Interesado" data="lead-resultado">{o.lead ? `N.º ${o.lead.codlea} · ${ETAPA_LEAD[o.lead.etapa] || o.lead.etapa}` : "Sin interesado vinculado"}</Dato>}
                 {cambioMoto && <div className="py-2"><Link className="text-[13px] font-semibold text-marino-700 hover:underline dark:text-white" to={`/admin/inventario/${o.coduniNueva}`} onClick={onClose} data-ficha-nueva={o.coduniNueva}>Ver la ficha de la moto {nueva?.motor ? `con motor ${nueva.motor}` : `N° ${o.coduniNueva}`}</Link></div>}
               </dl>
             );
@@ -328,6 +364,18 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
                   <Campo etiqueta="Celular" error={ver("c_telefono")} ayuda="9 dígitos, empieza con 9"><input id="cor-telefono" className="field-input cifra" inputMode="numeric" autoComplete="off" placeholder="9XXXXXXXX" value={nuevo.telefono} onChange={(e) => cambiarNuevo("telefono", S.filtrarTelefono(e.target.value))} /></Campo>
                 </div>
                 {err.comprador && <Aviso tipo="error"><span data-error-comprador>{err.comprador}</span></Aviso>}
+                {decideVinculo && (
+                  <fieldset className="space-y-2" data-vinculo-lead={leadActual?.codlea || ""}>
+                    <legend className="field-label">Interesado vinculado</legend>
+                    <p className="text-[12.5px] text-slate-500">{leadActual ? `Esta venta está vinculada al interesado N.º ${leadActual.codlea} (${ETAPA_LEAD[leadActual.etapa] || leadActual.etapa}). Al cambiar el comprador, decide qué pasa con ese vínculo.` : "Esta venta no tiene interesado vinculado."}</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {leadActual && <Opcion nombre="cor-vinculo" valor="mantener" actual={vinculoEfectivo} onElegir={(v) => { setVinculo(v); limpiarErr("vinculo"); }} titulo={`Mantener el N.º ${leadActual.codlea}`} texto="Solo si es la misma persona que consultó." />}
+                      {leadElegido && <Opcion nombre="cor-vinculo" valor="otro" actual={vinculoEfectivo} onElegir={(v) => { setVinculo(v); limpiarErr("vinculo"); }} titulo={`Vincular a ${leadElegido.nombre}`} texto={`Interesado N.º ${leadElegido.codlead}: pasa a Venta concretada.`} />}
+                      <Opcion nombre="cor-vinculo" valor={leadActual ? "quitar" : "ninguno"} actual={vinculoEfectivo} onElegir={(v) => { setVinculo(v); limpiarErr("vinculo"); }} titulo={leadActual ? "Quitar el vínculo" : "No vincular"} texto={leadActual ? "Si no tiene otra venta, el interesado vuelve a En seguimiento." : "La venta sigue sin interesado."} />
+                    </div>
+                    {ver("vinculo") && <p className="text-[12px] font-medium text-acento" data-error-vinculo>{ver("vinculo")}</p>}
+                  </fieldset>
+                )}
               </section>
             )}
 
@@ -355,6 +403,13 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
                   </ul>
                 ) : <p className="text-[13px] text-slate-500" data-sin-motos>{qMoto ? "Ninguna moto libre coincide con la búsqueda." : "No hay otras motos libres con motor y chasis registrados."}</p>)}
                 {ver("moto") && <p className="text-[12px] font-medium text-acento">{ver("moto")}</p>}
+                {diferencias.length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[13px] dark:border-amber-500/30 dark:bg-amber-500/10" data-cambio-preferencia={diferencias.map((d) => d.campo).join(",")}>
+                    <p className="text-slate-700 dark:text-slate-200"><span className="font-semibold text-marino dark:text-white">Esta moto no es la que pidió el interesado.</span> {diferencias.map((d) => `Pidió ${d.campo} ${d.pidio}; esta moto es ${d.moto}.`).join(" ")} Su pedido original se conserva; explica el cambio en el motivo.</p>
+                    <label className="flex items-start gap-2.5"><input id="cor-cambio-confirmado" type="checkbox" className="mt-0.5 h-4 w-4 accent-marino-700" checked={prefOk} onChange={(e) => { setPrefOk(e.target.checked); limpiarErr("preferencia"); }} /><span>El cliente decidió esta moto.</span></label>
+                    {ver("preferencia") && <p className="text-[12px] font-medium text-acento">{ver("preferencia")}</p>}
+                  </div>
+                )}
               </section>
             )}
 
@@ -366,7 +421,7 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
           </form>
         )}
 
-        {p && paso === "revision" && <Revision {...{ p, pB, que, nuevo, elegida, motivo, compatA, compatB }} />}
+        {p && paso === "revision" && <Revision {...{ p, pB, que, nuevo, elegida, motivo, compatA, compatB, vinculo: decideVinculo ? vinculoEfectivo : "", leadActual, leadElegido }} />}
         {err.general && <div ref={refError}><Aviso tipo={bloqueada ? "aviso" : "error"}><span data-error-correccion>{err.general}</span></Aviso></div>}
       </div>
     </Modal>
@@ -374,7 +429,7 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
 }
 
 // Antes y después, para confirmar
-function Revision({ p, pB, que, nuevo, elegida, motivo, compatA, compatB }) {
+function Revision({ p, pB, que, nuevo, elegida, motivo, compatA, compatB, vinculo = "", leadActual = null, leadElegido = null }) {
   const intercambio = que === C.INTERCAMBIO;
   const cambiaCli = que === C.COMPRADOR || que === C.AMBOS;
   const cambiaMoto = que === C.MOTO || que === C.AMBOS;
@@ -394,6 +449,8 @@ function Revision({ p, pB, que, nuevo, elegida, motivo, compatA, compatB }) {
           <Dato k="Comprador" data="comprador"><Cambio cambia={cambiaCli} antes={p.comprador?.nombre} despues={`${S.nombreComprador({ nombres: S.limpio(nuevo.nombres), apellidoPaterno: S.limpio(nuevo.apellidoPaterno), apellidoMaterno: S.limpio(nuevo.apellidoMaterno) })}, celular ${nuevo.telefono}`} /></Dato>
           <Dato k="Moto" data="moto"><Cambio cambia={cambiaMoto} antes={C.textoMoto(motoPreview(p.unidad))} despues={C.textoMoto(motoInventario(elegida?.unidad))} /></Dato>
           {cambiaMoto && <Dato k="La moto anterior">Vuelve a quedar libre si no tiene otro compromiso.</Dato>}
+          {vinculo && <Dato k="Interesado" data="vinculo-lead"><Cambio cambia={vinculo !== "mantener" && vinculo !== "ninguno"} antes={leadActual ? `N.º ${leadActual.codlea}` : "Sin interesado"}
+            despues={vinculo === "otro" ? `${leadElegido?.nombre} (N.º ${leadElegido?.codlead})` : vinculo === "quitar" ? "Sin interesado" : `N.º ${leadActual?.codlea}`} /></Dato>}
         </dl>
       )}
       <dl className="px-3 text-[13.5px]"><Dato k="Motivo">{C.normalizar(motivo)}</Dato></dl>
