@@ -1011,9 +1011,13 @@ export default function InventarioCentral() {
                         {cols.precio && (
                           <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
                             <div className="cifra font-bold text-marino dark:text-white">{formatoPrecio(u._precioNum)}</div>
-                            {u._precioEditado && (
+                            {Number(u.precioTecho) > 0 ? (
+                              <div className="cifra text-[10.5px] text-slate-400">
+                                Base {formatoPrecio(u.precioBase)} + T. {formatoPrecio(u.precioTecho)}
+                              </div>
+                            ) : u._precioEditado ? (
                               <span className="inline-block rounded bg-sky-100 px-1.5 py-0.2 text-[10px] font-semibold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">Editado</span>
-                            )}
+                            ) : null}
                           </td>
                         )}
 

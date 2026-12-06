@@ -36,6 +36,8 @@ export interface InventarioUnidad {
   colorTecho?: string | null;
   precioUnidad?: number | null;
   precioModelo?: number | null;
+  precioBase?: number | null;
+  precioTecho?: number | null;
   precio?: number | null;
   anioFabricacion?: number | null;
   anioModelo?: number | null;

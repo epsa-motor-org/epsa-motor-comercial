@@ -4,14 +4,16 @@ import { ErrorHttp } from '../utils/errores';
 import { validarIdCompra } from '../utils/compra.validacion';
 import {
   obtenerClaveIdempotenciaVenta, validarCrearVenta, validarGuardarTechoVenta,
-  validarGuardarComprobanteVenta, validarConsultaVentas, validarActualizarClienteVenta
+  validarGuardarComprobanteVenta, validarConsultaVentas, validarActualizarClienteVenta,
+  validarCompletarClienteVenta
 } from '../utils/venta.validacion';
 import { responderErrorVenta } from '../utils/venta.errores';
 import { verificarBytesEvidencia } from '../utils/separacion.apoyo.validacion';
 
 export const crearVenta: RequestHandler = async (req, res) => {
   try {
-    const datos = validarCrearVenta(req.params.coduni, req.body, obtenerClaveIdempotenciaVenta(req.rawHeaders));
+    const esGerencia = res.locals.rol === 'Gerente' || res.locals.rol === 'Administradora';
+    const datos = validarCrearVenta(req.params.coduni, req.body, obtenerClaveIdempotenciaVenta(req.rawHeaders), esGerencia);
     const data = await servicio.crearVenta(res.locals.db, datos);
     res.status(data.reutilizada ? 200 : 201).json({ ok: true, data });
   } catch (error) { responderErrorVenta(res, error); }
@@ -52,6 +54,21 @@ export const actualizarClienteVenta: RequestHandler = async (req, res) => {
   try {
     const input = validarActualizarClienteVenta(req.params.codven, req.body);
     const data = await servicio.actualizarClienteVenta(res.locals.db, input);
+    res.status(200).json({ ok: true, data });
+  } catch (error) { responderErrorVenta(res, error); }
+};
+
+export const buscarCompradoresVenta: RequestHandler = async (_req, res) => {
+  try {
+    const data = await servicio.buscarCompradoresVenta(res.locals.db);
+    res.status(200).json({ ok: true, data });
+  } catch (error) { responderErrorVenta(res, error); }
+};
+
+export const completarClienteVenta: RequestHandler = async (req, res) => {
+  try {
+    const input = validarCompletarClienteVenta(req.params.codcli, req.body);
+    const data = await servicio.completarClienteVenta(res.locals.db, input);
     res.status(200).json({ ok: true, data });
   } catch (error) { responderErrorVenta(res, error); }
 };
