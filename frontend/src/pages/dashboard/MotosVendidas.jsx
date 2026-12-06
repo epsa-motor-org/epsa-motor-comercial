@@ -35,7 +35,6 @@ const COLUMNAS_BASE = [
   { id: "montos", label: "Total y saldo", def: true },
   { id: "margen", label: "Costo / Margen", def: false },
   { id: "entrega", label: "Entrega", def: true },
-  { id: "comprobante", label: "Comprobante", def: false },
   { id: "vendedor", label: "Vendedor", def: false },
   { id: "sede", label: "Sede", def: false },
 ];
@@ -166,7 +165,7 @@ function exportarCsv(filas) {
     "Tipo doc.", "N° documento", "Celular", "Correo", "Dirección",
     "Modelo", "Color moto", "Motor", "Chasis", "Año fab.", "Año mod.", "Estado placa", "Placa",
     "Tipo techo", "Marca techo", "Color techo", "Equipamiento",
-    "Modalidad", "Comprobante", "Total (S/)", "Recibido (S/)", "Saldo (S/)",
+    "Modalidad", "Total (S/)", "Recibido (S/)", "Saldo (S/)",
     "Costo total (S/)", "Margen estimado (S/)", "Entrega", "Fecha entrega", "Vendedor", "Sede", "Observación",
   ];
   const lineas = [cabeceras.map(esc).join(",")];
@@ -183,7 +182,7 @@ function exportarCsv(filas) {
       c.tipoDocumento, c.numeroDocumento, c.celular, c.correo, c.direccion,
       u.modelo, u.colorMoto, u.motor, u.chasis, u.anioFabricacion, u.anioModelo, u.estadoPlaca, u.placa,
       u.tipoTecho, u.marcaTecho, u.colorTecho, resumenEquip(u).join(" / "),
-      v.modalidad, v.comprobante, m.totalVenta, m.totalRecibido, m.saldo,
+      v.modalidad, m.totalVenta, m.totalRecibido, m.saldo,
       costoTotal, margen, e.estado, e.fechaEntrega, v.vendedor, v.sede, v.observacion,
     ].map(esc).join(","));
   }
@@ -515,7 +514,6 @@ export default function MotosVendidas() {
                       <CabeceraFiltro titulo="Entrega" id="entrega" abierto={filtroAbierto} setAbierto={setFiltroAbierto} valor={filtros.entrega} opciones={["Entregada", "Pendiente"]} onCambiar={(v) => setF("entrega", v)} />
                     </th>
                   )}
-                  {cols.comprobante && <th className="px-3 py-3 text-[11.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Comprobante</th>}
                   {cols.vendedor && (
                     <th className="px-3 py-3">
                       <CabeceraFiltro titulo="Vendedor" id="vendedor" abierto={filtroAbierto} setAbierto={setFiltroAbierto} valor={filtros.vendedor} opciones={opciones.vendedores} onCambiar={(v) => setF("vendedor", v)} />
@@ -680,11 +678,6 @@ export default function MotosVendidas() {
                             {e.estado || "Pendiente"}
                           </span>
                           {e.fechaEntrega && <span className="mt-0.5 block text-[11px] text-slate-400">{fechaCorta(e.fechaEntrega)}</span>}
-                        </td>
-                      )}
-                      {cols.comprobante && (
-                        <td className="whitespace-nowrap px-3 py-3 text-[12px] text-slate-600 dark:text-slate-300">
-                          {v.comprobante || <span className="text-slate-400">Sin comprobante</span>}
                         </td>
                       )}
                       {cols.vendedor && (
