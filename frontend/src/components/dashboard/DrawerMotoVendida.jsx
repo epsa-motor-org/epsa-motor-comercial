@@ -407,7 +407,7 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
               <div className="rounded-xl border border-slate-200/80 p-3.5 dark:border-white/10">
                 <h3 className="mb-2.5 text-[13px] font-bold text-marino dark:text-white">Resumen financiero y margen</h3>
                 <dl className="space-y-1.5">
-                  <div className="flex justify-between"><dt className="text-slate-500">Modalidad / Comprobante</dt><dd className="font-semibold">{item.modalidad} · {item.comprobante || "Sin comprobante"}</dd></div>
+                  <div className="flex justify-between"><dt className="text-slate-500">Modalidad</dt><dd className="font-semibold">{item.modalidad}</dd></div>
                   <div className="flex justify-between"><dt className="text-slate-500">Precio base moto</dt><dd className="cifra font-semibold">{soles(m.precioBase)}</dd></div>
                   <div className="flex justify-between"><dt className="text-slate-500">Adicional techo</dt><dd className="cifra font-semibold">{soles(m.adicionalTecho)}</dd></div>
                   {Number(m.descuento) > 0 && <div className="flex justify-between"><dt className="text-slate-500">Descuento</dt><dd className="cifra font-semibold text-acento">− {soles(m.descuento)}</dd></div>}
