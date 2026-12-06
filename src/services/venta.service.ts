@@ -82,6 +82,28 @@ export async function completarClienteVenta(
   return (data ?? {}) as Record<string, unknown>;
 }
 
+export async function agregarPagoVenta(
+  db: SupabaseClient, codven: string, pago: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const { data, error } = await db.rpc('ux_agregar_pago_venta', {
+    p_codven: Number(codven),
+    p_pago: pago
+  });
+  if (error) throw error;
+  return (data ?? {}) as Record<string, unknown>;
+}
+
+export async function editarVentaPendiente(
+  db: SupabaseClient, codven: string, datos: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const { data, error } = await db.rpc('ux_editar_venta_pendiente', {
+    p_codven: Number(codven),
+    p_datos: datos
+  });
+  if (error) throw error;
+  return (data ?? {}) as Record<string, unknown>;
+}
+
 function errorStorage(error: unknown): never {
   const detalle = error as { status?: number; statusCode?: string; error?: string };
   if (detalle?.status === 403 || ['403', 'Unauthorized', 'AccessDenied'].includes(detalle?.statusCode ?? detalle?.error ?? ''))

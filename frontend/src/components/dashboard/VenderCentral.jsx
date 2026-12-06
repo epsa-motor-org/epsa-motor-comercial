@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mensajeError } from "../../lib/errores";
 import { fechaLarga } from "../../lib/validar";
 import { sinRespuesta, useConsultaCentral, useIntento } from "../../servicios/central";
-import { etapaConEntrega, etapaConTechoComercial, ubicacionDe } from "../../servicios/inventarioCentral";
+import { ubicacionDe } from "../../servicios/inventarioCentral";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { Aviso, Campo, Card, Modal, useToast } from "../ui";
@@ -15,6 +15,7 @@ import { IconCheck } from "../Icons";
 import { CabeceraMoto, ElegirTechoModal, VistaCaptura } from "./SepararCentral";
 import BuscarCompradorCombobox, { detectarCoincidenciaCelular } from "./BuscarCompradorCombobox";
 import SelectorUbigeoPeru from "./SelectorUbigeoPeru";
+import { ModalAgregarPagoVenta, ModalEditarVentaPendiente } from "./OperacionVentaModales";
 import { BotonCancelar, NotaPermisoCancelar } from "./CancelarCentral";
 import { BotonCorregir } from "./CorregirCentral";
 import { EntregaVenta, VentaCanceladaEntregadaCard } from "./EntregaCentral";
@@ -179,7 +180,6 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   // Paso 3: Pagos y cierre
   const [pagos, setPagos] = useState([]);
   const [evidencias, setEvidencias] = useState({});
-  const [abEntrega, setAbEntrega] = useState(false);
   const [abObs, setAbObs] = useState(false);
 
   const [err, setErr] = useState({});
@@ -256,6 +256,8 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
           ? String(s.responsable.codusu)
           : f.responsables.some((r) => r.codusu === f.usuarioActual.codusu) ? f.usuarioActual.codusu : ""),
         sedeAtencion: x.sedeAtencion || lugar?.codsed || (ss.length === 1 ? ss[0].codsed : ""),
+        sedeEntrega: x.sedeEntrega || lugar?.codsed || (ss.length === 1 ? ss[0].codsed : ""),
+        entrega: x.entrega || "armada",
         precioBase: x.precioBase || (baseInicial !== null ? montoTexto(baseInicial) : ""),
         adicional: x.adicional || (adicionalIni !== null ? montoTexto(adicionalIni) : ""),
       }));
@@ -377,11 +379,11 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
       ? Object.fromEntries(Object.entries(e).filter(([x]) => !x.startsWith(`p${id}_`) && x !== "pagos"))
       : { ...e, [`p${id}_${k}`]: undefined, pagos: undefined }));
   };
-  const agregarPago = () => {
-    const resto = v.modalidad === "Contado" && saldoVista !== null && saldoVista > 0 ? montoTexto(saldoVista) : "";
+  const agregarPago = (medioInicial = "") => {
+    const resto = saldoVista !== null && saldoVista > 0 ? montoTexto(saldoVista) : "";
     const p = PAGO_VACIO(resto, esGerencia);
     const confDefault = esGerencia ? (yo?.codusu || "") : (gerentes.length === 1 ? gerentes[0].codusu : "");
-    setPagos((ps) => [...ps, { ...p, confirmador: confDefault }]);
+    setPagos((ps) => [...ps, { ...p, medio: typeof medioInicial === "string" ? medioInicial : "", confirmador: confDefault }]);
     setErr((e) => ({ ...e, pagos: undefined }));
   };
   const quitarPago = (id) => { setPagos((ps) => ps.filter((p) => p.id !== id)); setEvidencias((x) => { const y = { ...x }; delete y[id]; return y; }); };
@@ -1226,16 +1228,31 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                 {/* Pagos recibidos */}
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 id="ven-pagos" className="text-[14px] font-bold text-marino dark:text-white">Pagos recibidos</h3>
-                    <button type="button" className="btn btn-secondary !py-1.5 text-[12.5px]" onClick={agregarPago} disabled={pagos.length >= 10 || (saldoVista !== null && saldoVista <= 0)} data-agregar-pago>
+                    <h3 id="ven-pagos" className="text-[14px] font-bold text-marino dark:text-white">Pagos y comprobantes</h3>
+                    <button type="button" className="btn btn-secondary !py-1.5 text-[12.5px]" onClick={() => agregarPago("")} disabled={pagos.length >= 10 || (saldoVista !== null && saldoVista <= 0)} data-agregar-pago>
                       + Agregar pago
                     </button>
                   </div>
 
                   {pagos.length === 0 && (
-                    <p className="text-[12.5px] text-slate-400" data-sin-pagos>
-                      Sin pagos registrados aún (puedes agregar Efectivo, Yape / Plin o Transferencia, o dejar el saldo por cobrar).
-                    </p>
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5 dark:border-white/15 dark:bg-white/[0.02]" data-sin-pagos>
+                      <p className="text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
+                        ¿Ya recibiste un pago o adelanto? Regístralo aquí con su voucher o déjalo pendiente para regularizar después:
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {["Yape / Plin", "Transferencia", "Efectivo", "Depósito"].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            disabled={saldoVista !== null && saldoVista <= 0}
+                            onClick={() => agregarPago(m)}
+                            className="rounded-lg border border-marino/25 bg-white px-3 py-1.5 text-[12px] font-semibold text-marino transition hover:bg-marino hover:text-white dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white dark:hover:text-marino"
+                          >
+                            + {m}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
 
                   {pagos.map((p, i) => {
@@ -1258,13 +1275,13 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
 
                         <fieldset>
                           <legend className="field-label">Medio de pago *</legend>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {["Efectivo", "Yape / Plin", "Transferencia"].map((medio) => (
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                            {["Yape / Plin", "Transferencia", "Efectivo", "Depósito"].map((medio) => (
                               <button
                                 key={medio}
                                 type="button"
                                 onClick={() => cambiarPago(p.id, "medio", medio)}
-                                className={`rounded-xl border px-2.5 py-2 text-[12.5px] font-semibold transition ${
+                                className={`rounded-xl border px-2.5 py-2 text-[12px] font-semibold transition ${
                                   p.medio === medio
                                     ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
                                     : "border-slate-200 bg-white text-slate-700 hover:border-marino/40 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200"
@@ -1291,7 +1308,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                                   </select>
                                 </Campo>
                               )}
-                              <Campo etiqueta={`Evidencia / voucher ${esGerencia ? "(opcional)" : "*"}`} error={ver(k("archivo"))}>
+                              <Campo etiqueta={`Comprobante / voucher ${esGerencia ? "(opcional)" : "*"}`} error={ver(k("archivo"))}>
                                 {p.archivo
                                   ? <VistaCaptura archivo={p.archivo} guardada={evidencias[p.id]?.firma === ARCHIVO_DE(p.archivo)} onQuitar={() => cambiarPago(p.id, "archivo", null)} />
                                   : <input id={`ven-pago-evidencia-${i + 1}`} type="file" accept={S.TIPOS_CAPTURA.join(",")} className="field-input !py-1.5 text-[12px]" onChange={(e) => cambiarPago(p.id, "archivo", e.target.files?.[0] || null)} />}
@@ -1334,33 +1351,42 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                 {/* Cuentas en vivo */}
                 <Cuentas precio={precio} decision={decisionFinal} techoNombre={nombreTechoFinal} adicional={adicionalValido ? nAdicional : NaN} antes={antesVista} descuento={descVista} total={totalVista} adelanto={adelanto} pagos={totalPagos} saldo={saldoVista} modalidad={v.modalidad} />
 
-                {/* Opcionales: Entrega pactada y Observación (sin comprobante SUNAT) */}
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => setAbEntrega((o) => !o)} className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${abEntrega || v.sedeEntrega || v.entrega ? "border-marino bg-marino/10 text-marino dark:border-sky-300 dark:text-sky-200" : "border-slate-200 text-slate-600 hover:border-marino/40 dark:border-white/15 dark:text-slate-300"}`}>
-                      {abEntrega ? "▾ Entrega pactada" : "+ Entrega pactada (opcional)"}
-                    </button>
-                    <button type="button" onClick={() => setAbObs((o) => !o)} className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${abObs || v.observacion ? "border-marino bg-marino/10 text-marino dark:border-sky-300 dark:text-sky-200" : "border-slate-200 text-slate-600 hover:border-marino/40 dark:border-white/15 dark:text-slate-300"}`}>
-                      {abObs ? "▾ Observación" : "+ Observación (opcional)"}
-                    </button>
+                {/* Entrega pactada siempre visible */}
+                <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+                  <p className="text-[12.5px] font-bold text-marino dark:text-white">Entrega pactada</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Campo etiqueta="Cómo se entregará">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[["armada", "Armada"], ["embalada", "Embalada"]].map(([val, lbl]) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => cambiarV("entrega", v.entrega === val ? "" : val)}
+                            className={`rounded-xl border px-2.5 py-2 text-[12.5px] font-semibold transition ${
+                              v.entrega === val
+                                ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
+                                : "border-slate-200 bg-white text-slate-700 hover:border-marino/40 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200"
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </Campo>
+                    <Campo etiqueta="Sede de entrega">
+                      <select id="ven-sede-entrega" className="field-input" value={v.sedeEntrega} onChange={(e) => cambiarV("sedeEntrega", e.target.value)}>
+                        <option value="">Aún no se acuerda</option>
+                        {sedes.map((x) => <option key={x.codsed} value={x.codsed}>{x.nombre}</option>)}
+                      </select>
+                    </Campo>
                   </div>
+                </div>
 
-                  {abEntrega && (
-                    <div className="grid gap-3 rounded-xl bg-slate-50/80 p-3 sm:grid-cols-2 dark:bg-white/[0.03]">
-                      <Campo etiqueta="Sede de entrega">
-                        <select id="ven-sede-entrega" className="field-input" value={v.sedeEntrega} onChange={(e) => cambiarV("sedeEntrega", e.target.value)}>
-                          <option value="">Aún no se acuerda</option>
-                          {sedes.map((x) => <option key={x.codsed} value={x.codsed}>{x.nombre}</option>)}
-                        </select>
-                      </Campo>
-                      <Campo etiqueta="Cómo se entregará">
-                        <select id="ven-modo-entrega" className="field-input" value={v.entrega} onChange={(e) => cambiarV("entrega", e.target.value)}>
-                          {V.ENTREGAS.map((x) => <option key={x.id} value={x.id}>{x.titulo}</option>)}
-                        </select>
-                      </Campo>
-                    </div>
-                  )}
-
+                {/* Observación opcional */}
+                <div className="space-y-2">
+                  <button type="button" onClick={() => setAbObs((o) => !o)} className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${abObs || v.observacion ? "border-marino bg-marino/10 text-marino dark:border-sky-300 dark:text-sky-200" : "border-slate-200 text-slate-600 hover:border-marino/40 dark:border-white/15 dark:text-slate-300"}`}>
+                    {abObs ? "▾ Observación" : "+ Agregar observación (opcional)"}
+                  </button>
                   {abObs && (
                     <div className="rounded-xl bg-slate-50/80 p-3 dark:bg-white/[0.03]">
                       <Campo etiqueta="Observación de venta (opcional)" error={ver("observacion")} ayuda={`${largo(v.observacion)}/${V.MAX_OBS_VENTA}`}>
@@ -1380,14 +1406,21 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
 }
 
 // ---------------------------------------------------------------------------------------------
-// Ficha de la moto: venta registrada
+// Ficha de la moto: Operación de venta (vista moderna, limpia y editable antes de entregar)
 // ---------------------------------------------------------------------------------------------
-export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, onCorregir, onEntrega, onRetorno, version = 0 }) {
+export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, onCorregir, onEntrega, onVentaCargada, onRetorno, version = 0 }) {
   const toast = useToast();
   const { user } = useAuth();
   const activo = unidad?.comercial === "Vendida";
   const consulta = useConsultaCentral(() => V.ventaDeUnidadApi(unidad.coduni), [unidad?.coduni, version], { activo, intervalo: 20000, clave: `venta:${unidad?.coduni}` });
   const [eligiendo, setEligiendo] = useState(false);
+  const [agregandoPago, setAgregandoPago] = useState(false);
+  const [editandoVenta, setEditandoVenta] = useState(false);
+  const [sedesRapido, setSedesRapido] = useState([]);
+  const [acuerdoModo, setAcuerdoModo] = useState("armada");
+  const [acuerdoSede, setAcuerdoSede] = useState("");
+  const [guardandoAcuerdo, setGuardandoAcuerdo] = useState(false);
+
   const vta = consulta.data;
   const verEntrega = Boolean(vta && E.puedeVerEntrega(user, vta));
   const prepClave = `${unidad?.preparacion?.estado || ""}|${unidad?.preparacion?.armado || ""}|${unidad?.ubicacion?.codubi || ""}|${unidad?.movimiento_activo?.estado || ""}|${vta?.techo?.decision || ""}`;
@@ -1396,121 +1429,320 @@ export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, on
   const cancelada = useConsultaCentral(() => E.ventaCanceladaEntregadaApi(unidad, user), [unidad?.coduni, unidad?.nummotuni, version], { activo: sinVigente, intervalo: 30000, clave: `venta-cancelada-entregada:${unidad?.coduni}` });
   const estadoEntrega = entrega.data?.estado || "";
   const entregaFicha = vta ? entrega.data || null : sinVigente ? cancelada.data?.entrega || null : null;
+
   useEffect(() => { onEntrega?.(entregaFicha); }, [entregaFicha]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onVentaCargada?.(vta || null); }, [vta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const entregada = estadoEntrega === E.ENTREGADA;
+  const faltaAcuerdoEntrega = Boolean(vta && !entregada && entrega.data && (!entrega.data.modalidadAcordada || !entrega.data.sedeAcordada));
+
+  useEffect(() => {
+    if (!faltaAcuerdoEntrega) return;
+    let vivo = true;
+    V.sedesVentaApi().then((ss) => {
+      if (!vivo) return;
+      setSedesRapido(ss || []);
+      const sedeActual = unidad?.ubicacion?.tipubi === "Sede"
+        ? (ss || []).find((x) => x.nombre === unidad.ubicacion.nomubi)
+        : null;
+      setAcuerdoSede((prev) => prev || vta?.sedeEntregaPrevista?.codsed || sedeActual?.codsed || ss?.[0]?.codsed || "");
+      const obsP = V.partirObservacion(vta?.observacion);
+      if (/embalada/i.test(obsP.entrega)) setAcuerdoModo("embalada");
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [faltaAcuerdoEntrega, unidad?.ubicacion?.nomubi, unidad?.ubicacion?.tipubi, vta?.observacion, vta?.sedeEntregaPrevista?.codsed]);
+
   if (!activo) return null;
   if (sinVigente) return <VentaCanceladaEntregadaCard unidad={unidad} consulta={cancelada} onRetorno={onRetorno} onCambio={() => { cancelada.refrescar(true); onCambio?.(); }} />;
-  const entregada = estadoEntrega === E.ENTREGADA;
+
   const entregaSabida = verEntrega && Boolean(entrega.data) && !entrega.error;
+  const puedeModificar = Boolean(vta && puedeEditar && !entregada && vta.estado !== "Cancelada");
+
   async function verEvidencia(ruta) {
     const ventana = window.open("", "_blank");
     try { const url = await V.urlEvidenciaVentaApi(ruta); if (ventana) ventana.location.href = url; else window.open(url, "_blank"); }
     catch (e) { ventana?.close(); toast(mensajeError(e), "error"); }
   }
-  const listo = () => { consulta.refrescar(true); onCambio?.(); };
+
+  const listo = () => { consulta.refrescar(true); entrega.refrescar?.(true); onCambio?.(); };
+
+  async function guardarAcuerdoRapido() {
+    if (!vta || !acuerdoSede || !acuerdoModo || guardandoAcuerdo) return;
+    setGuardandoAcuerdo(true);
+    try {
+      const nomSede = sedesRapido.find((s) => s.codsed === acuerdoSede)?.nombre || "";
+      const obsP = V.partirObservacion(vta.observacion);
+      const obsNueva = [V.textoEntrega(acuerdoModo, nomSede), obsP.resto].filter(Boolean).join(" ");
+      await V.editarVentaPendienteApi(vta.codven, {
+        codsedEntregaPrevista: Number(acuerdoSede),
+        observacion: obsNueva,
+      });
+      toast("Acuerdo de entrega guardado");
+      listo();
+    } catch (er) {
+      toast(mensajeError(er), "error");
+    } finally {
+      setGuardandoAcuerdo(false);
+    }
+  }
+
   const t = vta?.techo || {};
   const a = vta?.adelantoSeparacion;
-  const x = ubicacionDe(unidad);
   const obs = V.partirObservacion(vta?.observacion);
   const base = vta?.precioBaseAcordado;
   const acordado = Number(vta?.adicionalTechoAcordado);
-  const referencial = Number(vta?.adicionalTechoReferencial);
-  const prep = entregada ? etapaConTechoComercial(unidad) : etapaConEntrega(etapaConTechoComercial(unidad), entrega.data);
+  const saldoNum = Number(vta?.saldo || 0);
   const fisico = S.techoConfiguradoDe(unidad);
   const adecuacion = vta ? S.adecuacionPendiente(fisico, t.decision, t.codtte ? { codtte: t.codtte, nombre: vta.techoNombre } : null) : "";
+  const telDig = String(vta?.comprador?.celular || "").replace(/\D/g, "");
+  const waHref = telDig ? `https://wa.me/${telDig.length === 9 ? `51${telDig}` : telDig}` : "";
 
   return (
-    <Card data-venta={vta?.codven || ""}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-marino dark:text-white">Venta registrada</h2>
-          <p className="text-[13px] text-slate-500" data-venta-subtitulo>
-            {entregada ? `Entregada al comprador${entrega.data?.entrega?.fecha ? ` el ${fechaLarga(entrega.data.entrega.fecha)}` : ""}.` : "Vendida, pendiente de entrega."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {vta && entregaSabida && !entregada && <BotonCorregir venta={vta} onCorregir={onCorregir} />}
-          {vta && <BotonCancelar tipo={VENTA} operacion={vta} onCancelar={onCancelar} />}
-        </div>
-      </div>
-      {consulta.error && !vta && <div className="mt-3"><Aviso tipo="error">No se pudo cargar la venta: {mensajeError(consulta.error)}</Aviso></div>}
-      {!vta && !consulta.error && <p className="mt-3 text-[13px] text-slate-500">{consulta.cargando ? "Cargando la venta…" : "La moto figura vendida, pero no se encontró su registro de venta."}</p>}
-      {vta && (
-        <dl className="mt-3 divide-y divide-slate-100 text-[13.5px] dark:divide-white/10">
-          <Fila k="Comprador">{S.textoComprador(vta.comprador) || "Sin dato"}</Fila>
-          <Fila k="Modalidad">{vta.modalidad}</Fila>
-          {base !== null && base !== undefined && <Fila k="Precio base" data="base"><span className="cifra">{S.soles(base)}</span></Fila>}
-          <div className="grid gap-1 py-2 sm:grid-cols-[12rem_1fr]" data-techo-venta={t.decision || ""}>
-            <dt className="text-slate-500">Techo</dt>
-            <dd>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <span className={`font-semibold ${t.decision === S.POR_DEFINIR ? "text-amber-700 dark:text-amber-300" : "text-marino dark:text-white"}`}>
-                  {S.textoDecision({ ...t, nombre: vta.techoNombre })}
-                  {t.decision === S.CON_TECHO && Number.isFinite(acordado) ? <> · <span className="cifra" data-adicional-venta={acordado}>+ {S.soles(acordado)}</span></> : t.decision === S.SIN_TECHO ? <> · <span className="cifra" data-adicional-venta="0">+ {S.soles(0)}</span></> : null}
+    <div className="space-y-4" data-venta={vta?.codven || ""}>
+      <Card>
+        {/* Cabecera ejecutiva */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[18px] font-bold text-marino dark:text-white">
+                {vta ? `Venta #${vta.codven}` : "Venta registrada"}
+              </h2>
+              {vta && (
+                <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                  entregada
+                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                }`} data-venta-subtitulo>
+                  {entregada ? `Entregada${entrega.data?.entrega?.fecha ? ` · ${fechaLarga(entrega.data.entrega.fecha)}` : ""}` : "Pendiente de entrega"}
                 </span>
-                {puedeEditar && t.decision === S.POR_DEFINIR && (
-                  <button type="button" className="text-[13px] font-semibold text-marino-700 hover:underline dark:text-white" onClick={() => setEligiendo(true)} data-elegir-techo-venta>
-                    Elegir techo
-                  </button>
+              )}
+              {vta && (
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11.5px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                  {vta.modalidad}
+                </span>
+              )}
+            </div>
+            {vta && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300">
+                <span className="font-semibold text-marino dark:text-white">{S.textoComprador(vta.comprador) || "Sin comprador"}</span>
+                {waHref && (
+                  <a href={waHref} target="_blank" rel="noopener noreferrer" className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300">
+                    WA
+                  </a>
                 )}
               </div>
-              {t.decision === S.CON_TECHO && Number.isFinite(acordado) && Number.isFinite(referencial) && V.redondear(acordado) !== V.redondear(referencial) && (
-                <p className="mt-0.5 text-[12px] text-slate-500" data-adicional-acordado>Adicional acordado con el comprador (ref. {S.soles(referencial)}).</p>
-              )}
-            </dd>
+            )}
+            {vta && (
+              <p className="mt-1 text-[12px] text-slate-400">
+                {fechaLarga(V.soloFecha(vta.fechaVenta))} · Sede {vta.sedeAtencion?.nombre || "—"} · Responsable: {vta.responsable?.nombre || "—"}
+              </p>
+            )}
           </div>
-          {fisico && (
-            <Fila k="Techo de la moto" data="techo-fisico">
-              {`«${fisico.nombre}» ${S.estadoTechoMoto(fisico)}.`}
-              {adecuacion && <span className="mt-0.5 block text-[12px] font-normal text-amber-700 dark:text-amber-300" data-adecuacion-pendiente>{adecuacion}</span>}
-            </Fila>
-          )}
-          {Number(vta.descuento) > 0 && <Fila k="Subtotal" data="antes"><span className="cifra">{S.soles(vta.importeAntesDescuento)}</span></Fila>}
-          {Number(vta.descuento) > 0 && (
-            <Fila k="Descuento" data="descuento">
-              <span className="cifra text-acento" data-descuento-venta={vta.descuento}>− {S.soles(vta.descuento)}</span>
-              {vta.motivoDescuento ? ` · ${vta.motivoDescuento}` : ""}
-              <span className="mt-0.5 block text-[12px] font-normal text-slate-500" data-autorizacion-descuento>{V.textoAutorizacion(vta)}</span>
-            </Fila>
-          )}
-          <Fila k="Total de la venta" data="total"><span className="cifra" data-total-venta={vta.importe}>{S.soles(vta.importe)}</span></Fila>
-          {a && (
-            <Fila k={a.medioPago === "Adelanto de pedido" ? "Adelanto original del pedido" : "Adelanto de separación"}>
-              <span className="cifra">{S.soles(a.monto)}</span>
-              {a.medioPago !== "Adelanto de pedido" ? ` en ${String(a.medioPago).toLowerCase()}${a.fechaPago ? `, del ${fechaLarga(a.fechaPago)}` : ""}` : ""}
-            </Fila>
-          )}
-          <Fila k="Pagos">
-            {vta.pagos?.length ? (
-              <ul className="space-y-1">
-                {vta.pagos.map((p) => (
-                  <li key={p.codpagven} data-pago-venta={p.numero}>
-                    <span className="cifra">{S.soles(p.monto)}</span>{` en ${String(p.medioPago).toLowerCase()}${p.referencia ? `, operación ${p.referencia}` : ""}, del ${fechaLarga(p.fecha)}`}
-                    {p.rutaEvidencia && <button type="button" className="ml-2 text-[12.5px] font-semibold text-marino-700 hover:underline dark:text-white" onClick={() => verEvidencia(p.rutaEvidencia)} data-ver-evidencia>Ver evidencia</button>}
-                    {p.observacion && <span className="block text-[12px] font-normal text-slate-500">{p.observacion}</span>}
-                  </li>
-                ))}
-              </ul>
-            ) : "Ninguno"}
-          </Fila>
-          <Fila k="Total recibido"><span className="cifra">{S.soles(vta.totalRecibido)}</span></Fila>
-          <Fila k={vta.modalidad === "Crédito" ? "Saldo a crédito" : "Saldo pendiente"} data="saldo"><span className="cifra" data-saldo-venta={vta.saldo}>{S.soles(vta.saldo)}</span></Fila>
-          <Fila k="Sede de atención">{vta.sedeAtencion?.nombre}</Fila>
-          <Fila k="Ubicación de la moto">{x.texto}</Fila>
-          <Fila k={entregada ? "Entrega acordada" : "Entrega pactada"} data="entrega">
-            {obs.entrega ? `Se entregará ${obs.entrega}${vta.sedeEntregaPrevista && !/\ben\b/.test(obs.entrega) ? ` en ${vta.sedeEntregaPrevista.nombre}` : ""}` : vta.sedeEntregaPrevista ? `En ${vta.sedeEntregaPrevista.nombre}` : "Por acordar"}
-          </Fila>
-          <Fila k="Preparación actual" data="preparacion">
-            <span data-etapa-preparacion={prep.etapa}>{entregada ? `Ya entregada al comprador (${prep.etapa.toLowerCase()})` : prep.etapa}</span>
-            {prep.nota && !entregada && <span className="block text-[12px] font-normal text-slate-500">{prep.nota}</span>}
-          </Fila>
-          <Fila k="Responsable">{vta.responsable?.nombre || "Sin responsable asignado"}</Fila>
-          <Fila k="Fecha de la venta">{`${fechaLarga(V.soloFecha(vta.fechaVenta))}, registrada por ${vta.autor?.nombre || ""}`}</Fila>
-          {obs.resto && <Fila k="Observación">{obs.resto}</Fila>}
-        </dl>
-      )}
-      {vta && (verEntrega ? <EntregaVenta venta={vta} unidad={unidad} consulta={entrega} puedeEditar={puedeEditar} onCambio={listo} /> : <EntregaVenta venta={vta} unidad={unidad} consulta={{ error: { status: 403 } }} puedeEditar={false} />)}
-      {vta && entregada && onCorregir && <p className="mt-3 text-[12px] text-slate-500" data-nota-corregir-entregada>Con la entrega registrada ya no se corrige el comprador ni la moto.</p>}
-      {vta && onCancelar && <NotaPermisoCancelar operacion={vta} />}
+
+          {/* Acciones principales */}
+          <div className="flex flex-wrap items-center gap-2">
+            {vta && puedeEditar && vta.estado !== "Cancelada" && saldoNum > 0 && (
+              <button
+                type="button"
+                onClick={() => setAgregandoPago(true)}
+                className="btn btn-primary !py-2 !px-3.5 text-[13px]"
+                data-registrar-pago-venta
+              >
+                + Registrar pago
+              </button>
+            )}
+            {puedeModificar && (
+              <button
+                type="button"
+                onClick={() => setEditandoVenta(true)}
+                className="btn btn-secondary !py-2 !px-3.5 text-[13px]"
+                data-editar-venta
+              >
+                Editar venta
+              </button>
+            )}
+            {vta && entregaSabida && !entregada && <BotonCorregir venta={vta} onCorregir={onCorregir} />}
+            {vta && <BotonCancelar tipo={VENTA} operacion={vta} onCancelar={onCancelar} />}
+          </div>
+        </div>
+
+        {consulta.error && !vta && <div className="mt-3"><Aviso tipo="error">No se pudo cargar la venta: {mensajeError(consulta.error)}</Aviso></div>}
+        {!vta && !consulta.error && <p className="mt-3 text-[13px] text-slate-500">{consulta.cargando ? "Cargando la venta…" : "No se encontró el registro de venta."}</p>}
+
+        {vta && (
+          <>
+            {/* 3 KPIs financieros claros */}
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]" data-total-venta={vta.importe}>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total de la venta</p>
+                <p className="cifra mt-1 text-[20px] font-extrabold text-marino dark:text-white">{S.soles(vta.importe)}</p>
+                <p className="mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                  {base !== null && base !== undefined ? `Base ${S.soles(base)}` : ""}
+                  {t.decision === S.CON_TECHO && Number.isFinite(acordado) ? ` + Techo ${S.soles(acordado)}` : t.decision === S.SIN_TECHO ? " · Sin techo" : ""}
+                  {Number(vta.descuento) > 0 ? ` − Desc. ${S.soles(vta.descuento)}` : ""}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total cobrado</p>
+                <p className="cifra mt-1 text-[20px] font-extrabold text-emerald-700 dark:text-emerald-300">{S.soles(vta.totalRecibido)}</p>
+                <p className="mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                  {vta.pagos?.length ? `${vta.pagos.length} pago${vta.pagos.length === 1 ? "" : "s"}` : "Sin pagos registrados"}
+                  {a ? ` · Adelanto ${S.soles(a.monto)}` : ""}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]" data-saldo-venta={vta.saldo}>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {vta.modalidad === "Crédito" ? "Saldo a crédito" : "Saldo pendiente"}
+                </p>
+                <p className={`cifra mt-1 text-[20px] font-extrabold ${saldoNum > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+                  {saldoNum > 0 ? S.soles(saldoNum) : "Pagada"}
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                  {saldoNum > 0 ? "Usa «+ Registrar pago» para regularizar" : "Cuenta saldada al 100%"}
+                </p>
+              </div>
+            </div>
+
+            {/* Grid moderno en 2 columnas: Pagos + Entrega */}
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              {/* Columna izquierda: Pagos y techo */}
+              <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/80 p-4 dark:border-white/10">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[14px] font-bold text-marino dark:text-white">Pagos y comprobantes</h3>
+                    {puedeEditar && vta.estado !== "Cancelada" && saldoNum > 0 && (
+                      <button type="button" onClick={() => setAgregandoPago(true)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
+                        + Agregar abono
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {a && (
+                      <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[12.5px] dark:bg-white/[0.04]">
+                        <div>
+                          <span className="font-semibold text-marino dark:text-white">Adelanto de separación</span>
+                          <p className="text-[11.5px] text-slate-500">{a.medioPago}{a.fechaPago ? ` · ${fechaLarga(a.fechaPago)}` : ""}</p>
+                        </div>
+                        <span className="cifra font-bold text-marino dark:text-white">{S.soles(a.monto)}</span>
+                      </div>
+                    )}
+
+                    {vta.pagos?.length ? (
+                      vta.pagos.map((p) => (
+                        <div key={p.codpagven} data-pago-venta={p.numero} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-white px-3 py-2.5 text-[12.5px] dark:border-white/10 dark:bg-white/[0.02]">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded bg-marino/10 px-1.5 py-0.5 text-[10.5px] font-bold text-marino dark:bg-white/15 dark:text-white">{p.medioPago}</span>
+                              <span className="text-slate-500">{fechaLarga(p.fecha)}</span>
+                              {p.referencia && <span className="font-mono text-[11px] text-slate-400">Op. {p.referencia}</span>}
+                            </div>
+                            {p.observacion && <p className="mt-0.5 text-[11.5px] text-slate-500">{p.observacion}</p>}
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            {p.rutaEvidencia && (
+                              <button type="button" onClick={() => verEvidencia(p.rutaEvidencia)} className="rounded-md bg-sky-50 px-2 py-1 text-[11.5px] font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300" data-ver-evidencia>
+                                Ver voucher
+                              </button>
+                            )}
+                            <span className="cifra font-bold text-emerald-700 dark:text-emerald-300">{S.soles(p.monto)}</span>
+                          </div>
+                        </div>
+                      ))
+                    ) : !a ? (
+                      <div className="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center dark:border-white/15">
+                        <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400">Aún no se registran pagos ni vouchers.</p>
+                        {puedeEditar && vta.estado !== "Cancelada" && saldoNum > 0 && (
+                          <button type="button" onClick={() => setAgregandoPago(true)} className="btn btn-secondary mt-2.5 !py-1.5 text-[12.5px]">
+                            + Registrar pago / adjuntar comprobante
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Resumen compacto de techo y notas */}
+                <div className="space-y-1.5 border-t border-slate-100 pt-3 text-[12.5px] dark:border-white/10" data-techo-venta={t.decision || ""}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-500">Techo acordado</span>
+                    <div className="flex items-center gap-2">
+                      <span className={`font-semibold ${t.decision === S.POR_DEFINIR ? "text-amber-700 dark:text-amber-300" : "text-marino dark:text-white"}`}>
+                        {t.decision === S.CON_TECHO ? `${vta.techoNombre || "Con techo"} (+ ${S.soles(acordado)})` : S.textoDecision({ ...t, nombre: vta.techoNombre })}
+                      </span>
+                      {puedeEditar && t.decision === S.POR_DEFINIR && (
+                        <button type="button" className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300" onClick={() => setEligiendo(true)} data-elegir-techo-venta>
+                          Elegir
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {adecuacion && <p className="text-[11.5px] text-amber-700 dark:text-amber-300" data-adecuacion-pendiente>{adecuacion}</p>}
+                  {obs.resto && (
+                    <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[12px] text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">
+                      <span className="font-semibold">Nota:</span> {obs.resto}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Columna derecha: Acuerdo de entrega rápido + Entrega efectiva */}
+              <div className="space-y-3">
+                {faltaAcuerdoEntrega && puedeModificar && (
+                  <div className="space-y-2.5 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 dark:border-sky-500/30 dark:bg-sky-500/10">
+                    <div>
+                      <p className="text-[13px] font-bold text-marino dark:text-white">Definir entrega pactada</p>
+                      <p className="text-[11.5px] text-slate-600 dark:text-slate-300">Completa cómo y en qué sede se entregará para habilitar el registro de entrega.</p>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-2 gap-1">
+                        {[["armada", "Armada"], ["embalada", "Embalada"]].map(([val, lbl]) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setAcuerdoModo(val)}
+                            className={`rounded-lg border px-2 py-1.5 text-[12px] font-semibold transition ${
+                              acuerdoModo === val
+                                ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
+                                : "border-slate-200 bg-white text-slate-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                      <select
+                        className="field-input !py-1.5 text-[12.5px]"
+                        value={acuerdoSede}
+                        onChange={(e) => setAcuerdoSede(e.target.value)}
+                      >
+                        <option value="">Elige sede…</option>
+                        {sedesRapido.map((s) => <option key={s.codsed} value={s.codsed}>{s.nombre}</option>)}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={guardandoAcuerdo || !acuerdoSede || !acuerdoModo}
+                      onClick={guardarAcuerdoRapido}
+                      className="btn btn-primary w-full !py-1.5 text-[12.5px]"
+                    >
+                      {guardandoAcuerdo ? "Guardando…" : "Guardar acuerdo de entrega"}
+                    </button>
+                  </div>
+                )}
+
+                {verEntrega
+                  ? <EntregaVenta venta={vta} unidad={unidad} consulta={entrega} puedeEditar={puedeEditar} compacto onCambio={listo} />
+                  : <EntregaVenta venta={vta} unidad={unidad} consulta={{ error: { status: 403 } }} puedeEditar={false} compacto />}
+              </div>
+            </div>
+          </>
+        )}
+
+        {vta && entregada && onCorregir && <p className="mt-3 text-[12px] text-slate-500" data-nota-corregir-entregada>Con la entrega registrada ya no se corrige el comprador ni la moto.</p>}
+        {vta && onCancelar && <NotaPermisoCancelar operacion={vta} />}
+      </Card>
+
       {eligiendo && vta && (
         <ElegirTechoModal
           unidad={unidad}
@@ -1522,6 +1754,22 @@ export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, on
           onGuardado={() => { setEligiendo(false); listo(); }}
         />
       )}
-    </Card>
+      {agregandoPago && vta && (
+        <ModalAgregarPagoVenta
+          venta={vta}
+          unidad={unidad}
+          onClose={() => setAgregandoPago(false)}
+          onGuardado={listo}
+        />
+      )}
+      {editandoVenta && vta && (
+        <ModalEditarVentaPendiente
+          venta={vta}
+          unidad={unidad}
+          onClose={() => setEditandoVenta(false)}
+          onGuardado={listo}
+        />
+      )}
+    </div>
   );
 }

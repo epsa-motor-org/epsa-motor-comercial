@@ -3,7 +3,8 @@ import { autenticar, exigirRoles } from '../middleware/autenticacion';
 import type { FabricaCliente } from '../middleware/autenticacion';
 import {
   consultarVentas, crearVenta, guardarComprobanteVenta, guardarTechoVenta, subirEvidenciaVenta,
-  listarMotosVendidas, actualizarClienteVenta, buscarCompradoresVenta, completarClienteVenta
+  listarMotosVendidas, actualizarClienteVenta, buscarCompradoresVenta, completarClienteVenta,
+  agregarPagoVenta, editarVentaPendiente
 } from '../controllers/venta.controller';
 import { recibirEvidenciaVenta } from '../middleware/venta.evidencia';
 import { obtenerVentaDeUnidad } from '../controllers/venta.consulta.controller';
@@ -40,6 +41,8 @@ export function crearRutasTechoVenta(fabrica?: FabricaCliente) {
   router.get('/:codven/correcciones-relacion', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), consultarHistorialCorreccionVenta);
   router.put('/:codven/techo', autenticar(fabrica), exigirRoles(...ROLES_VENTA), guardarTechoVenta);
   router.put('/:codven/comprobante', autenticar(fabrica), exigirRoles(...ROLES_VENTA), guardarComprobanteVenta);
+  router.post('/:codven/pagos', autenticar(fabrica), exigirRoles(...ROLES_VENTA), agregarPagoVenta);
+  router.patch('/:codven', autenticar(fabrica), exigirRoles(...ROLES_VENTA), editarVentaPendiente);
   router.get('/:codven/entrega', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarEntrega);
   router.post('/:codven/entrega', autenticar(fabrica), exigirRoles(...ROLES_VENTA), registrarEntrega);
   router.post('/:codven/retorno', autenticar(fabrica), exigirRoles('Gerente'), registrarRetorno);

@@ -10,6 +10,7 @@ import { mensajeError } from "../../lib/errores";
 import { unidadCentralApi, useConsultaCentral } from "../../servicios/central";
 import { etapaConEntrega, preparacionDe, techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
 import { listarFotosUnidad } from "../../servicios/fotosUnidad";
+import { listarDocumentosUnidad } from "../../servicios/documentosUnidad";
 import { Aviso, Campo, Card, PageHeader, useConfirm, useToast } from "../../components/ui";
 import { AvisoConexion, BarraActualizacion, ColorUnidad, PillComercial, PillPreparacion, capital } from "../../components/dashboard/Central";
 import MovimientosUnidad from "../../components/dashboard/MovimientosUnidad";
@@ -23,6 +24,7 @@ import { RegistrarRetornoModal } from "../../components/dashboard/EntregaCentral
 import { SEPARACION, VENTA } from "../../servicios/cancelacionCentral";
 import { CorreccionesUnidadCard, CorregirVentaModal } from "../../components/dashboard/CorregirCentral";
 import { FotosUnidadPanel } from "../../components/dashboard/FotosUnidad";
+import DocumentosUnidadPanel from "../../components/dashboard/DocumentosUnidadPanel";
 
 const limpiar = (t) => String(t || "").trim().replace(/\s+/g, " ");
 
@@ -50,8 +52,11 @@ function FichaCentral({ id }) {
   const [corrigiendo, setCorrigiendo] = useState(null);
   const [versionCorrecciones, setVersionCorrecciones] = useState(0);
   const [entregaVenta, setEntregaVenta] = useState(null);
+  const [ventaActual, setVentaActual] = useState(null);
   const [fotos, setFotos] = useState([]);
   const [faltaSqlFotos, setFaltaSqlFotos] = useState(false);
+  const [documentos, setDocumentos] = useState([]);
+  const [faltaSqlDocs, setFaltaSqlDocs] = useState(false);
 
   const { state } = useLocation();
   const valido = /^[1-9]\d{0,18}$/.test(String(id));
@@ -74,9 +79,18 @@ function FichaCentral({ id }) {
     } catch { /* silencioso */ }
   }, [id, valido]);
 
-  useEffect(() => { cargarFotos(); }, [cargarFotos]);
+  const cargarDocumentos = useCallback(async () => {
+    if (!valido) return;
+    try {
+      const r = await listarDocumentosUnidad(id);
+      setFaltaSqlDocs(r.faltaSql);
+      if (!r.faltaSql) setDocumentos(r.docs);
+    } catch { /* silencioso */ }
+  }, [id, valido]);
 
-  const recargar = () => { consulta.refrescar(true); cargarFotos(); };
+  useEffect(() => { cargarFotos(); cargarDocumentos(); }, [cargarFotos, cargarDocumentos]);
+
+  const recargar = () => { consulta.refrescar(true); cargarFotos(); cargarDocumentos(); };
 
   if (!valido || (consulta.error?.status === 404 && !consulta.error?.detalle?.sinRuta && !u)) {
     return <div className="space-y-3"><Aviso tipo="error">No encontramos la unidad {id}.</Aviso><Link className="btn btn-secondary !py-2 text-[13.5px]" to="/admin/inventario">Volver al inventario</Link></div>;
@@ -107,11 +121,15 @@ function FichaCentral({ id }) {
   const prep = etapaConEntrega(preparacionDe(p), entregaVigente);
   const tieneOperacion = u.comercial === "Separada" || u.comercial === "Vendida";
 
+  const nVouchersVenta = (ventaActual?.pagos || []).filter((pg) => Boolean(pg.rutaEvidencia)).length;
+  const nDocsTotal = documentos.length + nVouchersVenta;
+
   const tabs = [
     { id: "resumen", label: "Resumen y fotos", badge: fotos.length ? `${fotos.length}/5` : null },
     { id: "preparacion", label: "Preparación y techo" },
     { id: "movimientos", label: "Movimientos" },
     { id: "operacion", label: "Operación", badge: tieneOperacion ? u.comercial : null },
+    { id: "documentos", label: "Documentos", badge: nDocsTotal ? String(nDocsTotal) : null },
   ];
 
   return (
@@ -247,6 +265,7 @@ function FichaCentral({ id }) {
             puedeEditar={separa}
             onCambio={recargar}
             onEntrega={setEntregaVenta}
+            onVentaCargada={setVentaActual}
             onRetorno={setRetornando}
             version={versionCorrecciones + versionCancelaciones}
             onCancelar={(v) => setCancelando({ tipo: VENTA, operacion: v })}
@@ -270,6 +289,18 @@ function FichaCentral({ id }) {
         <div className="empty:hidden"><CancelacionesUnidadCard unidad={u} version={versionCancelaciones} /></div>
         <div className="empty:hidden"><CorreccionesUnidadCard unidad={u} version={versionCorrecciones} /></div>
       </div>
+
+      {/* Tab 5: Documentos (contratos, comprobantes de pago, boletas, tarjeta/placa, actas) */}
+      {tab === "documentos" && (
+        <DocumentosUnidadPanel
+          unidad={u}
+          venta={ventaActual}
+          documentos={documentos}
+          faltaSql={faltaSqlDocs}
+          puedeEditar={gestiona || separa}
+          onCambio={cargarDocumentos}
+        />
+      )}
 
       {separando && <SepararMotoCentral unidad={u} onClose={() => setSeparando(false)} onHecho={() => { recargar(); setTab("operacion"); }} onConflicto={recargar} />}
       {vendiendo && <VenderMotoCentral unidad={u} onClose={() => setVendiendo(false)} onHecho={() => { recargar(); setTab("operacion"); }} onConflicto={recargar} />}

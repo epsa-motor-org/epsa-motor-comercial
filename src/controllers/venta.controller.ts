@@ -5,7 +5,7 @@ import { validarIdCompra } from '../utils/compra.validacion';
 import {
   obtenerClaveIdempotenciaVenta, validarCrearVenta, validarGuardarTechoVenta,
   validarGuardarComprobanteVenta, validarConsultaVentas, validarActualizarClienteVenta,
-  validarCompletarClienteVenta
+  validarCompletarClienteVenta, validarAgregarPagoVenta, validarEditarVentaPendiente
 } from '../utils/venta.validacion';
 import { responderErrorVenta } from '../utils/venta.errores';
 import { verificarBytesEvidencia } from '../utils/separacion.apoyo.validacion';
@@ -80,5 +80,21 @@ export const subirEvidenciaVenta: RequestHandler = async (req, res) => {
     const formato = verificarBytesEvidencia(req.file.buffer);
     const data = await servicio.subirEvidenciaVenta(res.locals.db, coduni, req.file.buffer, formato);
     res.status(201).json({ ok: true, data });
+  } catch (error) { responderErrorVenta(res, error); }
+};
+
+export const agregarPagoVenta: RequestHandler = async (req, res) => {
+  try {
+    const input = validarAgregarPagoVenta(req.params.codven, req.body);
+    const data = await servicio.agregarPagoVenta(res.locals.db, input.codven, input.pago);
+    res.status(201).json({ ok: true, data });
+  } catch (error) { responderErrorVenta(res, error); }
+};
+
+export const editarVentaPendiente: RequestHandler = async (req, res) => {
+  try {
+    const input = validarEditarVentaPendiente(req.params.codven, req.body);
+    const data = await servicio.editarVentaPendiente(res.locals.db, input.codven, input.datos);
+    res.status(200).json({ ok: true, data });
   } catch (error) { responderErrorVenta(res, error); }
 };

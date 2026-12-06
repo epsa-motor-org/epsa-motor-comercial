@@ -377,3 +377,98 @@ export function validarCompletarClienteVenta(codcli: unknown, body: unknown) {
   }
   return { codcli: id, datos: limpio };
 }
+
+const CAMPOS_PAGO_POSTERIOR = [
+  'monto', 'fecha', 'medioPago', 'referencia', 'rutaEvidencia', 'observacion', 'codusuConfirmador'
+] as const;
+
+export function validarAgregarPagoVenta(codven: unknown, body: unknown) {
+  const id = validarIdCompra(codven, 'codven');
+  const datos = objeto(body, 'El cuerpo');
+  const extra = Object.keys(datos).find(campo => !CAMPOS_PAGO_POSTERIOR.includes(campo as typeof CAMPOS_PAGO_POSTERIOR[number]));
+  if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
+  const monto = validarImporte(datos.monto, 'monto');
+  const fecpag = fecha(datos.fecha, 'fecha');
+  if (datos.medioPago !== 'Efectivo' && datos.medioPago !== 'Transferencia'
+    && datos.medioPago !== 'Depósito' && datos.medioPago !== 'Yape / Plin')
+    throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo, Transferencia, Depósito o Yape / Plin');
+  const referencia = texto(datos.referencia, 'referencia', 200);
+  const rutaEvidencia = texto(datos.rutaEvidencia, 'rutaEvidencia', 2048);
+  const observacion = texto(datos.observacion, 'observacion', 2000);
+  let codusuConfirmador: string | null = null;
+  if (datos.codusuConfirmador !== undefined && datos.codusuConfirmador !== null && datos.codusuConfirmador !== '') {
+    codusuConfirmador = idPositivo(typeof datos.codusuConfirmador === 'string' ? Number(datos.codusuConfirmador) : datos.codusuConfirmador, 'codusuConfirmador');
+  }
+  return {
+    codven: id,
+    pago: {
+      monto,
+      fecha: fecpag,
+      medioPago: datos.medioPago,
+      referencia: datos.medioPago === 'Efectivo' ? null : referencia,
+      rutaEvidencia: datos.medioPago === 'Efectivo' ? null : rutaEvidencia,
+      observacion,
+      codusuConfirmador
+    }
+  };
+}
+
+const CAMPOS_EDITAR_VENTA = [
+  'modalidad', 'fechaVenta', 'codsedAtencion', 'codsedEntregaPrevista',
+  'precioBaseAcordado', 'decisionTecho', 'codtte', 'adicionalTechoAcordado',
+  'descuento', 'motivoDescuento', 'observacion'
+] as const;
+
+export function validarEditarVentaPendiente(codven: unknown, body: unknown) {
+  const id = validarIdCompra(codven, 'codven');
+  const datos = objeto(body, 'El cuerpo');
+  const claves = Object.keys(datos);
+  if (!claves.length) throw new ErrorHttp(400, 'Envía al menos un campo para actualizar');
+  const extra = claves.find(campo => !CAMPOS_EDITAR_VENTA.includes(campo as typeof CAMPOS_EDITAR_VENTA[number]));
+  if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
+
+  const limpio: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(datos, 'modalidad')) {
+    if (typeof datos.modalidad !== 'string' || !MODALIDADES.includes(datos.modalidad as ModalidadVenta))
+      throw new ErrorHttp(400, 'modalidad debe ser Contado o Crédito');
+    limpio.modalidad = datos.modalidad;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'fechaVenta')) {
+    limpio.fechaVenta = fecha(datos.fechaVenta, 'fechaVenta');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'codsedAtencion')) {
+    const v = datos.codsedAtencion;
+    limpio.codsedAtencion = idPositivo(typeof v === 'string' ? Number(v) : v, 'codsedAtencion');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'codsedEntregaPrevista')) {
+    const v = datos.codsedEntregaPrevista;
+    limpio.codsedEntregaPrevista = v === null || v === '' ? null : idPositivo(typeof v === 'string' ? Number(v) : v, 'codsedEntregaPrevista');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'precioBaseAcordado')) {
+    limpio.precioBaseAcordado = validarImporte(datos.precioBaseAcordado, 'precioBaseAcordado');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'decisionTecho')) {
+    if (typeof datos.decisionTecho !== 'string' || !DECISIONES_TECHO.includes(datos.decisionTecho as DecisionTechoVenta))
+      throw new ErrorHttp(400, 'decisionTecho debe ser Por definir, Sin techo o Con techo');
+    limpio.decisionTecho = datos.decisionTecho;
+    if (datos.decisionTecho === 'Con techo') {
+      const c = datos.codtte;
+      limpio.codtte = idPositivo(typeof c === 'string' ? Number(c) : c, 'codtte');
+    } else {
+      limpio.codtte = null;
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'adicionalTechoAcordado')) {
+    limpio.adicionalTechoAcordado = validarAdicionalTecho(datos.adicionalTechoAcordado, 'adicionalTechoAcordado');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'descuento')) {
+    limpio.descuento = validarDescuento(datos.descuento);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'motivoDescuento')) {
+    limpio.motivoDescuento = texto(datos.motivoDescuento, 'motivoDescuento', 500);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'observacion')) {
+    limpio.observacion = texto(datos.observacion, 'observacion', 2000);
+  }
+  return { codven: id, datos: limpio };
+}
