@@ -6,6 +6,7 @@ import { mensajeError } from "../../lib/errores";
 import { formatoDia } from "../../lib/validar";
 import { Aviso, useToast } from "../ui";
 import { ColorUnidad } from "./Central";
+import SelectorUbigeoPeru from "./SelectorUbigeoPeru";
 
 const TIPOS_DOC = [
   { codtdo: "1", label: "DNI" },
@@ -45,6 +46,9 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
     celular: "",
     correo: "",
     direccion: "",
+    departamento: "",
+    provincia: "",
+    distrito: "",
     estadoPlaca: "Sin iniciar",
     placa: "",
     observacion: "",
@@ -63,6 +67,9 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
       celular: item.cliente?.celular || "",
       correo: item.cliente?.correo || "",
       direccion: item.cliente?.direccion || "",
+      departamento: item.cliente?.departamento || "",
+      provincia: item.cliente?.provincia || "",
+      distrito: item.cliente?.distrito || "",
       estadoPlaca: item.unidad?.estadoPlaca || "Sin iniciar",
       placa: item.unidad?.placa || "",
       observacion: item.observacion || "",
@@ -120,6 +127,9 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
         celular: form.celular.trim() || null,
         correo: form.correo.trim() || null,
         direccion: form.direccion.trim() || null,
+        departamento: form.departamento || null,
+        provincia: form.provincia || null,
+        distrito: form.distrito || null,
         estadoPlaca: form.estadoPlaca || "Sin iniciar",
         placa: form.placa.trim().toUpperCase() || null,
         observacion: form.observacion.trim() || null,
@@ -307,7 +317,7 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
                     />
                   </div>
                   <div>
-                    <label htmlFor="mv-cor" className="field-label">Correo electrónico</label>
+                    <label htmlFor="mv-cor" className="field-label">Correo electrónico (opcional)</label>
                     <input
                       id="mv-cor"
                       type="email"
@@ -319,15 +329,23 @@ export default function DrawerMotoVendida({ item, onClose, onGuardado }) {
                     />
                   </div>
                 </div>
+                <SelectorUbigeoPeru
+                  idPrefijo="mv-ubigeo"
+                  disabled={guardando}
+                  departamento={form.departamento}
+                  provincia={form.provincia}
+                  distrito={form.distrito}
+                  onChange={({ departamento, provincia, distrito }) => setForm((p) => ({ ...p, departamento, provincia, distrito }))}
+                />
                 <div>
-                  <label htmlFor="mv-dir" className="field-label">Dirección / distrito</label>
+                  <label htmlFor="mv-dir" className="field-label">Dirección (calle / referencia)</label>
                   <input
                     id="mv-dir"
                     className="field-input"
                     maxLength={200}
                     value={form.direccion}
                     onChange={(e) => setForm((p) => ({ ...p, direccion: e.target.value }))}
-                    placeholder="Ej. Av. Túpac Amaru 1240, Comas"
+                    placeholder="Ej. Av. Túpac Amaru 1240"
                   />
                 </div>
               </div>

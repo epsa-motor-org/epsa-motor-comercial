@@ -14,6 +14,7 @@ import { Aviso, Campo, Card, Modal, useToast } from "../ui";
 import { IconCheck } from "../Icons";
 import { CabeceraMoto, ElegirTechoModal, VistaCaptura } from "./SepararCentral";
 import BuscarCompradorCombobox, { detectarCoincidenciaCelular } from "./BuscarCompradorCombobox";
+import SelectorUbigeoPeru from "./SelectorUbigeoPeru";
 import { BotonCancelar, NotaPermisoCancelar } from "./CancelarCentral";
 import { BotonCorregir } from "./CorregirCentral";
 import { EntregaVenta, VentaCanceladaEntregadaCard } from "./EntregaCentral";
@@ -25,13 +26,32 @@ const NO_CONFIRMADO = "No se pudo confirmar si la venta se guardó porque falló
 const COMPRADOR_VACIO = {
   nombres: "", apellidoPaterno: "", apellidoMaterno: "", telefono: "",
   codtdo: "1", numeroDocumento: "", correo: "", direccion: "",
+  departamento: "", provincia: "", distrito: "",
 };
 const TIPOS_DOC = [
-  { codtdo: "1", label: "DNI" },
-  { codtdo: "2", label: "RUC" },
-  { codtdo: "3", label: "Carné de extranjería" },
-  { codtdo: "4", label: "Pasaporte" },
+  { codtdo: "1", label: "DNI", placeholder: "8 dígitos", max: 8, numerico: true },
+  { codtdo: "2", label: "RUC", placeholder: "11 dígitos", max: 11, numerico: true },
+  { codtdo: "3", label: "Carné de extranjería", placeholder: "Ej. 001234567", max: 20, numerico: false },
+  { codtdo: "4", label: "Pasaporte", placeholder: "Ej. AB1234567", max: 20, numerico: false },
 ];
+
+function filtrarDocumento(codtdo, valor) {
+  const limpio = String(valor || "").toUpperCase();
+  if (codtdo === "1") return limpio.replace(/\D/g, "").slice(0, 8);
+  if (codtdo === "2") return limpio.replace(/\D/g, "").slice(0, 11);
+  return limpio.replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+}
+
+function errorDocumento(codtdo, valor) {
+  const num = String(valor || "").trim().toUpperCase();
+  if (!num) return "Ingresa el número de documento.";
+  if (codtdo === "1" && !/^\d{8}$/.test(num)) return "El DNI debe tener exactamente 8 dígitos.";
+  if (codtdo === "2" && !/^\d{11}$/.test(num)) return "El RUC debe tener exactamente 11 dígitos.";
+  if ((codtdo === "3" || codtdo === "4") && !/^[A-Z0-9-]{6,20}$/.test(num)) {
+    return "Ingresa entre 6 y 20 caracteres alfanuméricos.";
+  }
+  return "";
+}
 const PASOS = [
   { num: 1, label: "Comprador" },
   { num: 2, label: "Techo y precio" },
@@ -144,7 +164,6 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   const [registrado, setRegistrado] = useState(null);
   const [compradorElegido, setCompradorElegido] = useState(null);
   const [compradoresLista, setCompradoresLista] = useState(null);
-  const [mostrarExtrasCli, setMostrarExtrasCli] = useState(false);
 
   // Paso 2: Techo y precios
   const [v, setV] = useState({
@@ -178,9 +197,29 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
 
   const cargar = useCallback(() => {
     setErrCarga(null);
-    Promise.all([S.formularioSeparacionApi(), V.sedesVentaApi(), conversion ? S.separacionActivaApi(unidad.coduni) : Promise.resolve(null)]).then(([f, ss, s]) => {
+    Promise.all([
+      S.formularioSeparacionApi(),
+      V.sedesVentaApi(),
+      conversion ? S.separacionActivaApi(unidad.coduni) : Promise.resolve(null),
+      conversion ? V.compradoresVentaApi().catch(() => null) : Promise.resolve(null),
+    ]).then(([f, ss, s, comp]) => {
       if (conversion && !s) throw Object.assign(new Error("La moto figura separada, pero no se encontró su separación activa. Actualiza la página."), { status: 409 });
       setForm(f); setSedes(ss); setSep(s);
+      if (conversion && s?.comprador?.codcli && comp?.clientes) {
+        const cli = comp.clientes.find((c) => String(c.codcli) === String(s.comprador.codcli));
+        if (cli) {
+          setNuevo((p) => ({
+            ...p,
+            codtdo: cli.codtdo ? String(cli.codtdo) : p.codtdo || "1",
+            numeroDocumento: cli.numeroDocumento || "",
+            correo: cli.correo || "",
+            direccion: cli.direccion || "",
+            departamento: cli.departamento || "",
+            provincia: cli.provincia || "",
+            distrito: cli.distrito || "",
+          }));
+        }
+      }
       const lugar = unidad.ubicacion?.tipubi === "Sede" ? ss.find((x) => x.nombre === unidad.ubicacion.nomubi) : null;
       const tipos = f.tiposTecho || [];
       let tipoIni = null;
@@ -293,17 +332,39 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
       numeroDocumento: cli?.numeroDocumento || "",
       correo: cli?.correo || it.correo || "",
       direccion: cli?.direccion || "",
+      departamento: cli?.departamento || "",
+      provincia: cli?.provincia || "",
+      distrito: cli?.distrito || "",
     };
     setNuevo(next);
-    if (next.numeroDocumento || next.correo || next.direccion) setMostrarExtrasCli(true);
     if (it.tipo === "lead" && it.responsableCodusu && form && esGerencia) {
       const permitidos = S.responsablesPermitidos(form, null);
       if (permitidos.some((r) => r.codusu === String(it.responsableCodusu))) {
         setV((p) => ({ ...p, responsable: String(it.responsableCodusu) }));
       }
     }
-    setErr((e) => ({ ...e, comprador: undefined, c_nombres: undefined, c_apellidoPaterno: undefined, c_telefono: undefined }));
-    setTocados((p) => ({ ...p, c_nombres: true, c_apellidoPaterno: true, c_telefono: true }));
+    setErr((e) => ({
+      ...e,
+      comprador: undefined,
+      c_nombres: undefined,
+      c_apellidoPaterno: undefined,
+      c_telefono: undefined,
+      c_codtdo: undefined,
+      c_numeroDocumento: undefined,
+      c_departamento: undefined,
+      c_provincia: undefined,
+      c_distrito: undefined,
+    }));
+    setTocados((p) => ({
+      ...p,
+      c_nombres: true,
+      c_apellidoPaterno: true,
+      c_telefono: true,
+      ...(next.numeroDocumento ? { c_numeroDocumento: true } : {}),
+      ...(next.departamento ? { c_departamento: true } : {}),
+      ...(next.provincia ? { c_provincia: true } : {}),
+      ...(next.distrito ? { c_distrito: true } : {}),
+    }));
   }
 
   const tocar = (k) => setTocados((p) => (p[k] ? p : { ...p, [k]: true }));
@@ -330,9 +391,17 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     const e = {};
     if (!conversion) {
       Object.assign(e, Object.fromEntries(Object.entries(S.erroresComprador(nuevo)).map(([k, x]) => [`c_${k}`, x])));
-      if (nuevo.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo.correo.trim())) {
-        e.c_correo = "Escribe un correo electrónico válido.";
-      }
+    }
+    if (!TIPOS_DOC.some((t) => t.codtdo === String(nuevo.codtdo))) {
+      e.c_codtdo = "Elige el tipo de documento.";
+    }
+    const eDoc = errorDocumento(String(nuevo.codtdo || "1"), nuevo.numeroDocumento);
+    if (eDoc) e.c_numeroDocumento = eDoc;
+    if (!nuevo.departamento) e.c_departamento = "Elige el departamento.";
+    if (!nuevo.provincia) e.c_provincia = "Elige la provincia.";
+    if (!nuevo.distrito) e.c_distrito = "Elige el distrito.";
+    if (nuevo.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo.correo.trim())) {
+      e.c_correo = "Escribe un correo electrónico válido.";
     }
     return e;
   }
@@ -478,14 +547,24 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
           if (!elegido.activo) { setPaso(1); setErr({ comprador: "Este comprador está inactivo: no se puede vender a su nombre." }); return; }
         }
         codcli = elegido.codcli;
-        const tieneExtras = Boolean(nuevo.numeroDocumento.trim() || nuevo.correo.trim() || nuevo.direccion.trim());
-        if (tieneExtras && codcli) {
+      }
+
+      if (codcli) {
+        setEnviando("Guardando documento y ubicación del cliente…");
+        try {
           await V.completarClienteVentaApi(codcli, {
-            codtdo: nuevo.numeroDocumento.trim() ? (nuevo.codtdo || "1") : null,
-            numeroDocumento: nuevo.numeroDocumento.trim().toUpperCase() || null,
+            codtdo: nuevo.codtdo || "1",
+            numeroDocumento: nuevo.numeroDocumento.trim().toUpperCase(),
             correo: nuevo.correo.trim() || null,
             direccion: nuevo.direccion.trim() || null,
-          }).catch(() => {});
+            departamento: nuevo.departamento || null,
+            provincia: nuevo.provincia || null,
+            distrito: nuevo.distrito || null,
+          });
+        } catch (er) {
+          setPaso(1);
+          setErr({ comprador: `No se pudo guardar el documento o ubicación del cliente: ${mensajeError(er)}` });
+          return;
         }
       }
 
@@ -799,32 +878,104 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                         </button>
                       </div>
                     )}
-
-                    <div>
-                      <button type="button" onClick={() => setMostrarExtrasCli((o) => !o)} className="text-[12.5px] font-semibold text-marino hover:underline dark:text-sky-300">
-                        {mostrarExtrasCli ? "▾ Ocultar DNI/RUC, correo y dirección" : "+ Agregar DNI/RUC, correo y dirección (opcional)"}
-                      </button>
-                      {mostrarExtrasCli && (
-                        <div className="mt-2.5 grid gap-3 rounded-xl bg-slate-50/80 p-3 sm:grid-cols-2 dark:bg-white/[0.03]">
-                          <Campo etiqueta="Tipo de documento">
-                            <select id="ven-tdoc" className="field-input" value={nuevo.codtdo} onChange={(e) => cambiarNuevo("codtdo", e.target.value)}>
-                              {TIPOS_DOC.map((d) => <option key={d.codtdo} value={d.codtdo}>{d.label}</option>)}
-                            </select>
-                          </Campo>
-                          <Campo etiqueta="N° de documento">
-                            <input id="ven-ndoc" className="field-input font-mono uppercase" maxLength={20} placeholder="DNI / RUC" value={nuevo.numeroDocumento} onChange={(e) => cambiarNuevo("numeroDocumento", e.target.value.toUpperCase())} />
-                          </Campo>
-                          <Campo etiqueta="Correo electrónico" error={ver("c_correo")}>
-                            <input id="ven-correo" type="email" className="field-input" maxLength={120} placeholder="cliente@correo.com" value={nuevo.correo} onChange={(e) => cambiarNuevo("correo", e.target.value)} />
-                          </Campo>
-                          <Campo etiqueta="Dirección / distrito">
-                            <input id="ven-direccion" className="field-input" maxLength={200} placeholder="Ej. Av. Túpac Amaru, Comas" value={nuevo.direccion} onChange={(e) => cambiarNuevo("direccion", e.target.value)} />
-                          </Campo>
-                        </div>
-                      )}
-                    </div>
                   </>
                 )}
+
+                {/* Documento obligatorio */}
+                {(() => {
+                  const cfgDoc = TIPOS_DOC.find((d) => d.codtdo === String(nuevo.codtdo)) || TIPOS_DOC[0];
+                  return (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Campo etiqueta="Tipo de documento *" error={ver("c_codtdo")}>
+                        <select
+                          id="ven-tdoc"
+                          className="field-input"
+                          value={nuevo.codtdo}
+                          onChange={(e) => {
+                            const nextTipo = e.target.value;
+                            setNuevo((p) => ({
+                              ...p,
+                              codtdo: nextTipo,
+                              numeroDocumento: filtrarDocumento(nextTipo, p.numeroDocumento),
+                            }));
+                            tocar("c_codtdo");
+                            setErr((er) => ({ ...er, c_codtdo: undefined, c_numeroDocumento: undefined, comprador: undefined }));
+                          }}
+                          onBlur={() => tocar("c_codtdo")}
+                        >
+                          {TIPOS_DOC.map((d) => <option key={d.codtdo} value={d.codtdo}>{d.label}</option>)}
+                        </select>
+                      </Campo>
+                      <Campo etiqueta="N° de documento *" error={ver("c_numeroDocumento")}>
+                        <input
+                          id="ven-ndoc"
+                          className="field-input font-mono uppercase"
+                          inputMode={cfgDoc.numerico ? "numeric" : "text"}
+                          maxLength={cfgDoc.max}
+                          autoComplete="off"
+                          placeholder={cfgDoc.placeholder}
+                          value={nuevo.numeroDocumento}
+                          onChange={(e) => cambiarNuevo("numeroDocumento", filtrarDocumento(String(nuevo.codtdo || "1"), e.target.value))}
+                          onBlur={() => tocar("c_numeroDocumento")}
+                        />
+                      </Campo>
+                    </div>
+                  );
+                })()}
+
+                {/* Ubicación Perú: Departamento / Provincia / Distrito */}
+                <div className="space-y-3 rounded-xl bg-slate-50/80 p-3 dark:bg-white/[0.03]">
+                  <SelectorUbigeoPeru
+                    idPrefijo="ven-ubigeo"
+                    obligatorio
+                    disabled={Boolean(enviando)}
+                    departamento={nuevo.departamento}
+                    provincia={nuevo.provincia}
+                    distrito={nuevo.distrito}
+                    errores={{
+                      departamento: ver("c_departamento"),
+                      provincia: ver("c_provincia"),
+                      distrito: ver("c_distrito"),
+                    }}
+                    onBlurCampo={(campo) => tocar(`c_${campo}`)}
+                    onChange={({ departamento, provincia, distrito }) => {
+                      setNuevo((p) => ({ ...p, departamento, provincia, distrito }));
+                      setErr((er) => ({
+                        ...er,
+                        c_departamento: undefined,
+                        c_provincia: undefined,
+                        c_distrito: undefined,
+                        comprador: undefined,
+                      }));
+                    }}
+                  />
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Campo etiqueta="Dirección (opcional)">
+                      <input
+                        id="ven-direccion"
+                        className="field-input"
+                        maxLength={200}
+                        placeholder="Ej. Av. Túpac Amaru 1240"
+                        value={nuevo.direccion}
+                        onChange={(e) => cambiarNuevo("direccion", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo etiqueta="Correo electrónico (opcional)" error={ver("c_correo")}>
+                      <input
+                        id="ven-correo"
+                        type="email"
+                        className="field-input"
+                        maxLength={120}
+                        placeholder="cliente@correo.com"
+                        value={nuevo.correo}
+                        onChange={(e) => cambiarNuevo("correo", e.target.value)}
+                        onBlur={() => tocar("c_correo")}
+                      />
+                    </Campo>
+                  </div>
+                </div>
+
                 {err.comprador && <Aviso tipo="error">{err.comprador}</Aviso>}
               </section>
             )}
