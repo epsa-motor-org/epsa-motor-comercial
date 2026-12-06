@@ -4,17 +4,16 @@
 // selector de columnas, exportación Excel/CSV y drawer de edición de datos de cliente y placa.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "../../components/dashboard/LinkPanel";
-import { inventarioApi, useConsultaCentral } from "../../servicios/central";
-import { ubicacionDe } from "../../servicios/inventarioCentral";
-import * as S from "../../servicios/separacionCentral";
+import { useConsultaCentral } from "../../servicios/central";
 import * as V from "../../servicios/ventaCentral";
 import { mensajeError } from "../../lib/errores";
 import { formatoDia } from "../../lib/validar";
-import { Aviso, Campo, Modal, PageHeader, SearchInput, Vacio, btnMini, useToast } from "../../components/ui";
-import { AvisoConexion, BarraActualizacion, ColorUnidad, PillComercial, sinApi } from "../../components/dashboard/Central";
+import { Aviso, PageHeader, SearchInput, Vacio, btnMini, useToast } from "../../components/ui";
+import { AvisoConexion, BarraActualizacion, ColorUnidad, sinApi } from "../../components/dashboard/Central";
 import SeccionPendiente from "../../components/dashboard/SeccionPendiente";
 import VenderMotoCentral from "../../components/dashboard/VenderCentral";
 import DrawerMotoVendida from "../../components/dashboard/DrawerMotoVendida";
+import ElegirMotoVentaModal from "../../components/dashboard/ElegirMotoVentaModal";
 
 const POR_PAGINA = 25;
 const CLAVE_COLUMNAS = "epsa-cols-motos-vendidas-v1";
@@ -197,71 +196,6 @@ function exportarCsv(filas) {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-}
-
-function ElegirMotoModal({ onClose, onElegir }) {
-  const [unidades, setUnidades] = useState(null);
-  const [error, setError] = useState(null);
-  const [texto, setTexto] = useState("");
-  const [coduni, setCoduni] = useState("");
-
-  useEffect(() => {
-    let vivo = true;
-    inventarioApi().then(({ unidades: u }) => vivo && setUnidades(u)).catch((er) => vivo && setError(er));
-    return () => { vivo = false; };
-  }, []);
-
-  const vendibles = useMemo(() => (unidades || []).filter(V.sePuedeVender), [unidades]);
-  const t = S.limpio(texto).toLowerCase();
-  const lista = vendibles.filter((u) => !t || `${u.nummotuni} ${u.chauni} ${u.nommod} ${u.coluni}`.toLowerCase().includes(t)).slice(0, 50);
-  const elegida = vendibles.find((u) => u.coduni === coduni) || null;
-
-  return (
-    <Modal
-      abierto
-      onClose={onClose}
-      titulo="Registrar venta de moto"
-      ancho="max-w-xl"
-      sinAvisoCambios
-      confirmarGuardar={false}
-      pie={
-        <>
-          <button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button>
-          <button className="btn btn-primary !py-2" disabled={!elegida} onClick={() => onElegir(elegida)}>Continuar</button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <p className="text-[13px] text-slate-500 dark:text-slate-400">Elige una unidad libre o separada para registrar la venta y su cliente.</p>
-        <Campo etiqueta="Buscar moto" ayuda="Motor, chasis, modelo o color">
-          <input className="field-input" value={texto} maxLength={100} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. Torito 4V, chasis o motor" />
-        </Campo>
-        {error && <Aviso tipo="error">No se pudo cargar el inventario: {mensajeError(error)}</Aviso>}
-        {!unidades && !error && <p className="text-[13px] text-slate-500">Cargando unidades…</p>}
-        {unidades && (lista.length === 0 ? (
-          <p className="text-[13px] text-slate-500">No hay unidades libres o separadas que coincidan.</p>
-        ) : (
-          <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
-            {lista.map((u) => (
-              <li key={u.coduni}>
-                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 text-[13px] transition ${coduni === u.coduni ? "border-marino bg-marino-50 dark:border-white/50 dark:bg-white/10" : "border-slate-200 hover:border-slate-300 dark:border-white/10"}`}>
-                  <input type="radio" name="mv-moto" className="mt-1 h-4 w-4 accent-marino" checked={coduni === u.coduni} onChange={() => setCoduni(u.coduni)} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-marino dark:text-white">{u.nommod}</span>
-                      <PillComercial comercial={u.comercial} />
-                    </span>
-                    <span className="block text-slate-500">Motor <span className="font-mono">{u.nummotuni}</span> · Chasis <span className="font-mono">{u.chauni}</span></span>
-                    <span className="block text-[12px] text-slate-400"><ColorUnidad color={u.coluni} /> · {ubicacionDe(u).texto}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        ))}
-      </div>
-    </Modal>
-  );
 }
 
 export default function MotosVendidas() {
@@ -804,7 +738,7 @@ export default function MotosVendidas() {
         />
       )}
       {eligiendo && (
-        <ElegirMotoModal
+        <ElegirMotoVentaModal
           onClose={() => setEligiendo(false)}
           onElegir={(u) => { setEligiendo(false); setVender(u); }}
         />
@@ -813,6 +747,7 @@ export default function MotosVendidas() {
         <VenderMotoCentral
           unidad={vender}
           onClose={() => setVender(null)}
+          onCambiarMoto={() => { setVender(null); setEligiendo(true); }}
           onHecho={() => consulta.refrescar(true)}
           onConflicto={() => consulta.refrescar(true)}
         />
