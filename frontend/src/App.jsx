@@ -41,6 +41,7 @@ const Compras = diferido(() => import("./pages/dashboard/Compras.HU-034"));
 const CompraDetalle = diferido(() => import("./pages/dashboard/CompraDetalle.HU-002"));
 const Equipo = diferido(() => import("./pages/dashboard/Equipo"));
 const RolesPermisos = diferido(() => import("./pages/dashboard/RolesPermisos"));
+const Bitacora = diferido(() => import("./pages/dashboard/Bitacora"));
 const SeguimientoCentral = diferido(() => import("./components/dashboard/SeguimientoCentral"));
 const VentasCentral = diferido(() => import("./components/dashboard/VentasCentral"));
 const MotosVendidas = diferido(() => import("./pages/dashboard/MotosVendidas"));
@@ -144,6 +145,7 @@ export default function App() {
               <Route path="compras/:id" element={<P s="compras"><CompraDetalle /></P>} />
               <Route path="equipo" element={<P s="equipo"><Equipo /></P>} />
               <Route path="permisos" element={<P s="permisos"><RolesPermisos /></P>} />
+              <Route path="bitacora" element={<P s="bitacora"><Bitacora /></P>} />
               <Route path="facturas-recibidas" element={<P s="facturasRecibidas"><FacturasRecibidas /></P>} />
               <Route path="facturas-recibidas/:id" element={<P s="facturasRecibidas"><FacturaRecibida /></P>} />
               <Route path="403" element={<Diferida><Prohibido /></Diferida>} />

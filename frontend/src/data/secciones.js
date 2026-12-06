@@ -35,6 +35,7 @@ export const GRUPOS_PANEL = [
       { to: "/admin/ubicaciones", label: "Ubicaciones", seccion: "ubicaciones", icono: "ubicaciones", descripcion: "Sedes, almacenes y talleres autorizados." },
       { to: "/admin/equipo", label: "Equipo", seccion: "equipo", icono: "equipo", descripcion: "Cuentas del panel, roles y turnos." },
       { to: "/admin/permisos", label: "Roles y permisos", seccion: "permisos", icono: "permisos", soloGerente: true, descripcion: "Secciones visibles por cada rol." },
+      { to: "/admin/bitacora", label: "Bitácora", seccion: "bitacora", icono: "bitacora", soloGerente: true, descripcion: "Registro automático de cambios por usuario durante la jornada." },
     ],
   },
 ];
@@ -122,6 +123,14 @@ export const MODULOS_MENU = [
         tabs: [
           { to: "/admin/equipo", label: "Equipo", seccion: "equipo" },
           { to: "/admin/permisos", label: "Roles y permisos", seccion: "permisos" },
+        ],
+      },
+      {
+        id: "bitacora",
+        label: "Bitácora",
+        icono: "bitacora",
+        tabs: [
+          { to: "/admin/bitacora", label: "Bitácora", seccion: "bitacora" },
         ],
       },
     ],
