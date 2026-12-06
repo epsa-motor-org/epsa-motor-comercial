@@ -478,8 +478,8 @@ export const ROLES = {
   },
   vendedor: {
     nombre: "Vendedor",
-    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "inventario", "movimientos"],
+    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "inventario", "movimientos", "preparacion"],
     permisos: ["ver", "crear", "unidades.observar", "unidades.gestionar", "unidades.trasladar", "separaciones.registrar"],
-    descripcion: "Atiende leads y seguimiento, gestiona fotos, techo y ubicación del stock, separa motos con adelanto y registra ventas.",
+    descripcion: "Atiende leads y seguimiento, edita techo, equipamiento, fotos, ubicación y preparación del stock, separa motos con adelanto y registra ventas.",
   },
 };

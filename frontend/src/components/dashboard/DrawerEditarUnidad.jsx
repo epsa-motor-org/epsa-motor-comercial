@@ -304,10 +304,10 @@ export default function DrawerEditarUnidad({
         condicionFisica: form.condicionFisica || null,
         estadoPlaca: form.estadoPlaca || "Sin iniciar",
         placa: String(form.placa || "").trim().toUpperCase() || null,
+        precioUnidad: parseMonto(form.precioUnidad, "Precio base"),
+        precioTecho: parseMonto(form.precioTecho, "Precio techo / equipamiento"),
       };
       if (puedeEditarPrecio) {
-        payloadFicha.precioUnidad = parseMonto(form.precioUnidad, "Precio base");
-        payloadFicha.precioTecho = parseMonto(form.precioTecho, "Precio techo / equipamiento");
         payloadFicha.costoCompra = parseMonto(form.costoCompra, "Costo de compra");
         payloadFicha.costoEquipamiento = parseMonto(form.costoEquipamiento, "Costo de equipamiento");
       }
@@ -370,7 +370,7 @@ export default function DrawerEditarUnidad({
             {[
               { id: "techo", label: "Techo y foto" },
               { id: "equipo", label: "Equipamiento" },
-              { id: "fabrica", label: puedeEditarPrecio ? "Fábrica y finanzas" : "Fábrica y placa" },
+              { id: "fabrica", label: puedeEditarPrecio ? "Fábrica y finanzas" : "Fábrica y precio" },
             ].map((t) => (
               <button
                 key={t.id}
@@ -820,7 +820,7 @@ export default function DrawerEditarUnidad({
                   <h3 className="text-[13px] font-bold text-marino dark:text-white">
                     {puedeEditarPrecio ? "Precio, costos y margen" : "Precio de venta"}
                   </h3>
-                  {puedeEditarPrecio && precioBaseModelo !== null && form.precioUnidad !== "" && !vendida && (
+                  {gestiona && precioBaseModelo !== null && form.precioUnidad !== "" && !vendida && (
                     <button type="button" onClick={() => setForm((p) => ({ ...p, precioUnidad: "" }))} className="text-[11.5px] font-semibold text-marino hover:underline dark:text-sky-300">
                       Usar catálogo ({fmtSoles(precioBaseModelo)})
                     </button>
@@ -837,7 +837,7 @@ export default function DrawerEditarUnidad({
                       min="0"
                       max="999999.99"
                       className="field-input cifra font-semibold"
-                      disabled={!puedeEditarPrecio || vendida || guardando}
+                      disabled={!gestiona || vendida || guardando}
                       value={form.precioUnidad}
                       onChange={(e) => setForm((p) => ({ ...p, precioUnidad: e.target.value }))}
                       placeholder={precioBaseModelo !== null ? `Catálogo: ${fmtSoles(precioBaseModelo)}` : "Precio base"}
@@ -852,7 +852,7 @@ export default function DrawerEditarUnidad({
                       min="0"
                       max="999999.99"
                       className="field-input cifra font-semibold"
-                      disabled={!puedeEditarPrecio || vendida || guardando}
+                      disabled={!gestiona || vendida || guardando}
                       value={form.precioTecho}
                       onChange={(e) => setForm((p) => ({ ...p, precioTecho: e.target.value }))}
                       placeholder={sinTecho ? "0 (sin techo)" : "Ej: 4000"}
