@@ -296,7 +296,7 @@ export function CorregirVentaModal({ venta: vta, unidad, onClose, onHecho, onCam
               <Dato k="Comprador" data="comprador-actual">{p.comprador?.nombre || "Sin dato"}</Dato>
               <Dato k="Moto" data="moto-actual"><Moto m={motoPreview(p.unidad)} /></Dato>
               <Dato k="Total y recibido" data="dinero"><span className="cifra">{S.soles(f.total)}</span>{` · recibido `}<span className="cifra">{S.soles(f.totalRecibido)}</span>{f.tieneAdelanto ? " (incluye el adelanto de la separación)" : ""}{Number(vta.descuento) > 0 ? <span className="block text-[12px] font-normal text-slate-500">Incluye un descuento autorizado de {S.soles(vta.descuento)}.</span> : null}</Dato>
-              <Dato k="Comprobante">{f.comprobanteExterno ? `${f.comprobanteExterno.referencia || f.comprobanteExterno.numero || "Registrado"}: sigue en esta venta` : "Sin comprobante registrado"}</Dato>
+              {f.comprobanteExterno && <Dato k="Comprobante">{`${f.comprobanteExterno.referencia || f.comprobanteExterno.numero || "Registrado"}: sigue en esta venta`}</Dato>}
             </dl>
           </div>
         )}
