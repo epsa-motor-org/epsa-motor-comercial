@@ -6,6 +6,8 @@
 // separadas) y se completa la venta. Ya no se registra marcando un interesado como convertido (CP-006-18 y CP-006-19).
 // HU-021: las ventas canceladas siguen en la lista (no se borran), marcadas «Cancelada», con lo recibido que se conserva y
 // el detalle de su cancelación. Ya no tienen saldo por cobrar ni cuentan como venta vigente de la moto.
+// HU-017: cada venta muestra el interesado vinculado y su etapa. Desde Seguimiento, «Venta concretada» abre este mismo
+// registro (elegir moto y asistente) con el interesado ya elegido.
 import { useEffect, useState } from "react";
 import { Link } from "./LinkPanel";
 import { useAuth } from "../../context/AuthContext";
@@ -23,7 +25,17 @@ import { DetalleCancelacionModal } from "./CancelarCentral";
 
 // Fecha corta de la venta (12 nov 2026): la fecha se guarda como el día indicado
 const fechaCorta = (f) => formatoDia(f, { day: "numeric", month: "short", year: "numeric" }).replace(".", "");
+const ETAPA_LEAD = { Convertido: "Venta concretada", "En seguimiento": "En seguimiento", Cerrado: "Cerrado sin venta", Nuevo: "Nuevo", Contactado: "Contactado" };
 const textoTecho = (t) => (!t?.decision ? "Sin dato" : t.decision === S.CON_TECHO ? t.nombre || "Con techo" : t.decision === S.SIN_TECHO ? "Sin techo" : "Por definir");
+
+// HU-017 · «Venta concretada» desde Seguimiento: se elige la moto y se abre el registro con el interesado elegido
+export function VenderDesdeLead({ lead, onClose, onHecho }) {
+  const [unidad, setUnidad] = useState(null);
+  if (!lead) return null;
+  return unidad
+    ? <VenderMotoCentral unidad={unidad} lead={lead} onClose={onClose} onCambiarMoto={() => setUnidad(null)} onHecho={onHecho} onConflicto={onHecho} />
+    : <ElegirMotoVentaModal onClose={onClose} onElegir={setUnidad} />;
+}
 
 export default function VentasCentral() {
   const { puede, puedeVer } = useAuth();
@@ -70,7 +82,7 @@ export default function VentasCentral() {
             {lista.map((v) => { const cancelada = v.estado === "Cancelada"; return (
               <tr key={v.codven} className={`align-top ${cancelada ? "bg-slate-50/70 text-slate-500 dark:bg-white/[0.03]" : ""}`} data-venta-fila={v.codven} data-coduni={v.unidad?.coduni} data-estado={v.estado}>
                 <td className="px-4 py-3 text-slate-500"><span className="whitespace-nowrap">{fechaCorta(v.fecha)}</span><span className="block text-[12px]">{v.modalidad}</span></td>
-                <td className="px-4 py-3"><p className="font-semibold text-marino dark:text-white">{v.comprador?.nombre || "Sin dato"}</p>{v.estado && v.estado !== "Registrada" && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${cancelada ? "bg-red-50 text-acento dark:bg-red-500/10 dark:text-red-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`} data-estado-venta={v.estado}>{cancelada ? "Venta cancelada" : v.estado}</span>}{v.comprador?.celular && <p className="cifra text-[12.5px] text-slate-400">{v.comprador.celular}</p>}</td>
+                <td className="px-4 py-3"><p className="font-semibold text-marino dark:text-white">{v.comprador?.nombre || "Sin dato"}</p>{v.lead && <span className="block text-[12px] text-emerald-700 dark:text-emerald-300" data-venta-lead={v.lead.codlea} data-etapa-lead={v.lead.etapa}>Interesado N.º {v.lead.codlea}: {ETAPA_LEAD[v.lead.etapa] || v.lead.etapa}</span>}{v.estado && v.estado !== "Registrada" && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${cancelada ? "bg-red-50 text-acento dark:bg-red-500/10 dark:text-red-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`} data-estado-venta={v.estado}>{cancelada ? "Venta cancelada" : v.estado}</span>}{v.comprador?.celular && <p className="cifra text-[12.5px] text-slate-400">{v.comprador.celular}</p>}</td>
                 <td className="px-4 py-3">{v.modelo?.nombre}<span className="block text-[12px] text-slate-400 [overflow-wrap:anywhere]">Motor {v.unidad?.motor}</span><span className="block text-[12px] text-slate-400 [overflow-wrap:anywhere]">Chasis {v.unidad?.chasis}</span></td>
                 <td className="px-4 py-3" data-total={v.total} data-techo={v.techo?.decision}>
                   <span className={`cifra whitespace-nowrap font-semibold ${cancelada ? "text-slate-500 line-through decoration-slate-400" : "text-marino dark:text-white"}`}>{S.soles(v.total)}</span>
