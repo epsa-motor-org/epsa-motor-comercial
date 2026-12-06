@@ -32,41 +32,42 @@ function Dato({ k, children, data }) {
 const textoModalidad = (m, sede) => (m ? `${m === "Embalada" ? "Embalada" : "Armada"}${sede?.nombre ? ` en ${sede.nombre}` : ""}` : "No se acordó si se entrega armada o embalada");
 
 // Sección de entrega dentro de «Venta registrada». consulta = useConsultaCentral de GET /api/ventas/:codven/entrega
-export function EntregaVenta({ venta, unidad, consulta, puedeEditar = true, onCambio }) {
+export function EntregaVenta({ venta, unidad, consulta, puedeEditar = true, compacto = false, onCambio }) {
   const { user } = useAuth();
   const [registrando, setRegistrando] = useState(false);
   const est = consulta?.data;
+  const mt = compacto ? "" : "mt-4";
   if (!venta) return null;
   if (consulta?.error && !est) {
     // El servidor solo muestra la entrega al responsable vigente, al gerente y a la administradora (PT697)
     if (consulta.error.status === 403) {
       return (
-        <section className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-white/10" data-entrega-venta="sin-permiso">
-          <h3 className="text-[15px] font-bold text-marino dark:text-white">Entrega</h3>
+        <section className={`${mt} rounded-xl border border-slate-200 p-4 dark:border-white/10`} data-entrega-venta="sin-permiso">
+          <h3 className="text-[14px] font-bold text-marino dark:text-white">Entrega</h3>
           <p className="mt-1 text-[13px] text-slate-500" data-nota-entrega>{E.permisoEntrega(user, venta).texto || "La entrega la registra el responsable de la venta, el gerente o la administradora."}</p>
         </section>
       );
     }
     return (
-      <section className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-white/10" data-entrega-venta="error">
-        <h3 className="text-[15px] font-bold text-marino dark:text-white">Entrega</h3>
+      <section className={`${mt} rounded-xl border border-slate-200 p-4 dark:border-white/10`} data-entrega-venta="error">
+        <h3 className="text-[14px] font-bold text-marino dark:text-white">Entrega</h3>
         <p className="mt-1 text-[13px] text-slate-500">{S.faltaInstalar(consulta.error) ? "El registro de la entrega (HU-032) estará disponible cuando se publique su versión del servidor. Por ahora la venta figura pendiente de entrega." : consulta.error.status >= 500 ? "No se pudo consultar la entrega en este momento (el servidor respondió con un error). La venta no cambió: vuelve a intentarlo con «Actualizar»." : `No se pudo consultar la entrega: ${mensajeError(consulta.error)}`}</p>
       </section>
     );
   }
-  if (!est) return <p className="mt-4 text-[13px] text-slate-500" data-entrega-venta="cargando">Consultando la entrega…</p>;
+  if (!est) return <p className={`${mt} text-[13px] text-slate-500`} data-entrega-venta="cargando">Consultando la entrega…</p>;
   const ent = est.entrega;
   const permiso = E.permisoEntrega(user, venta);
   const faltan = Array.isArray(est.condicionesFaltantes) ? est.condicionesFaltantes : [];
   const porDefinir = /pendiente/i.test(faltan.join(" ")) && /techo/i.test(faltan.join(" "));
   return (
-    <section className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-white/10" data-entrega-venta={est.estado}>
+    <section className={`${mt} rounded-xl border border-slate-200 p-4 dark:border-white/10`} data-entrega-venta={est.estado}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-[15px] font-bold text-marino dark:text-white">Entrega</h3>
+          <h3 className="text-[14px] font-bold text-marino dark:text-white">Entrega</h3>
           <PillEntrega estado={est.estado} />
         </div>
-        {!ent && E.lista(est) && puedeEditar && permiso.puede && <button className="btn btn-primary !py-2 text-[13px]" onClick={() => setRegistrando(true)} data-registrar-entrega>Registrar entrega</button>}
+        {!ent && E.lista(est) && puedeEditar && permiso.puede && <button className="btn btn-primary !py-1.5 text-[12.5px]" onClick={() => setRegistrando(true)} data-registrar-entrega>Registrar entrega</button>}
       </div>
       {ent ? (
         <dl className="mt-2 text-[13.5px]">
@@ -93,7 +94,7 @@ export function EntregaVenta({ venta, unidad, consulta, puedeEditar = true, onCa
               <p className="font-semibold">Falta para entregar:</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">{faltan.map((x) => <li key={x}>{x}</li>)}</ul>
               {porDefinir && <p className="mt-1">Primero registra el techo que eligió el comprador con «Elegir techo».</p>}
-              {faltan.some((x) => /armado/i.test(x)) && <p className="mt-1" data-ayuda-armado>El armado se registra en «Preparación», en esta misma ficha (gerencia o administración).</p>}
+              {faltan.some((x) => /armado/i.test(x)) && <p className="mt-1" data-ayuda-armado>El armado se registra en la pestaña «Preparación y techo» de esta misma ficha.</p>}
             </div>
           ) : E.lista(est) ? (
             <p className="mt-2 text-[13px] text-emerald-700 dark:text-emerald-300" data-entrega-lista>{est.estado === E.LISTA_EMBALADA ? "Cumple lo acordado para entregarla embalada: recibida en la sede acordada. La entrega no la marca como armada." : "Cumple lo acordado: está en la sede acordada, armada y con el techo pactado."}</p>

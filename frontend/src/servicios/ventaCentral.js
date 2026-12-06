@@ -54,6 +54,10 @@ export const compradoresVentaApi = () =>
   pedir("/api/ventas/compradores").then((r) => r.data || { leads: [], clientes: [] });
 export const completarClienteVentaApi = (codcli, datos) =>
   pedir(`/api/ventas/clientes/${codcli}`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
+export const agregarPagoVentaApi = (codven, pago) =>
+  pedir(`/api/ventas/${codven}/pagos`, { metodo: "POST", cuerpo: pago }).then((r) => r.data);
+export const editarVentaPendienteApi = (codven, datos) =>
+  pedir(`/api/ventas/${codven}`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
 export const urlEvidenciaVentaApi = (ruta) => urlFirmadaStorage(BUCKET_VENTAS, ruta, 300);
 // Sedes activas (las mismas de la web)
 export const sedesVentaApi = () => pedir("/api/sedes", { privada: false }).then((r) => (r.data || []).map((x) => ({ codsed: String(x.codsed), nombre: x.nomsed, direccion: x.dirsed || "" })));
