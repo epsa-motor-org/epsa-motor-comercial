@@ -466,7 +466,7 @@ export const OPINIONES = [
 export const ROLES = {
   gerente: {
     nombre: "Gerente",
-    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "motosVendidas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo", "permisos"],
+    puede: ["resumen", "leads", "seguimiento", "disponibilidad", "separaciones", "ventas", "motosVendidas", "facturas", "metas", "modelos", "opiniones", "inventario", "movimientos", "preparacion", "ubicaciones", "compras", "facturasRecibidas", "equipo", "permisos", "bitacora"],
     permisos: ["*"],
     descripcion: "Acceso total: crea, edita, desactiva y elimina. Administra sedes, usuarios y metas, y emite comprobantes.",
   },
