@@ -87,7 +87,7 @@ export function Cuentas({ precio, decision, techoNombre, adicional, antes, descu
   );
 }
 
-export default function VenderMotoCentral({ unidad, onClose, onHecho, onConflicto }) {
+export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHecho, onConflicto }) {
   const toast = useToast();
   const intento = useIntento();
   const conversion = unidad.comercial === "Separada";
@@ -468,6 +468,24 @@ export default function VenderMotoCentral({ unidad, onClose, onHecho, onConflict
   return (
     <Modal abierto onClose={onClose} titulo={conversion ? "Registrar venta de la separación" : "Registrar venta"} ancho="max-w-2xl" sinAvisoCambios={Boolean(enviando)} confirmarGuardar={false} pie={pie}>
       <form id="f-vender" ref={formRef} onSubmit={revisar} className="space-y-6" noValidate data-vender-modal={unidad.coduni} data-conversion={conversion ? "si" : "no"}>
+        {onCambiarMoto && (
+          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-2 text-[12.5px] dark:bg-white/[0.04]">
+            <button
+              type="button"
+              onClick={onCambiarMoto}
+              className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
+            >
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">✓</span>
+              <span>1. Moto elegida</span>
+              <span className="text-[11.5px] font-normal text-slate-500 underline dark:text-slate-400">(Cambiar)</span>
+            </button>
+            <span className="h-px flex-1 bg-slate-200 dark:bg-white/15" />
+            <span className="inline-flex items-center gap-1.5 font-bold text-marino dark:text-white">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-marino text-[11px] font-bold text-white dark:bg-white dark:text-marino">2</span>
+              Datos del cliente y pago
+            </span>
+          </div>
+        )}
         <CabeceraMoto unidad={unidad} precio={precio} />
         {errCarga && (
           <Aviso tipo="error">
