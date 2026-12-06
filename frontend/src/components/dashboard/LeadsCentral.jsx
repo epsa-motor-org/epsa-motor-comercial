@@ -12,6 +12,9 @@ import { asignarLeadApi, leadsCentralApi, responsablesApi, sinRespuesta, useCons
 import { Aviso, Campo, FilterBar, FilterSelect, Modal, SearchInput, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
 import { Pill } from "./Sprint2";
 import { ETIQUETA_ESTADO, ModalContacto } from "./SeguimientoCentral";
+import { compromisoDe, textoDia } from "../../lib/proximo";
+import * as H from "../../lib/hu017";
+import { ModalColorLead, ModalEtapaLead } from "./EtapaLead";
 import { AvisoConexion, BarraActualizacion, Paginador, capital, fechaCompleta } from "./Central";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
 import RepartoAusencia from "./RepartoAusencia";
@@ -42,6 +45,8 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
   const [asignar, setAsignar] = useState(null);
   const [historial, setHistorial] = useState(null);
   const [avance, setAvance] = useState(null); // HU-016: registrar un avance sin salir de Leads
+  // HU-017: cambiar etapa (con motivo al cerrar o reabrir) y color de interés también desde Leads
+  const [etapaDe, setEtapaDe] = useState(""); const [colorDe, setColorDe] = useState("");
   const [detalleWeb, setDetalleWeb] = useState(null);
   // Última actualización de cada interesado (se guarda en la base con cada cambio)
   const { porLead, consulta: actualizaciones } = useActualizaciones();
@@ -136,10 +141,14 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
               <tr key={l.codlea} className="align-top" data-lead={l.codlea}>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-500">{fechaCompleta(l.fecreglea)}<span className="block text-[12px] text-slate-400">N° {l.codlea}</span></td>
                 <td className="px-4 py-3"><p className="font-semibold text-marino dark:text-white">{l.nomlea}</p><p className="text-[12.5px] text-slate-400">{l.tellea || "Sin celular"}{l.sede ? ` · ${l.sede.nomsed}` : ""}</p>{l.orilea === "Web" && l.obslea && <button type="button" className="mt-1 text-left text-[12.5px] font-semibold text-marino dark:text-white" data-consulta-web onClick={() => setDetalleWeb(l)}>Ver consulta web</button>}</td>
-                <td className="px-4 py-3">{l.modelo?.nommod || <span className="text-slate-400">Sin modelo</span>}{l.collea && <span className="block text-[12px] text-slate-400">{capital(l.collea)}</span>}</td>
+                <td className="px-4 py-3">{l.modelo?.nommod || <span className="text-slate-400">Sin modelo</span>}{(l.colorPreferencia?.nombre || l.collea) && <span className="block text-[12px] text-slate-400" data-color-lead={l.colorPreferencia?.estado || ""}>{capital(H.textoColor(l.colorPreferencia, l.collea))}{H.esHistorico(l.colorPreferencia) && " (anterior)"}</span>}
+                  {l.codmod && <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={() => setColorDe(String(l.codlea))} data-cambiar-color>Cambiar color</button>}</td>
                 <td className="px-4 py-3">{(() => { const { origen, secundario } = etiquetaCanalOrigen(l); return (<><span className="font-medium text-marino dark:text-white">{origen}</span>{secundario && <span className="block text-[12px] text-slate-400">{secundario}</span>}{l.whatsapp && <span className="block text-[12px] text-slate-400">Recibido en {l.whatsapp.numcwa}</span>}</>); })()}</td>
                 <td className="px-4 py-3" data-responsable={l.responsable?.codusu || ""}>{l.responsable ? <><span className="font-semibold text-marino dark:text-white">{l.responsable.nombre}</span>{!l.responsable.activo && <span className="block text-[12px] font-semibold text-acento">Sin acceso activo</span>}{l.asignado_desde && <span className="block text-[12px] text-slate-400">Desde {fechaCompleta(l.asignado_desde)}</span>}</> : <><Pill tono="ambar">Sin responsable</Pill>{motivoPorLead.has(l.codlea) && <span className="mt-1 block text-[12px] font-medium text-amber-700 dark:text-amber-300" title={ayudaMotivo(motivoPorLead.get(l.codlea))} data-motivo-reparto>{textoMotivo(motivoPorLead.get(l.codlea))}</span>}</>}</td>
-                <td className="px-4 py-3"><Pill tono={TONO[l.estlea] || "gris"}>{ETIQUETA_ESTADO[l.estlea] || l.estlea}</Pill></td>
+                <td className="px-4 py-3"><Pill tono={TONO[l.estlea] || "gris"}>{ETIQUETA_ESTADO[l.estlea] || l.estlea}</Pill>
+                  {/* HU-018: próximo contacto (día de Lima) que entrega la misma lista */}
+                  {compromisoDe(l) && <span className={`mt-1 block whitespace-nowrap text-[12px] ${compromisoDe(l).vencido ? "font-semibold text-red-700 dark:text-red-300" : "text-slate-500"}`} data-proximo-lead={l.codlea}>Próximo: {compromisoDe(l).hoy ? "hoy" : textoDia(compromisoDe(l).fecha)}</span>}
+                  <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={() => setEtapaDe(String(l.codlea))} data-cambiar-etapa>Cambiar etapa</button></td>
                 <td className="min-w-[13rem] max-w-[16rem] px-4 py-3"><UltimaActualizacion act={porLead.get(String(l.codlea))} respaldo={{ fecha: l.fecreglea, detalle: "Registrado", usuario: "" }} onAbrir={() => setHistorial(l)} /></td>
                 <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">
                   {gestiona && <button className={btnMini} onClick={() => setAsignar(l)}>{l.responsable ? "Transferir" : "Asignar"}</button>}
@@ -159,7 +168,9 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
       </Modal>
       <ModalAsignar lead={asignar} responsables={responsables} abiertosDe={abiertosDe} onClose={() => setAsignar(null)} onHecho={refrescarTodo} />
       <ModalHistorialLead lead={historial} onClose={() => setHistorial(null)} />
-      <ModalContacto lead={avance && { codlea: avance.codlea, nomlea: avance.nomlea, tellea: avance.tellea, estlea: avance.estlea, codmod: avance.modelo?.codmod, nommod: avance.modelo?.nommod }}
+      <ModalEtapaLead lead={etapaDe ? todos.find((x) => String(x.codlea) === etapaDe) || null : null} onClose={() => setEtapaDe("")} onHecho={refrescarTodo} />
+      <ModalColorLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) || null : null} onClose={() => setColorDe("")} onHecho={() => consulta.refrescar(true)} />
+      <ModalContacto lead={avance && { codlea: avance.codlea, nomlea: avance.nomlea, tellea: avance.tellea, estlea: avance.estlea, codmod: avance.modelo?.codmod, nommod: avance.modelo?.nommod, proximoContacto: avance.proximoContacto ?? null }}
         onClose={() => setAvance(null)} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
     </div>
   );

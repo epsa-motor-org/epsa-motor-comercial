@@ -3,8 +3,14 @@
 //   1) Comprador (combobox Leads + Clientes con vínculo real codlea, detector de celular duplicado y DNI/correo/dirección opcionales)
 //   2) Techo y precio (modalidad, fecha, sede, responsable, precio base editable, techo armado o a elegir con precio editable y descuento)
 //   3) Pagos y cierre (Efectivo, Yape / Plin, Transferencia, cuentas en vivo, entrega pactada y observación; sin comprobante SUNAT)
+// HU-017 (docs/HU-017.md): desde Seguimiento («Venta concretada») el interesado llega elegido. Con un interesado se
+// precargan su sede y la modalidad que pidió en la web (Financiamiento → Crédito, Pago al contado → Contado); si la
+// moto no es del modelo o color que pidió, se confirma el cambio y su motivo queda en la observación. El efectivo de
+// toda la operación no pasa de S/ 2,000.00 y una venta al contado sin pagos pide confirmación antes de registrarse.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { seguimientoListarApi } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
+import * as H from "../../lib/hu017";
 import { fechaLarga } from "../../lib/validar";
 import { sinRespuesta, useConsultaCentral, useIntento } from "../../servicios/central";
 import { ubicacionDe } from "../../servicios/inventarioCentral";
@@ -148,7 +154,7 @@ export function Cuentas({ precio, decision, techoNombre, adicional, antes, descu
   );
 }
 
-export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHecho, onConflicto }) {
+export default function VenderMotoCentral({ unidad, lead = null, onClose, onCambiarMoto, onHecho, onConflicto }) {
   const toast = useToast();
   const intento = useIntento();
   const conversion = unidad.comercial === "Separada";
@@ -165,6 +171,11 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   const [registrado, setRegistrado] = useState(null);
   const [compradorElegido, setCompradorElegido] = useState(null);
   const [compradoresLista, setCompradoresLista] = useState(null);
+  // HU-017 · Datos del interesado elegido (Seguimiento), lo que se precargó de él y la confirmación de un cambio de opción
+  const [detalleLead, setDetalleLead] = useState(null);
+  const [precarga, setPrecarga] = useState({ modalidad: "", sede: "" });
+  const [cambioPref, setCambioPref] = useState({ confirmado: false, motivo: "" });
+  const [sinPagosOk, setSinPagosOk] = useState(false);
 
   // Paso 2: Techo y precios
   const [v, setV] = useState({
@@ -369,6 +380,49 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     }));
   }
 
+  // HU-017 · Desde Seguimiento el interesado llega elegido (con sus datos de la lista de compradores si están)
+  const leadInicial = useRef(false);
+  useEffect(() => {
+    if (!lead || conversion || !form || leadInicial.current) return;
+    leadInicial.current = true;
+    V.compradoresVentaApi().catch(() => null).then((c) => {
+      const it = c?.leads?.find((x) => String(x.codlead) === String(lead.codlea));
+      aplicarComprador(it || { tipo: "lead", codlead: String(lead.codlea), nombre: lead.nomlea, celular: lead.tellea, etapa: lead.estlea, codmod: lead.codmod || null, modeloInteres: lead.nommod || "", responsableCodusu: lead.codusu || lead.responsable?.codusu || null, cliente: null });
+    });
+  }, [lead, conversion, form]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Datos completos del interesado elegido (modelo, color, sede y su consulta web), los mismos que ve Seguimiento
+  const codleaElegido = !conversion && compradorElegido?.tipo === "lead" ? String(compradorElegido.codlead || "") : "";
+  useEffect(() => {
+    setCambioPref({ confirmado: false, motivo: "" });
+    if (!codleaElegido) { setDetalleLead(null); setPrecarga({ modalidad: "", sede: "" }); return undefined; }
+    if (lead && String(lead.codlea) === codleaElegido) { setDetalleLead(lead); return undefined; }
+    let vivo = true;
+    const basico = { codlea: codleaElegido, codmod: compradorElegido?.codmod || "", nommod: compradorElegido?.modeloInteres || "" };
+    seguimientoListarApi().then((l) => { if (vivo) setDetalleLead((l || []).find((x) => String(x.codlea) === codleaElegido) || basico); })
+      .catch(() => { if (vivo) setDetalleLead(basico); });
+    return () => { vivo = false; };
+  }, [codleaElegido]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Precarga una vez por interesado, sin pisar lo que el vendedor ya eligió: sede y modalidad pedida en la web
+  const precargadoDe = useRef("");
+  useEffect(() => {
+    if (!detalleLead?.estlea || !sedes || precargadoDe.current === String(detalleLead.codlea)) return;
+    precargadoDe.current = String(detalleLead.codlea);
+    const modalidad = H.modalidadDeConsulta(detalleLead.obslea);
+    const sede = detalleLead.nomsed ? sedes.find((x) => H.mismoTexto(x.nombre, detalleLead.nomsed)) : null;
+    const ponerMod = Boolean(modalidad) && !tocados.modalidad;
+    const ponerSede = Boolean(sede) && !tocados.sedeAtencion;
+    setV((x) => ({ ...x, ...(ponerMod ? { modalidad } : {}), ...(ponerSede ? { sedeAtencion: sede.codsed } : {}) }));
+    setPrecarga({ modalidad: ponerMod ? modalidad : "", sede: ponerSede ? sede.nombre : "" });
+  }, [detalleLead, sedes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // La moto puede no ser la que pidió: el cliente puede cambiar, con confirmación y motivo (escenario 5)
+  const diferencias = codleaElegido ? H.diferenciasPreferencia(detalleLead || { codmod: compradorElegido?.codmod, nommod: compradorElegido?.modeloInteres }, unidad) : [];
+  const textoCambio = diferencias.length ? `Cambio de preferencia del interesado: ${diferencias.map((d) => `pidió ${d.campo} ${d.pidio}, compra ${d.moto}`).join("; ")}. Motivo: ${S.limpio(cambioPref.motivo)}.` : "";
+  // Bancarización (escenario 18): el efectivo de toda la operación, con el adelanto en efectivo de la separación
+  const efectivoHeredado = conversion && sep?.medioPago === "Efectivo" ? V.redondear(Number(sep.monto) || 0) : 0;
+  const efectivoTotal = V.redondear(efectivoHeredado + pagos.filter((p) => p.medio === "Efectivo").reduce((a, p) => a + valor(p.monto), 0));
+  // Al contado, sin pagos y con saldo: confirmación expresa antes de registrar (escenario 19)
+  const contadoSinPagos = v.modalidad === "Contado" && pagos.length === 0 && (saldoVista ?? 0) > 0;
+
   const tocar = (k) => setTocados((p) => (p[k] ? p : { ...p, [k]: true }));
   const cambiarV = (k, val) => { setV((p) => ({ ...p, [k]: val })); tocar(k); setErr((e) => ({ ...e, [k]: undefined, general: undefined })); };
   const cambiarDesc = (k, val, campo) => { setDesc((p) => ({ ...p, [k]: val })); if (campo) tocar(campo); setErr((e) => ({ ...e, [campo]: undefined, descuento: undefined, general: undefined })); };
@@ -404,6 +458,12 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     if (!nuevo.distrito) e.c_distrito = "Elige el distrito.";
     if (nuevo.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo.correo.trim())) {
       e.c_correo = "Escribe un correo electrónico válido.";
+    }
+    if (diferencias.length) {
+      if (!cambioPref.confirmado) e.c_cambioPref = "Confirma que el cliente decidió esta moto, distinta de la que pidió.";
+      const m = S.limpio(cambioPref.motivo);
+      if (!m) e.c_cambioMotivo = "Escribe por qué el cliente cambió de opción.";
+      else if ([...m].length > 150) e.c_cambioMotivo = "El motivo admite hasta 150 caracteres.";
     }
     return e;
   }
@@ -466,8 +526,10 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
       if (p.medio === "Efectivo") {
         const eO = S.errorObservacion(p.observacion, !esGerencia); if (eO) e[k("observacion")] = eO;
         if (!esGerencia && !p.confirmado) e[k("confirmado")] = "Confirma que recibiste el dinero en efectivo.";
+        if (!eM && H.superaTope(efectivoTotal)) e[k("monto")] = H.textoTope(efectivoTotal, { previo: efectivoHeredado });
       }
     });
+    if (contadoSinPagos && !sinPagosOk) e.pSinPagos = "Confirma que la venta al contado se registra sin pagos o agrega el pago recibido.";
     const eObs = V.errorTextoLibre(v.observacion, V.MAX_OBS_VENTA);
     if (eObs) e.observacion = eObs;
     return e;
@@ -511,11 +573,13 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     setPaso(destino);
   }
 
-  const obsCompuesta = [V.textoEntrega(v.entrega, nombreSede(v.sedeEntrega)), S.limpio(v.observacion)].filter(Boolean).join(" ");
+  const obsCompuesta = [V.textoEntrega(v.entrega, nombreSede(v.sedeEntrega)), textoCambio, S.limpio(v.observacion)].filter(Boolean).join(" ");
 
   async function guardar(ev) {
     ev?.preventDefault?.();
     if (enviando || bloqueada || hecho) return;
+    // Solo se registra desde el paso 3: un Enter en los pasos 1 y 2 solo avanza
+    if (paso < 3) { avanzarPaso(); return; }
     const e1 = erroresPaso1();
     const e2 = erroresPaso2();
     const e3 = erroresPaso3();
@@ -659,6 +723,9 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
         } else if (ahora === null || ahora?.estado === "Cancelada") {
           setErr({ general: `${motivo} y la venta no se guardó: tus datos siguen aquí. Vuelve a pulsar «Registrar venta».` });
         } else setErr({ general: NO_CONFIRMADO });
+      } else if (codleaElegido && (H.esErrorVinculo(er) || (er.status === 403 && /permisos para registrar ventas/i.test(er.message || "")))) {
+        // HU-017: el interesado ya está vinculado a otro comprador o ya no está a cargo de esta cuenta
+        setPaso(1); setErr({ comprador: H.mensajeVinculo(er) || "Ese interesado ya no está a tu cargo. Quita el interesado o pide que te lo asignen en Leads." });
       } else if (er.status === 409 && !["techo"].includes(campo)) {
         setBloqueada(true); onConflicto?.();
         const ahora = await V.ventaDeUnidadApi(unidad.coduni).catch(() => undefined);
@@ -743,8 +810,11 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
         )}
       </div>
       <div className="flex items-center gap-2">
+        {/* Claves distintas: si React reutilizara el mismo botón, el clic en «Siguiente: Pagos y cierre» lo
+            volvería «submit» y registraría la venta sin pasar por el paso 3 */}
         {paso < 3 ? (
           <button
+            key="siguiente"
             type="button"
             className="btn btn-primary !py-2"
             disabled={!form || !sedes || Boolean(enviando)}
@@ -754,6 +824,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
           </button>
         ) : (
           <button
+            key="registrar"
             form="f-vender"
             type="submit"
             className="btn btn-primary !py-2"
@@ -854,6 +925,16 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                       onQuitar={() => setCompradorElegido(null)}
                       onDatosCargados={setCompradoresLista}
                     />
+                    {diferencias.length > 0 && (
+                      <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[13px] dark:border-amber-500/30 dark:bg-amber-500/10" data-cambio-preferencia={diferencias.map((d) => d.campo).join(",")}>
+                        <p className="text-slate-700 dark:text-slate-200"><span className="font-semibold text-marino dark:text-white">Esta moto no es la que pidió.</span> {diferencias.map((d) => `Pidió ${d.campo} ${d.pidio}; esta moto es ${d.moto}.`).join(" ")} Si el cliente decidió cambiar, confírmalo: su pedido original se conserva.</p>
+                        <label className="flex items-start gap-2.5"><input id="ven-cambio-confirmado" type="checkbox" className="mt-0.5 h-4 w-4 accent-marino-700" checked={cambioPref.confirmado} onChange={(e) => { setCambioPref((c) => ({ ...c, confirmado: e.target.checked })); setErr((x) => ({ ...x, c_cambioPref: undefined })); }} /><span>El cliente decidió comprar esta moto.</span></label>
+                        {ver("c_cambioPref") && <p className="text-[12px] font-medium text-acento">{ver("c_cambioPref")}</p>}
+                        <Campo etiqueta="Motivo del cambio *" error={ver("c_cambioMotivo")} ayuda="Queda en la observación de la venta.">
+                          <input id="ven-cambio-motivo" className="field-input" maxLength={170} value={cambioPref.motivo} placeholder="Ej.: prefirió el color azul que había en stock" onChange={(e) => { setCambioPref((c) => ({ ...c, motivo: e.target.value })); tocar("c_cambioMotivo"); setErr((x) => ({ ...x, c_cambioMotivo: undefined })); }} />
+                        </Campo>
+                      </div>
+                    )}
 
                     <div className="grid gap-3 sm:grid-cols-2" data-comprador-datos>
                       <Campo etiqueta="Nombres *" error={ver("c_nombres")}>
@@ -1003,13 +1084,14 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                         </button>
                       ))}
                     </div>
+                    {precarga.modalidad && v.modalidad === precarga.modalidad && <p className="mt-1 text-[11.5px] text-slate-500" data-modalidad-propuesta={precarga.modalidad}>Propuesta por la consulta del interesado ({precarga.modalidad === "Crédito" ? "Financiamiento" : "Pago al contado"}). Confírmala con el cliente.</p>}
                   </Campo>
 
                   <Campo etiqueta="Fecha de venta *" error={ver("fecha")}>
                     <input id="ven-fecha" type="date" className="field-input" value={v.fecha} min={[fechaMin, conversion ? V.fechaLima(sep?.fechaRegistro) : ""].sort().pop()} max={S.hoyLima()} onChange={(e) => cambiarV("fecha", e.target.value)} />
                   </Campo>
 
-                  <Campo etiqueta="Sede de atención *" error={ver("sedeAtencion")}>
+                  <Campo etiqueta="Sede de atención *" error={ver("sedeAtencion")} ayuda={precarga.sede && nombreSede(v.sedeAtencion) === precarga.sede ? `Tomada del interesado (${precarga.sede}).` : undefined}>
                     <select id="ven-sede" className="field-input" value={v.sedeAtencion} onChange={(e) => cambiarV("sedeAtencion", e.target.value)}>
                       <option value="">Elige la sede</option>
                       {sedes.map((x) => <option key={x.codsed} value={x.codsed}>{x.nombre}</option>)}
@@ -1234,6 +1316,15 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                     </button>
                   </div>
 
+                  <p className="text-[12px] text-slate-500" data-nota-efectivo>En efectivo se reciben hasta S/ 2,000.00 en toda la operación{efectivoHeredado > 0 ? ` (el adelanto en efectivo de ${S.soles(efectivoHeredado)} ya cuenta)` : ""}. El resto va por Yape / Plin, transferencia o depósito.</p>
+                  {contadoSinPagos && (
+                    <div className="space-y-2 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-[13px] dark:border-amber-500/40 dark:bg-amber-500/10" data-aviso-contado-sin-pagos>
+                      <p className="font-semibold text-amber-800 dark:text-amber-200">Venta al contado sin ningún pago registrado</p>
+                      <p className="text-slate-600 dark:text-slate-300">Queda un saldo de <span className="cifra font-semibold">{S.soles(saldoVista)}</span>. Si el cliente ya pagó, agrega el pago. Si pagará después, confírmalo.</p>
+                      <label className="flex items-start gap-2.5"><input id="ven-confirma-sin-pagos" type="checkbox" className="mt-0.5 h-4 w-4 accent-marino-700" checked={sinPagosOk} onChange={(e) => { setSinPagosOk(e.target.checked); setErr((x) => ({ ...x, pSinPagos: undefined })); }} /><span>Confirmo que la venta al contado se registra sin pagos y con todo el saldo pendiente.</span></label>
+                      {ver("pSinPagos") && <p className="text-[12px] font-medium text-acento" data-error-sin-pagos>{ver("pSinPagos")}</p>}
+                    </div>
+                  )}
                   {pagos.length === 0 && (
                     <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5 dark:border-white/15 dark:bg-white/[0.02]" data-sin-pagos>
                       <p className="text-[12.5px] font-medium text-slate-600 dark:text-slate-300">

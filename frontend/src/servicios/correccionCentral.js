@@ -127,6 +127,9 @@ export function errorCorreccion(er) {
     if (/gerente/i.test(msg) && /dinero|comprobante/i.test(msg)) return { texto: "No se cambió: esta venta ya tiene dinero recibido o comprobante, y cambiar su comprador solo lo confirma el gerente." };
     return { texto: "No se cambió: solo el gerente y la administradora corrigen ventas." };
   }
+  // HU-017: vínculo con el interesado al cambiar el comprador (PT739 / PT740)
+  if (/lead/i.test(msg) && st === 404) return { texto: "No se encontró el interesado elegido. Elige otro o quita el vínculo.", campo: "vinculo" };
+  if (/lead/i.test(msg) && /compatible|decisi[oó]n|otro comprador|qu[eé] hacer/i.test(msg)) return { texto: "El interesado no corresponde al comprador nuevo (ya está vinculado a otro comprador) o falta decidir el vínculo. Elige otra opción.", campo: "vinculo" };
   if (st === 404) return { texto: "No se encontró esta venta. Actualiza la ficha.", bloquear: true };
   // HU-032: con la entrega registrada no hay corrección ordinaria (PT700)
   if (/entrega efectiva/i.test(msg)) return { texto: "Esta venta ya tiene la entrega registrada: no se corrige el comprador ni la moto. Si hay que revertirla, se cancela la venta con la decisión del gerente.", bloquear: true };

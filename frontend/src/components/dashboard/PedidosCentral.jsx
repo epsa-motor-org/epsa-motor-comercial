@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "./LinkPanel";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
+import * as H from "../../lib/hu017";
 import { useConsultaCentral } from "../../servicios/central";
 import * as S from "../../servicios/separacionCentral";
 import * as P from "../../servicios/pedidoCentral";
 import { Aviso, Campo, Card, Modal, PageHeader, Tabla, Vacio } from "../ui";
 import { AvisoConexion, BarraActualizacion, Paginador } from "./Central";
 import AccionPedido from "./PedidoAccion";
+import { BuscarInteresado } from "./SepararCentral";
+import { SelectorColor } from "./ColorCatalogo";
+
+
+const textoColorPedido = (p) => (p.colorPreferencia ? H.textoColor(p.colorPreferencia, p.color) : p.color || "Color por definir");
 
 export default function PedidosCentral() {
   const { puede } = useAuth();
@@ -31,7 +37,7 @@ export default function PedidosCentral() {
       {d.items.map(p => <tr key={p.codped} data-pedido-fila={p.codped} className="align-top">
         <td className="px-4 py-3">N.º {p.codped}</td>
         <td className="px-4 py-3"><strong>{p.comprador.nombre}</strong><span className="block text-sm text-slate-500">{p.comprador.telefono}</span></td>
-        <td className="px-4 py-3">{p.modelo.nombre}<span className="block text-sm text-slate-500">{p.color || "Color por definir"} · {p.techo.nombre || p.techo.decision}</span></td>
+        <td className="px-4 py-3">{p.modelo.nombre}<span className="block text-sm text-slate-500">{textoColorPedido(p)} · {p.techo.nombre || p.techo.decision}</span>{p.lead && <span className="block text-[12px] text-slate-400" data-pedido-lead={p.lead.codlea}>Interesado N.º {p.lead.codlea}</span>}</td>
         <td className="px-4 py-3">{p.estado}</td>
         <td className="px-4 py-3">{p.responsable.nombre}<span className="block text-sm text-slate-500">{p.sedeAtencion.nombre}</span></td>
         <td className="px-4 py-3"><button className="btn btn-secondary !py-1" onClick={() => setDetalle(p.codped)}>Ver pedido</button></td>
@@ -46,8 +52,10 @@ function NuevoPedido({ onClose, onHecho }) {
   const [form, setForm] = useState(null); const [error, setError] = useState(""); const [guardando, setGuardando] = useState(false);
   const [incierto, setIncierto] = useState(false); const intento = useRef(null); const comprador = useRef(null);
   const [buscar, setBuscar] = useState(""); const [coincidencias, setCoincidencias] = useState(null); const [elegido, setElegido] = useState(null);
-  const [f, setF] = useState({ nombres: "", apellidoPaterno: "", apellidoMaterno: "", telefono: "", codmod: "", color: "", responsable: "", sede: "", sedeEntrega: "", decision: "Por definir", tipo: "", fecha: "", observacion: "" });
-  const cambiar = (k, v) => { if (["nombres", "apellidoPaterno", "apellidoMaterno", "telefono"].includes(k)) setElegido(null); setF(x => ({ ...x, [k]: v })); };
+  const [f, setF] = useState({ nombres: "", apellidoPaterno: "", apellidoMaterno: "", telefono: "", codmod: "", color: H.VALOR_POR_DEFINIR, responsable: "", sede: "", sedeEntrega: "", decision: "Por definir", tipo: "", fecha: "", observacion: "" });
+  const [interesado, setInteresado] = useState(null); // HU-017: lead del que viene el pedido (opcional)
+  // Al cambiar de modelo, el color vuelve a «Por definir»: los colores dependen del modelo
+  const cambiar = (k, v) => { if (["nombres", "apellidoPaterno", "apellidoMaterno", "telefono"].includes(k)) setElegido(null); setF(x => ({ ...x, [k]: v, ...(k === "codmod" ? { color: H.VALOR_POR_DEFINIR } : {}) })); };
   const cargar = () => { setError(""); P.formularioPedidoApi().then(x => { setForm(x); setF(v => ({ ...v, responsable: x.usuarioActual.codusu })); }).catch(e => setError(mensajeError(e))); };
   useEffect(cargar, []);
   const modelo = form?.modelos.find(m => m.codmod === f.codmod);
@@ -72,7 +80,8 @@ function NuevoPedido({ onClose, onHecho }) {
         const persona = c.comprador || c;
         const cuerpo = {
           codcli: Number(persona.codcli), codmod: Number(f.codmod), codusuResponsable: Number(f.responsable), codsedAtencion: Number(f.sede),
-          codsedEntregaPrevista: f.sedeEntrega ? Number(f.sedeEntrega) : null, color: S.limpio(f.color) || null,
+          codsedEntregaPrevista: f.sedeEntrega ? Number(f.sedeEntrega) : null, ...(H.datosColor(f.color) || { codcmo: null, porDefinir: true }),
+          ...(interesado ? { codlea: Number(interesado.codlead) } : {}),
           techo: f.decision === "Con techo" ? { decision: f.decision, codtte: Number(f.tipo) } : { decision: f.decision },
           fechaEntregaPrevista: f.fecha || null, observacion: S.limpio(f.observacion) || null
         };
@@ -97,6 +106,8 @@ function NuevoPedido({ onClose, onHecho }) {
     {form && <form id="pedido-nuevo" onSubmit={guardar} className="space-y-4">
       <fieldset disabled={guardando || incierto} className="space-y-4">
         <p className="text-[12.5px] text-slate-500 dark:text-slate-400">El precio es referencial hasta asignar unidad.</p>
+        {interesado ? <p className="rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] dark:bg-emerald-500/10" data-pedido-interesado={interesado.codlead}>Pedido del interesado <b>{interesado.nombre}</b>. Crear el pedido no lo marca como venta concretada. <button type="button" className="ml-1 font-semibold text-acento underline" onClick={() => setInteresado(null)}>Quitar</button></p>
+          : <BuscarInteresado id="pedido-buscar-interesado" ayuda="Si el cliente llegó como interesado, elígelo: se completan sus datos y el pedido queda vinculado." onElegir={(l) => { setInteresado(l); setElegido(null); setF(x => ({ ...x, ...S.separarNombreLead(l.nombre), telefono: S.filtrarTelefono(l.celular) })); }} />}
         <div className="space-y-2">
           <label className="field-label" htmlFor="pedido-comprador-buscar">Buscar comprador existente</label>
           <div className="flex gap-2"><input id="pedido-comprador-buscar" className="field-input" value={buscar} maxLength={100} onChange={e => { setBuscar(e.target.value); setCoincidencias(null); }} placeholder="Nombre o celular" /><button type="button" className="btn btn-secondary" disabled={buscar.trim().length < 2} onClick={async () => { try { setCoincidencias(await P.compradoresPedidoApi(buscar)); setError(""); } catch(e) { setError(mensajeError(e)); } }}>Buscar</button></div>
@@ -109,7 +120,7 @@ function NuevoPedido({ onClose, onHecho }) {
           <Campo etiqueta="Apellido materno (opcional)"><input id="pedido-materno" className="field-input" maxLength={100} value={f.apellidoMaterno} onChange={e => cambiar("apellidoMaterno", S.soloNombre(e.target.value))} /></Campo>
           <Campo etiqueta="Celular"><input id="pedido-celular" className="field-input" required inputMode="numeric" value={f.telefono} onChange={e => cambiar("telefono", S.filtrarTelefono(e.target.value))} /></Campo>
           <Campo etiqueta="Modelo solicitado"><select id="pedido-modelo" className="field-input" required value={f.codmod} onChange={e => cambiar("codmod", e.target.value)}><option value="">Selecciona modelo</option>{form.modelos.map(m => <option key={m.codmod} value={m.codmod}>{m.nombre}</option>)}</select></Campo>
-          <Campo etiqueta="Color solicitado (opcional)" ayuda="Vacío significa Por definir"><input id="pedido-color" className="field-input" maxLength={50} value={f.color} onChange={e => cambiar("color", e.target.value)} /></Campo>
+          <SelectorColor id="pedido-color" form={form} codmod={f.codmod} valor={f.color} onCambio={v => cambiar("color", v)} />
           <Campo etiqueta="Responsable"><select id="pedido-responsable" className="field-input" required value={f.responsable} onChange={e => cambiar("responsable", e.target.value)}>{responsables.map(r => <option key={r.codusu} value={r.codusu}>{r.nombre}</option>)}</select></Campo>
           <Campo etiqueta="Sede de atención"><select id="pedido-sede" className="field-input" required value={f.sede} onChange={e => cambiar("sede", e.target.value)}><option value="">Selecciona sede</option>{form.sedes.map(s => <option key={s.codsed} value={s.codsed}>{s.nombre}</option>)}</select></Campo>
           <Campo etiqueta="Techo solicitado"><select id="pedido-techo" className="field-input" value={f.decision} onChange={e => { cambiar("decision", e.target.value); cambiar("tipo", ""); }}><option>Por definir</option><option>Sin techo</option><option>Con techo</option></select></Campo>
@@ -133,7 +144,9 @@ function DetallePedido({ codped, onClose, onCambio }) {
     {!p && !consulta.error && <p>Cargando pedido…</p>}
     {p && <div className="space-y-4" data-pedido-detalle={p.codped}>
       <p><strong>{p.estado}</strong> · {p.comprador.nombre} · {p.comprador.telefono}</p>
-      <p>{p.modelo.nombre} · {p.color || "Color por definir"} · {p.techo.nombre || p.techo.decision}</p>
+      <p>{p.modelo.nombre} · <span data-color-pedido={p.colorPreferencia?.estado || ""}>{textoColorPedido(p)}</span> · {p.techo.nombre || p.techo.decision}</p>
+      {H.esHistorico(p.colorPreferencia) && <p className="text-[12.5px] text-slate-500" data-color-historico>El color «{p.colorPreferencia.nombre}» se escribió a mano antes del catálogo. Al actualizar el acuerdo, elige uno del catálogo o «Por definir».</p>}
+      {p.lead && <p className="text-[13px] text-slate-500" data-pedido-lead={p.lead.codlea}>Interesado N.º {p.lead.codlea}: {({ Convertido: "Venta concretada", Cerrado: "Cerrado sin venta" })[p.lead.etapa] || p.lead.etapa}. El pedido no lo marca como venta; solo la venta lo hace.</p>}
       <p>Atención: {p.sedeAtencion.nombre} · Responsable: {p.responsable.nombre}</p>
       <p>Precio referencial: {S.soles(p.precioReferencia.base)} + techo {S.soles(p.precioReferencia.adicional)} = <strong>{S.soles(p.precioReferencia.total)}</strong></p>
       <p>Adelantos originales del pedido: <strong>{S.soles(p.totalRecibido || 0)}</strong>{!p.operacion?.venta && <> · Saldo referencial: {S.soles(p.saldoReferencial ?? p.precioReferencia.total)}</>}</p>
