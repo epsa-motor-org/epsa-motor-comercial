@@ -45,6 +45,15 @@ export const ventasApi = ({ q = "", limite = LIMITE_VENTAS, offset = 0 } = {}) =
 // Comprobante externo ya emitido (referencia y fecha reales); no se emite ni modifica ningún documento
 export const guardarComprobanteVentaApi = (codven, referencia, fecha) =>
   pedir(`/api/ventas/${codven}/comprobante`, { metodo: "PUT", cuerpo: { referencia, fecha } }).then((r) => r.data);
+// Panel gerencial Motos vendidas (exclusivo Gerente y Administradora)
+export const motosVendidasApi = () =>
+  pedir("/api/ventas/motos-vendidas").then((r) => (Array.isArray(r.data) ? r.data : []));
+export const actualizarClienteVentaApi = (codven, datos) =>
+  pedir(`/api/ventas/${codven}/cliente`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
+export const compradoresVentaApi = () =>
+  pedir("/api/ventas/compradores").then((r) => r.data || { leads: [], clientes: [] });
+export const completarClienteVentaApi = (codcli, datos) =>
+  pedir(`/api/ventas/clientes/${codcli}`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
 export const urlEvidenciaVentaApi = (ruta) => urlFirmadaStorage(BUCKET_VENTAS, ruta, 300);
 // Sedes activas (las mismas de la web)
 export const sedesVentaApi = () => pedir("/api/sedes", { privada: false }).then((r) => (r.data || []).map((x) => ({ codsed: String(x.codsed), nombre: x.nomsed, direccion: x.dirsed || "" })));
@@ -67,20 +76,23 @@ export function fechaMinimaVenta() {
   const [y, m, d] = S.hoyLima().split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d - DIAS_FECHA_VENTA)).toISOString().slice(0, 10);
 }
-// Fecha de la venta: de hoy o de los últimos 30 días, y no antes de la separación que convierte
-export function errorFechaVenta(fecha, desde = "") {
+// Fecha de la venta: últimos 30 días para vendedor; Gerencia/Admin puede registrar fechas históricas desde 2020
+export const FECHA_MINIMA_GERENCIA = "2020-01-01";
+export function errorFechaVenta(fecha, desde = "", esGerencia = false) {
   if (!fecha) return "Indica la fecha de la venta.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return "Escribe una fecha válida.";
   if (fecha > S.hoyLima()) return "La fecha no puede ser posterior a hoy.";
-  if (fecha < fechaMinimaVenta()) return `La fecha no puede ser de hace más de ${DIAS_FECHA_VENTA} días.`;
+  const min = esGerencia ? FECHA_MINIMA_GERENCIA : fechaMinimaVenta();
+  if (fecha < min) return esGerencia ? "La fecha no puede ser anterior a 2020." : `La fecha no puede ser de hace más de ${DIAS_FECHA_VENTA} días.`;
   if (desde && fecha < desde) return "La venta no puede tener fecha anterior a la separación que convierte.";
   return "";
 }
-export function errorFechaPago(fecha) {
+export function errorFechaPago(fecha, esGerencia = false) {
   if (!fecha) return "Indica la fecha en que se recibió el pago.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return "Escribe una fecha válida.";
   if (fecha > S.hoyLima()) return "La fecha no puede ser posterior a hoy.";
-  if (fecha < fechaMinimaVenta()) return `La fecha no puede ser de hace más de ${DIAS_FECHA_VENTA} días.`;
+  const min = esGerencia ? FECHA_MINIMA_GERENCIA : fechaMinimaVenta();
+  if (fecha < min) return esGerencia ? "La fecha no puede ser anterior a 2020." : `La fecha no puede ser de hace más de ${DIAS_FECHA_VENTA} días.`;
   return "";
 }
 

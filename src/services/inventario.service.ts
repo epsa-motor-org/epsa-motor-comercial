@@ -11,6 +11,8 @@ interface ExtraUnidadInventario {
   colorTecho: string | null;
   precioUnidad: number | null;
   precioModelo: number | null;
+  precioBase?: number | null;
+  precioTecho?: number | null;
   precio: number | null;
   anioFabricacion?: number | null;
   anioModelo?: number | null;
@@ -60,6 +62,8 @@ export async function consultarInventario(
         colorTecho: ex.colorTecho ?? null,
         precioUnidad: numONull(ex.precioUnidad),
         precioModelo: numONull(ex.precioModelo),
+        precioBase: numONull(ex.precioBase ?? ex.precioUnidad ?? ex.precioModelo),
+        precioTecho: numONull(ex.precioTecho),
         precio: numONull(ex.precio),
         anioFabricacion: numONull(ex.anioFabricacion),
         anioModelo: numONull(ex.anioModelo),

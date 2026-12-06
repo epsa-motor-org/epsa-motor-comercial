@@ -5,7 +5,8 @@ import type {
 } from '../types/venta.types';
 
 const CAMPOS_VENTA = [
-  'codcli', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad', 'adicionalTechoAcordado',
+  'codcli', 'codlea', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad',
+  'precioBaseAcordado', 'adicionalTechoAcordado',
   'descuento', 'motivoDescuento', 'codusuAutorizadorDescuento', 'confirmacionTelefonicaRecibida',
   'codsedEntregaPrevista', 'pagos', 'techo', 'comprobanteExterno', 'observacion'
 ] as const;
@@ -82,7 +83,7 @@ function validarTecho(valor: unknown): TechoVentaRequest | null {
   return { decision: datos.decision as 'Por definir' | 'Sin techo' };
 }
 
-function validarPagos(valor: unknown): PagoVentaInput[] {
+export function validarPagosVenta(valor: unknown, esGerencia = false): PagoVentaInput[] {
   if (valor === undefined) return [];
   if (!Array.isArray(valor)) throw new ErrorHttp(400, 'pagos debe ser una lista');
   return valor.map((pagoDesconocido, indice) => {
@@ -91,27 +92,33 @@ function validarPagos(valor: unknown): PagoVentaInput[] {
     if (extra) throw new ErrorHttp(400, `Campo no permitido en pagos[${indice}]: ${extra}`);
     const monto = validarImporte(pago.monto, `pagos[${indice}].monto`);
     const fecpag = fecha(pago.fecha, `pagos[${indice}].fecha`);
-    if (pago.medioPago !== 'Efectivo' && pago.medioPago !== 'Transferencia')
-      throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo o Transferencia');
+    if (pago.medioPago !== 'Efectivo' && pago.medioPago !== 'Transferencia'
+      && pago.medioPago !== 'Depósito' && pago.medioPago !== 'Yape / Plin')
+      throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo, Transferencia, Depósito o Yape / Plin');
     if (typeof pago.ingresoConfirmado !== 'boolean')
       throw new ErrorHttp(400, `pagos[${indice}].ingresoConfirmado debe ser booleano`);
     if (!pago.ingresoConfirmado) throw new ErrorHttp(422, 'Confirma el ingreso antes de registrar el pago');
     const referencia = texto(pago.referencia, `pagos[${indice}].referencia`, 200);
     const rutaEvidencia = texto(pago.rutaEvidencia, `pagos[${indice}].rutaEvidencia`, 2048);
     const observacion = texto(pago.observacion, `pagos[${indice}].observacion`, 2000);
-    if (pago.medioPago === 'Transferencia') {
-      if (!referencia || !rutaEvidencia)
-        throw new ErrorHttp(422, 'La transferencia requiere referencia y evidencia guardada');
-      if (typeof pago.codusuConfirmador !== 'number' || !Number.isSafeInteger(pago.codusuConfirmador)
-        || pago.codusuConfirmador <= 0)
-        throw new ErrorHttp(422, 'La transferencia requiere un gerente confirmador válido');
+    if (pago.medioPago === 'Transferencia' || pago.medioPago === 'Depósito' || pago.medioPago === 'Yape / Plin') {
+      if (!esGerencia && (!referencia || !rutaEvidencia))
+        throw new ErrorHttp(422, 'Transferencia, Depósito o Yape / Plin requiere referencia y evidencia guardada');
+      let codusuConfirmador: number | null = null;
+      if (pago.codusuConfirmador !== undefined && pago.codusuConfirmador !== null) {
+        if (typeof pago.codusuConfirmador !== 'number' || !Number.isSafeInteger(pago.codusuConfirmador)
+          || pago.codusuConfirmador <= 0)
+          throw new ErrorHttp(422, 'Confirmador de pago inválido');
+        codusuConfirmador = pago.codusuConfirmador;
+      } else if (!esGerencia) {
+        throw new ErrorHttp(422, 'Transferencia, Depósito o Yape / Plin requiere un gerente confirmador válido');
+      }
       return {
-        monto, fecha: fecpag, medioPago: 'Transferencia', referencia, rutaEvidencia,
-        observacion, ingresoConfirmado: true,
-        codusuConfirmador: pago.codusuConfirmador
+        monto, fecha: fecpag, medioPago: pago.medioPago, referencia, rutaEvidencia,
+        observacion, ingresoConfirmado: true, codusuConfirmador
       };
     }
-    if (!observacion) throw new ErrorHttp(422, 'El efectivo requiere una observación de recepción');
+    if (!esGerencia && !observacion) throw new ErrorHttp(422, 'El efectivo requiere una observación de recepción');
     if (referencia || rutaEvidencia || (pago.codusuConfirmador !== undefined && pago.codusuConfirmador !== null))
       throw new ErrorHttp(422, 'El efectivo no requiere referencia, voucher ni confirmador separado');
     return { monto, fecha: fecpag, medioPago: 'Efectivo', referencia: null,
@@ -149,7 +156,7 @@ export function obtenerClaveIdempotenciaVenta(rawHeaders: readonly string[]): st
   return validarClaveIdempotencia(valores[0]);
 }
 
-export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown): CrearVentaInput {
+export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown, esGerencia = false): CrearVentaInput {
   const datos = objeto(body, 'El cuerpo');
   const extra = Object.keys(datos).find(campo => !CAMPOS_VENTA.includes(campo as typeof CAMPOS_VENTA[number]));
   if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
@@ -158,6 +165,8 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
   const comprobante = validarComprobante(datos.comprobanteExterno);
   const obsven = texto(datos.observacion, 'observacion', 2000);
   const techo = validarTecho(datos.techo);
+  const precioBaseAcordado = datos.precioBaseAcordado === undefined || datos.precioBaseAcordado === null
+    ? null : validarImporte(datos.precioBaseAcordado, 'precioBaseAcordado');
   const adicionalTechoAcordado = datos.adicionalTechoAcordado === undefined || datos.adicionalTechoAcordado === null
     ? null : validarAdicionalTecho(datos.adicionalTechoAcordado, 'adicionalTechoAcordado');
   const descuento = datos.descuento === undefined ? 0 : validarDescuento(datos.descuento);
@@ -182,17 +191,19 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
   return {
     p_coduni: validarIdCompra(coduni, 'coduni'),
     p_codcli: idPositivo(datos.codcli, 'codcli'),
+    p_codlea: datos.codlea === undefined || datos.codlea === null ? null : idPositivo(datos.codlea, 'codlea'),
     p_codusuresp: idPositivo(datos.codusuResponsable, 'codusuResponsable'),
     p_codsedatencion: idPositivo(datos.codsedAtencion, 'codsedAtencion'),
     p_fecven: fecha(datos.fechaVenta, 'fechaVenta'),
     p_modcomven: datos.modalidad as ModalidadVenta,
+    p_prebaseacordado: precioBaseAcordado,
     p_adicionalacordado: adicionalTechoAcordado,
     p_descuento: descuento,
     p_motivodescuento: motivoDescuento,
     p_codusuautorizadesc: codusuAutorizadorDescuento,
     p_conftelefonicadesc: confirmacionTelefonicaRecibida,
     p_codsedentregaprevista: entrega,
-    p_pagos: validarPagos(datos.pagos),
+    p_pagos: validarPagosVenta(datos.pagos, esGerencia),
     p_techo: techo,
     p_refcompven: comprobante?.referencia ?? null,
     p_feccompven: comprobante?.fecha ?? null,
@@ -259,4 +270,110 @@ export function validarGuardarComprobanteVenta(codven: unknown, body: unknown) {
     p_referencia: referencia,
     p_fecha: fecha(datos.fecha, 'fecha')
   };
+}
+
+const CAMPOS_CLIENTE_VENTA = [
+  'nombres', 'apellidoPaterno', 'apellidoMaterno', 'codtdo', 'numeroDocumento',
+  'celular', 'correo', 'direccion', 'departamento', 'provincia', 'distrito',
+  'estadoPlaca', 'placa', 'observacion'
+] as const;
+
+export function validarActualizarClienteVenta(codven: unknown, body: unknown) {
+  const id = validarIdCompra(codven, 'codven');
+  const datos = objeto(body, 'El cuerpo');
+  const claves = Object.keys(datos);
+  if (!claves.length) throw new ErrorHttp(400, 'Envía al menos un campo para actualizar');
+  const extra = claves.find(campo => !CAMPOS_CLIENTE_VENTA.includes(campo as typeof CAMPOS_CLIENTE_VENTA[number]));
+  if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
+
+  const limpio: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(datos, 'nombres')) {
+    const v = texto(datos.nombres, 'nombres', 100);
+    if (!v) throw new ErrorHttp(400, 'El nombre del cliente es obligatorio');
+    limpio.nombres = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'apellidoPaterno')) {
+    limpio.apellidoPaterno = texto(datos.apellidoPaterno, 'apellidoPaterno', 100);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'apellidoMaterno')) {
+    limpio.apellidoMaterno = texto(datos.apellidoMaterno, 'apellidoMaterno', 100);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'codtdo')) {
+    const v = datos.codtdo;
+    limpio.codtdo = v === null || v === '' ? null : idPositivo(typeof v === 'string' ? Number(v) : v, 'codtdo');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'numeroDocumento')) {
+    limpio.numeroDocumento = texto(datos.numeroDocumento, 'numeroDocumento', 20);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'celular')) {
+    limpio.celular = texto(datos.celular, 'celular', 25);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'correo')) {
+    const v = texto(datos.correo, 'correo', 120);
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new ErrorHttp(400, 'Correo electrónico inválido');
+    limpio.correo = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'direccion')) {
+    limpio.direccion = texto(datos.direccion, 'direccion', 200);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'departamento')) {
+    limpio.departamento = texto(datos.departamento, 'departamento', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'provincia')) {
+    limpio.provincia = texto(datos.provincia, 'provincia', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'distrito')) {
+    limpio.distrito = texto(datos.distrito, 'distrito', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'estadoPlaca')) {
+    const v = texto(datos.estadoPlaca, 'estadoPlaca', 30) ?? 'Sin iniciar';
+    if (!['Sin iniciar', 'Con tarjeta/placa'].includes(v)) throw new ErrorHttp(400, 'estadoPlaca inválido');
+    limpio.estadoPlaca = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'placa')) {
+    limpio.placa = texto(datos.placa, 'placa', 20);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'observacion')) {
+    limpio.observacion = texto(datos.observacion, 'observacion', 500);
+  }
+  return { codven: id, datos: limpio };
+}
+
+const CAMPOS_COMPLETAR_CLIENTE = [
+  'codtdo', 'numeroDocumento', 'correo', 'direccion', 'departamento', 'provincia', 'distrito'
+] as const;
+
+export function validarCompletarClienteVenta(codcli: unknown, body: unknown) {
+  const id = validarIdCompra(codcli, 'codcli');
+  const datos = objeto(body, 'El cuerpo');
+  const claves = Object.keys(datos);
+  if (!claves.length) throw new ErrorHttp(400, 'Envía al menos un campo para actualizar');
+  const extra = claves.find(campo => !CAMPOS_COMPLETAR_CLIENTE.includes(campo as typeof CAMPOS_COMPLETAR_CLIENTE[number]));
+  if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
+  const limpio: Record<string, unknown> = {};
+  if (Object.prototype.hasOwnProperty.call(datos, 'codtdo')) {
+    const v = datos.codtdo;
+    limpio.codtdo = v === null || v === '' ? null : idPositivo(typeof v === 'string' ? Number(v) : v, 'codtdo');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'numeroDocumento')) {
+    limpio.numeroDocumento = texto(datos.numeroDocumento, 'numeroDocumento', 20);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'correo')) {
+    const v = texto(datos.correo, 'correo', 120);
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new ErrorHttp(400, 'Correo electrónico inválido');
+    limpio.correo = v;
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'direccion')) {
+    limpio.direccion = texto(datos.direccion, 'direccion', 200);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'departamento')) {
+    limpio.departamento = texto(datos.departamento, 'departamento', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'provincia')) {
+    limpio.provincia = texto(datos.provincia, 'provincia', 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'distrito')) {
+    limpio.distrito = texto(datos.distrito, 'distrito', 80);
+  }
+  return { codcli: id, datos: limpio };
 }

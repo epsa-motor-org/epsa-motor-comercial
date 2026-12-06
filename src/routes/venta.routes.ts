@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { autenticar, exigirRoles } from '../middleware/autenticacion';
 import type { FabricaCliente } from '../middleware/autenticacion';
 import {
-  consultarVentas, crearVenta, guardarComprobanteVenta, guardarTechoVenta, subirEvidenciaVenta
+  consultarVentas, crearVenta, guardarComprobanteVenta, guardarTechoVenta, subirEvidenciaVenta,
+  listarMotosVendidas, actualizarClienteVenta, buscarCompradoresVenta, completarClienteVenta
 } from '../controllers/venta.controller';
 import { recibirEvidenciaVenta } from '../middleware/venta.evidencia';
 import { obtenerVentaDeUnidad } from '../controllers/venta.consulta.controller';
@@ -26,8 +27,12 @@ export function crearRutasVenta(fabrica?: FabricaCliente) {
 
 export function crearRutasTechoVenta(fabrica?: FabricaCliente) {
   const router = Router();
-  router.get('/', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarVentas);
   const ROLES_CORRECCION = ['Gerente', 'Administradora'] as const;
+  router.get('/', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarVentas);
+  router.get('/compradores', autenticar(fabrica), exigirRoles(...ROLES_VENTA), buscarCompradoresVenta);
+  router.patch('/clientes/:codcli', autenticar(fabrica), exigirRoles(...ROLES_VENTA), completarClienteVenta);
+  router.get('/motos-vendidas', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), listarMotosVendidas);
+  router.patch('/:codven/cliente', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), actualizarClienteVenta);
   router.get('/correccion-relacion/intercambio', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), previsualizarIntercambioVentas);
   router.post('/correccion-relacion/intercambio', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), intercambiarRelacionVentas);
   router.get('/:codven/correccion-relacion', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), previsualizarCorreccionVenta);

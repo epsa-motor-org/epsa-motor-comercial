@@ -6,19 +6,19 @@
 // separadas) y se completa la venta. Ya no se registra marcando un interesado como convertido (CP-006-18 y CP-006-19).
 // HU-021: las ventas canceladas siguen en la lista (no se borran), marcadas «Cancelada», con lo recibido que se conserva y
 // el detalle de su cancelación. Ya no tienen saldo por cobrar ni cuentan como venta vigente de la moto.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "./LinkPanel";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
-import { inventarioApi, useConsultaCentral } from "../../servicios/central";
-import { ubicacionDe } from "../../servicios/inventarioCentral";
+import { useConsultaCentral } from "../../servicios/central";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { formatoDia } from "../../lib/validar";
-import { Aviso, Campo, FilterBar, Modal, PageHeader, SearchInput, Tabla, Vacio, btnMini } from "../ui";
-import { AvisoConexion, BarraActualizacion, ColorUnidad, Paginador, PillComercial, sinApi } from "./Central";
+import { Aviso, FilterBar, PageHeader, SearchInput, Tabla, Vacio, btnMini } from "../ui";
+import { AvisoConexion, BarraActualizacion, Paginador, sinApi } from "./Central";
 import SeccionPendiente from "./SeccionPendiente";
 import VenderMotoCentral from "./VenderCentral";
+import ElegirMotoVentaModal from "./ElegirMotoVentaModal";
 import { DetalleCancelacionModal } from "./CancelarCentral";
 
 // Fecha corta de la venta (12 nov 2026): la fecha se guarda como el día indicado
@@ -26,7 +26,7 @@ const fechaCorta = (f) => formatoDia(f, { day: "numeric", month: "short", year: 
 const textoTecho = (t) => (!t?.decision ? "Sin dato" : t.decision === S.CON_TECHO ? t.nombre || "Con techo" : t.decision === S.SIN_TECHO ? "Sin techo" : "Por definir");
 
 export default function VentasCentral() {
-  const { puede } = useAuth();
+  const { puede, puedeVer } = useAuth();
   const registra = puede("separaciones.registrar");
   const [texto, setTexto] = useState("");
   const [q, setQ] = useState("");
@@ -48,6 +48,7 @@ export default function VentasCentral() {
   return (
     <div data-ventas-central>
       <PageHeader titulo="Ventas a clientes" ayuda="Ventas registradas, pagos, saldos y trazabilidad de cancelaciones.">
+        {puedeVer("motosVendidas") && <Link to="/admin/motos-vendidas" className="btn btn-secondary !py-2.5">Motos vendidas</Link>}
         <Link to="/admin/pedidos" className="btn btn-secondary !py-2.5">Pedidos sin unidad</Link>
         {registra && <button className="btn btn-primary !py-2.5" onClick={() => setEligiendo(true)} data-registrar-venta>+ Registrar venta</button>}
       </PageHeader>
@@ -96,53 +97,9 @@ export default function VentasCentral() {
         </>
       ))}
 
-      {eligiendo && <ElegirMoto onClose={() => setEligiendo(false)} onElegir={(u) => { setEligiendo(false); setVender(u); }} />}
-      {vender && <VenderMotoCentral unidad={vender} onClose={() => setVender(null)} onHecho={() => consulta.refrescar(true)} onConflicto={() => consulta.refrescar(true)} />}
+      {eligiendo && <ElegirMotoVentaModal onClose={() => setEligiendo(false)} onElegir={(u) => { setEligiendo(false); setVender(u); }} />}
+      {vender && <VenderMotoCentral unidad={vender} onClose={() => setVender(null)} onCambiarMoto={() => { setVender(null); setEligiendo(true); }} onHecho={() => consulta.refrescar(true)} onConflicto={() => consulta.refrescar(true)} />}
       {detalle && <DetalleCancelacionModal cod={detalle.codven} titulo={`Venta cancelada · ${detalle.comprador?.nombre || ""}`} onClose={() => setDetalle(null)} />}
     </div>
-  );
-}
-
-// Elegir la moto que se vende: libre o separada, identificada por motor y chasis
-function ElegirMoto({ onClose, onElegir }) {
-  const [unidades, setUnidades] = useState(null); const [error, setError] = useState(null);
-  const [texto, setTexto] = useState(""); const [coduni, setCoduni] = useState("");
-  const cargar = () => { setError(null); inventarioApi().then(({ unidades: u }) => setUnidades(u)).catch(setError); };
-  useEffect(cargar, []);
-  const vendibles = useMemo(() => (unidades || []).filter(V.sePuedeVender), [unidades]);
-  const t = S.limpio(texto).toLowerCase();
-  const lista = vendibles.filter((u) => !t || `${u.nummotuni} ${u.chauni} ${u.nommod} ${u.coluni}`.toLowerCase().includes(t)).slice(0, 50);
-  const elegida = vendibles.find((u) => u.coduni === coduni) || null;
-  return (
-    <Modal abierto onClose={onClose} titulo="Registrar venta" ancho="max-w-xl" sinAvisoCambios confirmarGuardar={false}
-      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button className="btn btn-primary !py-2" disabled={!elegida} onClick={() => onElegir(elegida)} data-continuar-venta>Continuar</button></>}>
-      <div className="space-y-4" data-elegir-moto-venta>
-        <p className="text-[13px] text-slate-500 dark:text-slate-400">Selecciona una unidad libre o separada.</p>
-        <Campo etiqueta="Buscar la moto" ayuda="Motor, chasis, modelo o color">
-          <input id="ven-buscar-moto" className="field-input" value={texto} maxLength={100} autoComplete="off" onChange={(e) => setTexto(e.target.value)} placeholder="Ej. EPSA-TEST o el número de chasis" />
-        </Campo>
-        {error && <Aviso tipo="error">No se pudo cargar el inventario: {mensajeError(error)} <button type="button" className="font-semibold underline" onClick={cargar}>Reintentar</button></Aviso>}
-        {!unidades && !error && <p className="text-[13.5px] text-slate-500">Cargando las motos…</p>}
-        {unidades && (lista.length === 0 ? (
-          <p className="text-[13.5px] text-slate-500" data-sin-motos>{vendibles.length ? "Ninguna moto libre o separada coincide con la búsqueda." : "No hay motos libres o separadas para vender."}</p>
-        ) : (
-          <ul className="max-h-80 space-y-2 overflow-y-auto pr-1" role="radiogroup" aria-label="Motos para vender">
-            {lista.map((u) => (
-              <li key={u.coduni}>
-                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 text-[13.5px] transition ${coduni === u.coduni ? "border-marino-700 bg-marino-50 dark:border-white/50 dark:bg-white/10" : "border-slate-200 hover:border-slate-300 dark:border-white/10"}`} data-moto-venta={u.coduni}>
-                  <input type="radio" name="moto-venta" className="mt-1 h-4 w-4 accent-marino-700" checked={coduni === u.coduni} onChange={() => setCoduni(u.coduni)} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-marino dark:text-white">{u.nommod}</span><PillComercial comercial={u.comercial} /></span>
-                    <span className="block text-slate-500">Motor <span className="cifra">{u.nummotuni}</span> · Chasis <span className="cifra">{u.chauni}</span></span>
-                    <span className="block text-[12.5px] text-slate-400"><ColorUnidad color={u.coluni} /> · {ubicacionDe(u).texto}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        ))}
-        {vendibles.length > 50 && lista.length === 50 && <p className="text-[12px] text-slate-400">Se muestran 50. Escribe el motor o el chasis para encontrar otra.</p>}
-      </div>
-    </Modal>
   );
 }

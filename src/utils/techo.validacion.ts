@@ -49,7 +49,7 @@ const TAMANOS_ARO = ['8"', '10"'] as const;
 const TIPOS_ARO = ['Original', 'Deportivo'] as const;
 const TIPOS_VENTANA = ['Mica transparente estática', 'Vidrio templado con sistema eléctrico', 'Pivotante'] as const;
 const CAMPOS_FICHA_INV = [
-  'colorTecho', 'precioUnidad', 'anioFabricacion', 'anioModelo', 'fechaCompra', 'sku',
+  'colorTecho', 'precioUnidad', 'precioTecho', 'anioFabricacion', 'anioModelo', 'fechaCompra', 'sku',
   'estadoPlaca', 'placa', 'condicionFisica', 'tamanoAro', 'tipoAro', 'tipoVentana',
   'equipamiento', 'costoCompra', 'costoEquipamiento'
 ] as const;
@@ -91,6 +91,7 @@ export function validarDatosInventarioUnidad(id: unknown, body: unknown): Actual
 
   if ('colorTecho' in datos) salida.colorTecho = validarTextoOpcional(datos.colorTecho, 'colorTecho', 60);
   if ('precioUnidad' in datos) salida.precioUnidad = validarMontoOpcional(datos.precioUnidad, 'precioUnidad');
+  if ('precioTecho' in datos) salida.precioTecho = validarMontoOpcional(datos.precioTecho, 'precioTecho');
   if ('anioFabricacion' in datos) salida.anioFabricacion = validarAnioOpcional(datos.anioFabricacion, 'anioFabricacion');
   if ('anioModelo' in datos) salida.anioModelo = validarAnioOpcional(datos.anioModelo, 'anioModelo');
   if ('fechaCompra' in datos) {
