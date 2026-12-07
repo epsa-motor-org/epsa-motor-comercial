@@ -237,7 +237,7 @@
   z-index: 2;
   display: flex;
   width: 100%;
-  height: clamp(3.6rem, 15.5vw, 5.2rem);
+  height: clamp(4.5rem, 19vw, 6.2rem);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -249,7 +249,7 @@
   display: block;
   height: 100%;
   width: auto;
-  max-width: 94vw;
+  max-width: 96vw;
   object-fit: contain;
 }
 
@@ -661,7 +661,7 @@
   }
 
   .hero-stage__logo-slot {
-    height: clamp(3.4rem, 14.5vw, 4.7rem);
+    height: clamp(4.5rem, 19vw, 6rem);
     margin-bottom: -0.35rem;
   }
 
@@ -716,7 +716,7 @@
   }
 
   .hero-stage__logo-slot {
-    height: clamp(2.9rem, 12vw, 3.6rem);
+    height: clamp(3.8rem, 16.5vw, 4.8rem);
   }
 
   .hero-stage__unit {
