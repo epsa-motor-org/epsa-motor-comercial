@@ -14,7 +14,7 @@ import { ProductoNoDisponible } from "./Errores";
 import { TarjetaModelo } from "./Modelos.HU-008";
 import { MODO_REAL } from "../lib/config";
 import { modeloPublicadoApi } from "../lib/api";
-import { tituloAnimado4V } from "../lib/titulos4v";
+import { escalaVisualUnidad, tituloAnimado4V } from "../lib/titulos4v";
 
 const INCLUYE = [
   ["Garantía oficial", "Unidad nueva con la garantía de la marca."],
@@ -73,6 +73,7 @@ function ModeloDetalle({ id }) {
   const diasParaCuota = conPrecio && cuota > 0 ? Math.max(1, Math.ceil(cuota / ingresoNetoDiaEst)) : null;
   const relacionados = publicos.filter((x) => x.id !== m.id && x.familia === m.familia).concat(publicos.filter((x) => x.id !== m.id && x.familia !== m.familia)).slice(0, 4);
   const titulo4V = tituloAnimado4V(m);
+  const escalaUnidad = escalaVisualUnidad(m);
   const pedir = () => cotizar({ modeloId: m.id, color: colorSel, techo });
 
   return (
@@ -89,7 +90,14 @@ function ModeloDetalle({ id }) {
               <div className="relative overflow-hidden rounded-3xl bg-escenario p-4 sm:p-8 dark:bg-escenario-oscuro">
                 <div className="pointer-events-none absolute inset-x-[15%] bottom-[10%] h-[12%] rounded-[50%] bg-marino/10 blur-2xl dark:bg-black/40" aria-hidden="true" />
                 {foto ? <img src={foto.src} alt={`${m.nombre}${foto.color ? ` color ${foto.color}` : ""}`} referrerPolicy="no-referrer" className="relative mx-auto h-[250px] w-full object-contain sm:h-[360px] lg:h-[420px]" />
-                  : <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="relative mx-auto h-[250px] w-full object-contain sm:h-[360px] lg:h-[420px]" />}
+                  : (
+                    <div
+                      className="relative mx-auto h-[250px] w-full sm:h-[360px] lg:h-[420px]"
+                      style={escalaUnidad !== 1 ? { transform: `scale(${escalaUnidad})`, transformOrigin: "center 89%" } : undefined}
+                    >
+                      <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="h-full w-full object-contain object-bottom" />
+                    </div>
+                  )}
                 <span className="pointer-events-none absolute bottom-2.5 right-3.5 text-[10px] font-medium tracking-wide text-slate-400/80 dark:text-white/35">*Foto referencial</span>
               </div>
               {(m.galeria || []).length > 1 && (

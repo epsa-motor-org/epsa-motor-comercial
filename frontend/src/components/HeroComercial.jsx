@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import ModeloImg from "./ModeloImg";
 import { useCotizar } from "./CotizarModal";
 import { IconFlecha, IconWhatsapp } from "./Icons";
-import { TITULO_4V_GENERAL, tituloAnimado4V } from "../lib/titulos4v";
+import { TITULO_4V_GENERAL, escalaVisualUnidad, tituloAnimado4V } from "../lib/titulos4v";
 import "./HeroComercial.css";
 
 const AUTOPLAY_MS = 6500;
@@ -322,19 +322,22 @@ export default function HeroComercial({ publicos = [] }) {
 
               <div className="hero-stage__media">
                 <div className="hero-stage__glow" aria-hidden="true" />
-                {esActivo || esSaliendo ? (
-                  <img
-                    key={`${slide.id}-${esActivo ? ciclo : "exit"}`}
-                    className="hero-stage__logo"
-                    src={slide.logo}
-                    alt={esActivo ? m.nombre : ""}
-                    decoding={idx === 0 ? "sync" : "async"}
-                    fetchPriority={idx === 0 ? "high" : "auto"}
-                  />
-                ) : (
-                  <div className="hero-stage__logo hero-stage__logo--spacer" aria-hidden="true" />
-                )}
-                <div className="hero-stage__unit-wrap">
+                <div className="hero-stage__logo-slot">
+                  {esActivo || esSaliendo ? (
+                    <img
+                      key={`${slide.id}-${esActivo ? ciclo : "exit"}`}
+                      className="hero-stage__logo"
+                      src={slide.logo}
+                      alt={esActivo ? m.nombre : ""}
+                      decoding={idx === 0 ? "sync" : "async"}
+                      fetchPriority={idx === 0 ? "high" : "auto"}
+                    />
+                  ) : null}
+                </div>
+                <div
+                  className="hero-stage__unit-wrap"
+                  style={{ "--hero-unit-scale": escalaVisualUnidad(m) }}
+                >
                   <ModeloImg
                     modelo={m}
                     alt={esActivo ? m.nombre : ""}
