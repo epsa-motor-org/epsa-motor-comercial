@@ -33,3 +33,22 @@ export function tituloAnimado4V(modelo) {
   if (es4V) return TITULO_4V_GENERAL;
   return null;
 }
+
+// Normalización óptica medida sobre el bounding box real (píxeles opacos) de los recortes 700x615 de torito.pe:
+// Torito 4V GNV ocupa 456 px de alto (74.1%); los demás 4V tienen ~413-415 px (67.5%) con el mismo piso (botPad ~67 px).
+export function escalaVisualUnidad(modelo) {
+  if (!modelo) return 1;
+  const id = String(modelo.id || "").toLowerCase();
+  const nombre = String(modelo.nombre || "");
+  const combustible = String(modelo.combustible || "").toUpperCase();
+  const es4V = esModelo4V(modelo);
+  if (!es4V) return 1;
+
+  if (id === "torito-4v-gnv" || (combustible === "GNV" && !/maxima|250/i.test(nombre))) {
+    return 1;
+  }
+  if (id === "torito-250-4v-glp" || id === "torito-250-glp" || id === "torito-250" || /250/i.test(nombre)) {
+    return 1.105;
+  }
+  return 1.1;
+}
