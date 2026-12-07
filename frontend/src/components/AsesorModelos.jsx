@@ -7,6 +7,7 @@ import { ordenarNuevosPrimero } from "./EncuentraTuUnidad";
 import { TarjetaModelo } from "../pages/Modelos.HU-008";
 import { numero } from "./FichaTecnica";
 import { IconBuscar, IconClose, IconFlecha } from "./Icons";
+import { TITULO_4V_GENERAL } from "../lib/titulos4v";
 
 const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const es2T = (m) => /2\s*tiempos|\b2t\b/i.test(`${m.tipoMotor || ""} ${m.familia || ""} ${m.nombre || ""}`);
@@ -66,6 +67,13 @@ export default function AsesorModelos() {
     <section id="models-section" className="wrap scroll-mt-20 py-16 lg:py-20" aria-labelledby="titulo-modelos-home">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
+          <div className="mb-2.5 inline-flex items-center rounded-xl bg-gradient-to-r from-[#071e3d] via-[#0c274f] to-[#071e3d] px-3.5 py-2 shadow-sm ring-1 ring-[#21466f]/50 dark:bg-none dark:p-0 dark:shadow-none dark:ring-0">
+            <img
+              src={TITULO_4V_GENERAL}
+              alt="Nuevo Torito 4V"
+              className="block h-9 w-auto object-contain sm:h-11"
+            />
+          </div>
           <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-acento dark:text-red-300">
             Catálogo oficial Bajaj · Nuevos ingresos
           </p>

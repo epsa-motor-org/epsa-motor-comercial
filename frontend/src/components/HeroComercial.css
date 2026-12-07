@@ -145,10 +145,6 @@
   animation: heroSlideExit 540ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-.hero-slide.is-active .hero-stage__logo {
-  animation: heroLogoEnter 580ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
-}
-
 .hero-slide.is-active .hero-stage__unit-wrap {
   animation: heroUnitEnter 720ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
@@ -179,17 +175,6 @@
     opacity: 0;
     transform: translate3d(calc(var(--hero-dir) * -52px), 0, 0) scale(0.96);
     filter: blur(3px);
-  }
-}
-
-@keyframes heroLogoEnter {
-  0% {
-    opacity: 0;
-    transform: translate3d(calc(var(--hero-dir) * 32px), -10px, 0) scale(0.93);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -246,7 +231,7 @@
   }
 }
 
-/* ── Título SVG 4V y vehículo con escala de alto impacto (móvil → laptop → FHD → 27" 2K) ── */
+/* ── Título SVG 4V animado (1 sola vez, sin animaciones CSS extra) y vehículo con escala de alto impacto ── */
 .hero-stage__logo {
   position: relative;
   z-index: 2;
@@ -254,7 +239,10 @@
   height: auto;
   object-fit: contain;
   margin-bottom: -0.45rem;
-  filter: drop-shadow(0 6px 24px rgb(3 12 26 / 0.88));
+}
+
+.hero-stage__logo--spacer {
+  aspect-ratio: 1200 / 225;
 }
 
 @media (min-width: 768px) {
