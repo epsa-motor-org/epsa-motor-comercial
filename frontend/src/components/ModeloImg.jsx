@@ -32,7 +32,7 @@ export function motosConFotoDistinta(modelos = [], n = 3) {
   return [...primero, ...resto].slice(0, n);
 }
 
-export default function ModeloImg({ modelo, color, className = "", alt }) {
+export default function ModeloImg({ modelo, color, className = "", alt, priority = false }) {
   const { src, filtro } = fotoDeColor(modelo, color);
   const fuentes = [...new Set([src, modelo.imagenApi || modelo.imagen, modelo.local].filter(Boolean))];
   const [paso, setPaso] = useState({ clave: "", n: 0 });
@@ -44,7 +44,9 @@ export default function ModeloImg({ modelo, color, className = "", alt }) {
       key={fuentes[n]}
       src={fuentes[n]}
       alt={alt ?? `${modelo.nombre}${color ? ` color ${color}` : ""}`}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      decoding={priority ? "sync" : "async"}
+      fetchPriority={priority ? "high" : undefined}
       referrerPolicy="no-referrer"
       onError={() => setPaso({ clave, n: n + 1 })}
       className={`${className} transition-[filter] duration-300`}
