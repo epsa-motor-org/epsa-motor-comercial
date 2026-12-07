@@ -235,32 +235,39 @@
 .hero-stage__logo {
   position: relative;
   z-index: 2;
-  width: clamp(16.5rem, 78vw, 26rem);
+  width: clamp(16.5rem, 80vw, 26rem);
+  max-width: 100%;
   height: auto;
   object-fit: contain;
   margin-bottom: -0.45rem;
 }
 
 .hero-stage__logo--spacer {
-  aspect-ratio: 1200 / 225;
+  aspect-ratio: 414 / 100;
 }
 
 @media (min-width: 768px) {
   .hero-stage__logo {
-    width: clamp(23rem, 56vw, 33rem);
+    width: auto;
+    max-width: min(92vw, 42rem);
+    height: clamp(5.5rem, 11.5vw, 7.6rem);
   }
 }
 
 @media (min-width: 1280px) {
   .hero-stage__logo {
-    width: clamp(25rem, min(35vw, 48vh), 40rem);
+    width: auto;
+    max-width: min(100%, 49rem);
+    height: clamp(6.4rem, min(8.6vw, 11.8vh), 9.6rem);
     margin-bottom: -0.65rem;
   }
 }
 
 @media (min-width: 1920px) {
   .hero-stage__logo {
-    width: clamp(32rem, min(37vw, 50vh), 48rem);
+    width: auto;
+    max-width: min(100%, 60rem);
+    height: clamp(7.8rem, min(9vw, 12.2vh), 11.6rem);
     margin-bottom: -0.85rem;
   }
 }
