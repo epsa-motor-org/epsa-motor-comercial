@@ -64,11 +64,13 @@
   }
 }
 
-/* Carrusel apilado en una única celda: todos los slides comparten altura y nunca saltan */
+/* Carrusel apilado en una única celda: todos los slides comparten altura y ancho exacto sin desbordar */
 .hero-carousel-track {
   position: relative;
   z-index: 10;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
   min-height: 100svh;
 }
 
@@ -77,17 +79,23 @@
   position: relative;
   display: flex;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 100svh;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: clamp(0.75rem, 2vw, 1.5rem);
   padding: calc(4.8rem + clamp(0.9rem, 2.5vh, 2rem)) 1.5rem clamp(2.25rem, 4.5vh, 3.25rem);
+  box-sizing: border-box;
 }
 
 .hero-stage__copy,
 .hero-stage__media {
   display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   flex-direction: column;
   align-items: center;
   gap: clamp(0.45rem, 1.4vw, 1rem);
@@ -237,6 +245,8 @@
   z-index: 2;
   display: flex;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: clamp(4.5rem, 19vw, 6.2rem);
   flex-shrink: 0;
   align-items: center;
@@ -249,7 +259,7 @@
   display: block;
   height: 100%;
   width: auto;
-  max-width: 96vw;
+  max-width: 100%;
   object-fit: contain;
 }
 
@@ -625,7 +635,7 @@
   .hero-stage {
     justify-content: space-between;
     gap: 0.65rem;
-    padding: 4.9rem 1.1rem 2.25rem;
+    padding: 4.9rem 1rem 2.25rem;
   }
 
   .hero-stage__copy {
@@ -666,24 +676,30 @@
   }
 
   .hero-stage__unit {
-    width: clamp(20.5rem, 94vw, 29rem);
+    width: 100%;
+    max-width: 29rem;
     height: clamp(14rem, 34svh, 21rem);
   }
 
   .hero-stage__actions {
     width: 100%;
-    max-width: 24rem;
+    min-width: 0;
+    max-width: 100%;
     flex-direction: column;
+    align-items: stretch;
     gap: 0.55rem;
   }
 
   .hero-cta-primary,
   .hero-cta-whatsapp {
     width: 100%;
+    max-width: 24rem;
+    margin-inline: auto;
     min-width: 0;
     min-height: 2.85rem;
     padding: 0 1.2rem;
     font-size: 0.76rem;
+    box-sizing: border-box;
   }
 
   /* Deja espacio libre al botón flotante circular de WhatsApp en la esquina inferior derecha */
@@ -720,7 +736,8 @@
   }
 
   .hero-stage__unit {
-    width: min(88vw, 22.5rem);
+    width: 100%;
+    max-width: 22.5rem;
     height: clamp(11.5rem, 28svh, 14.5rem);
   }
 
