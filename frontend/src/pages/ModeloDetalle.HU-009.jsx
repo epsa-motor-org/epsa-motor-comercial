@@ -130,12 +130,12 @@ function ModeloDetalle({ id }) {
               {titulo4V ? (
                 <div className="mt-2.5">
                   <h1 className="sr-only">{m.nombre}</h1>
-                  <div className="inline-flex max-w-full items-center rounded-2xl bg-gradient-to-r from-[#071e3d] via-[#0c274f] to-[#071e3d] px-4 py-3 shadow-md ring-1 ring-[#21466f]/60 dark:bg-none dark:p-0 dark:shadow-none dark:ring-0 sm:px-5 sm:py-3.5">
+                  <div className="inline-flex w-full max-w-full items-center justify-center rounded-2xl bg-gradient-to-r from-[#071e3d] via-[#0c274f] to-[#071e3d] px-3.5 py-3 shadow-md ring-1 ring-[#21466f]/60 dark:bg-none dark:p-0 dark:shadow-none dark:ring-0 sm:w-auto sm:justify-start sm:px-5 sm:py-3.5">
                     <img
                       key={m.id}
                       src={titulo4V}
                       alt={m.nombre}
-                      className="block h-auto w-full max-w-[360px] object-contain sm:h-[94px] sm:w-auto sm:max-w-full lg:h-[104px]"
+                      className="block h-[66px] w-auto max-w-full object-contain sm:h-[94px] lg:h-[104px]"
                     />
                   </div>
                 </div>

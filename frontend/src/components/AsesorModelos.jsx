@@ -71,7 +71,7 @@ export default function AsesorModelos() {
             <img
               src={TITULO_4V_GENERAL}
               alt="Nuevo Torito 4V"
-              className="block h-9 w-auto object-contain sm:h-11"
+              className="block h-12 w-auto object-contain sm:h-14"
             />
           </div>
           <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-acento dark:text-red-300">
