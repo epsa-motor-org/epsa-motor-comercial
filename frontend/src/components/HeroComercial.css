@@ -11,6 +11,12 @@
   --hero-autoplay: 6500ms;
 }
 
+@media (min-width: 1280px) {
+  .hero-home-section {
+    background-image: url("/videos/background-animation-1080-poster.webp");
+  }
+}
+
 .hero-background-video {
   position: absolute;
   inset: 0;
