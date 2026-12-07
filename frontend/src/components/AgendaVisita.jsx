@@ -1,4 +1,4 @@
-// EMT-185 · Formulario compacto «Agenda tu visita / prueba de manejo» con visual de epsamotor.com.pe integrado a HU-011 y HU-013
+// EMT-185 · Formulario compacto «Agenda tu visita en sede» con visual de epsamotor.com.pe integrado a HU-011 y HU-013
 import { useRef, useState } from "react";
 import { useApp } from "../store/appStore.jsx";
 import { MODO_REAL, WHATSAPP_NUMERO } from "../lib/config";
@@ -10,7 +10,7 @@ import { erroresConsultaWeb, intentoConsulta, normalizarCelular, normalizarTexto
 import { IconCheck, IconWhatsapp } from "./Icons";
 
 const MOTIVOS = [
-  { id: "Prueba de manejo", etiqueta: "Prueba de manejo" },
+  { id: "Conocer unidades", etiqueta: "Ver unidades" },
   { id: "Visita y cotización", etiqueta: "Cotización en sede" },
   { id: "Crédito directo", etiqueta: "Crédito directo" },
 ];
@@ -141,7 +141,7 @@ export default function AgendaVisita({ sedeInicial = "" }) {
             <div>
               <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-[#ff737a]">Visita nuestras sedes</p>
               <h2 id="titulo-agenda-visita" className="mt-1 font-display text-[2.2rem] font-bold uppercase leading-[0.95] tracking-tight text-white sm:text-[2.7rem]">
-                Agenda tu visita o prueba de manejo
+                Agenda tu visita en sede
               </h2>
               <p className="mt-3 text-[14.5px] leading-relaxed text-white/80">
                 Reserva tu turno en menos de un minuto. Te esperamos en Comas, Puente Piedra o Ventanilla con la unidad lista.
