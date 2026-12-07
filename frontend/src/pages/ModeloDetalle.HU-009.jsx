@@ -127,7 +127,7 @@ function ModeloDetalle({ id }) {
                       key={m.id}
                       src={titulo4V}
                       alt={m.nombre}
-                      className="block h-auto w-full max-w-[360px] object-contain sm:max-w-[420px]"
+                      className="block h-auto w-full max-w-[360px] object-contain sm:h-[94px] sm:w-auto sm:max-w-full lg:h-[104px]"
                     />
                   </div>
                 </div>
