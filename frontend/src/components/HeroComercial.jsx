@@ -57,6 +57,13 @@ const CONTENIDO_4V = [
 
 const logoFallbackPorModelo = (m) => tituloAnimado4V(m) || TITULO_4V_GENERAL;
 
+const detectarPerfilVideo = () => {
+  if (typeof window === "undefined") return "desktop-720";
+  if (window.matchMedia("(max-width: 767px)").matches) return "mobile";
+  if (window.matchMedia("(min-width: 1280px)").matches) return "desktop-1080";
+  return "desktop-720";
+};
+
 export default function HeroComercial({ publicos = [] }) {
   const cotizar = useCotizar();
   const rootRef = useRef(null);
@@ -67,9 +74,7 @@ export default function HeroComercial({ publicos = [] }) {
   const [ciclo, setCiclo] = useState(0);
   const [enPausa, setEnPausa] = useState(false);
   const [videoListo, setVideoListo] = useState(false);
-  const [esMovil, setEsMovil] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false,
-  );
+  const [perfilVideo, setPerfilVideo] = useState(detectarPerfilVideo);
   const toqueX = useRef(null);
   const timerSalida = useRef(null);
 
@@ -162,14 +167,19 @@ export default function HeroComercial({ publicos = [] }) {
     return () => window.removeEventListener("epsa:preloader-done", alTerminarPreloader);
   }, []);
 
-  // Sincroniza en vivo el cambio entre móvil vertical (<=767px) y escritorio horizontal (>=768px)
+  // Sincroniza en vivo el perfil de video adaptativo: móvil vertical (<=767px), 720p (768–1279px) y 1080p (>=1280px)
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const mq = window.matchMedia("(max-width: 767px)");
-    const actualizar = () => setEsMovil(mq.matches);
+    const mqMovil = window.matchMedia("(max-width: 767px)");
+    const mqFhd = window.matchMedia("(min-width: 1280px)");
+    const actualizar = () => setPerfilVideo(detectarPerfilVideo());
     actualizar();
-    mq.addEventListener("change", actualizar);
-    return () => mq.removeEventListener("change", actualizar);
+    mqMovil.addEventListener("change", actualizar);
+    mqFhd.addEventListener("change", actualizar);
+    return () => {
+      mqMovil.removeEventListener("change", actualizar);
+      mqFhd.removeEventListener("change", actualizar);
+    };
   }, []);
 
   // Carga diferida del video HD (sin afectar LCP): espera a load + requestIdleCallback
@@ -230,7 +240,7 @@ export default function HeroComercial({ publicos = [] }) {
       obs.disconnect();
       document.removeEventListener("visibilitychange", sincronizar);
     };
-  }, [videoListo, esMovil]);
+  }, [videoListo, perfilVideo]);
 
   // Avance automático suave entre los modelos 4V
   useEffect(() => {
@@ -268,11 +278,11 @@ export default function HeroComercial({ publicos = [] }) {
         toqueX.current = null;
       }}
     >
-      {/* Video HD diferido: formato vertical dedicado en móviles y horizontal original en escritorio */}
+      {/* Video HD diferido adaptativo: vertical en móvil, 720p en pantallas medianas y 1080p Full HD en escritorio >=1280px */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {videoListo && (
           <video
-            key={esMovil ? "hero-video-mobile" : "hero-video-desktop"}
+            key={`hero-video-${perfilVideo}`}
             ref={videoRef}
             className="hero-background-video"
             autoPlay
@@ -280,10 +290,21 @@ export default function HeroComercial({ publicos = [] }) {
             muted
             playsInline
             preload="none"
-            poster={esMovil ? "/videos/hero-mobile-poster.webp" : "/videos/background-animation-poster.webp"}
+            poster={
+              perfilVideo === "mobile"
+                ? "/videos/hero-mobile-poster.webp"
+                : perfilVideo === "desktop-1080"
+                  ? "/videos/background-animation-1080-poster.webp"
+                  : "/videos/background-animation-poster.webp"
+            }
           >
-            {esMovil ? (
+            {perfilVideo === "mobile" ? (
               <source src="/videos/hero-mobile-720.mp4" type="video/mp4" />
+            ) : perfilVideo === "desktop-1080" ? (
+              <>
+                <source src="/videos/background-animation-1080.webm" type="video/webm" />
+                <source src="/videos/background-animation-1080.mp4" type="video/mp4" />
+              </>
             ) : (
               <>
                 <source src="/videos/background-animation-720.webm" type="video/webm" />
