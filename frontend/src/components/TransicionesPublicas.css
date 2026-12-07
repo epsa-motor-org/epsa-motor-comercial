@@ -1,0 +1,182 @@
+/* Preloader de bienvenida EPSA Motor + transiciones entre páginas + scroll reveal GPU */
+
+/* ── 1. Splash Preloader pantalla completa (solo primera visita de la sesión) ── */
+.epsa-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(52rem 34rem at 50% 42%, rgb(17 57 115 / 0.58), transparent 70%),
+    radial-gradient(30rem 20rem at 50% 58%, rgb(212 15 26 / 0.16), transparent 68%),
+    linear-gradient(180deg, #05142b 0%, #030b19 100%);
+  transition:
+    transform 540ms cubic-bezier(0.76, 0, 0.24, 1),
+    opacity 460ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform, opacity;
+}
+
+.epsa-splash.is-leaving {
+  opacity: 0;
+  transform: translate3d(0, -100%, 0);
+  pointer-events: none;
+}
+
+.epsa-splash__inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.15rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  animation: epsaSplashPop 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.epsa-splash__ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.1rem 1.85rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.04);
+  box-shadow:
+    0 24px 60px -18px rgb(0 0 0 / 0.65),
+    0 0 42px -12px rgb(212 15 26 / 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.epsa-splash__logo {
+  display: block;
+  height: clamp(2.4rem, 5.5vw, 3.4rem);
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.4));
+}
+
+.epsa-splash__tagline {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(219 234 254 / 0.78);
+}
+
+.epsa-splash__track {
+  position: relative;
+  height: 3px;
+  width: min(14.5rem, 64vw);
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.epsa-splash__bar {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d40f1a 0%, #ff525c 55%, #ffffff 100%);
+  transform-origin: left center;
+  animation: epsaSplashLoad 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes epsaSplashPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes epsaSplashLoad {
+  0% { transform: scaleX(0.08); }
+  55% { transform: scaleX(0.76); }
+  100% { transform: scaleX(1); }
+}
+
+/* ── 2. Barra superior fina de progreso al cambiar de página ── */
+.epsa-route-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 90;
+  height: 2.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #d40f1a 0%, #ff4d57 70%, #ffffff 100%);
+  box-shadow: 0 0 10px rgb(212 15 26 / 0.75);
+  transform-origin: left center;
+  animation: epsaRouteProgress 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes epsaRouteProgress {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scaleX(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+/* ── 3. Transición suave de entrada en todas las páginas públicas ── */
+.epsa-page-stage {
+  animation: epsaPageEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes epsaPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 4. Scroll Reveal suave para secciones al desplazarse ── */
+.epsa-reveal-pending {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.epsa-reveal-pending.epsa-reveal-visible {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .epsa-splash,
+  .epsa-route-bar {
+    display: none !important;
+  }
+
+  .epsa-page-stage,
+  .epsa-reveal-pending {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
