@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Campo, Card, Modal, PageHeader, Stat, Vacio, btnMini, btnMiniPeligro, useConfirm, useToast } from "../../components/ui";
 import { hoyLocal, limpiarTexto, sumarDias } from "../../lib/validar";
 
-const TIPOS = ["Llamada", "WhatsApp", "Visita", "Prueba de manejo", "Correo"];
+const TIPOS = ["Llamada", "WhatsApp", "Visita", "Correo"];
 const hoyISO = hoyLocal;
 const masDias = (n) => sumarDias(n);
 const CERRADOS = ["Cerrado ganado", "Perdido"];

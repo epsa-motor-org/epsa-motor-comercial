@@ -121,3 +121,5 @@ export const IconBuscar = (p) => <Trazo {...p}><circle cx="11" cy="11" r="6.5" /
 export const IconFiltros = (p) => <Trazo {...p}><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></Trazo>;
 export const IconFlecha = (p) => <Trazo {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Trazo>;
 export const IconVolver = (p) => <Trazo {...p}><path d="M19 12H5M11 6l-6 6 6 6" /></Trazo>;
+export const IconSubir = (p) => <Trazo {...p}><path d="M12 19V5M6 11l6-6 6 6" /></Trazo>;
+export const IconEtiqueta = (p) => <Trazo {...p}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" /></Trazo>;

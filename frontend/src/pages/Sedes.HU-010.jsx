@@ -223,24 +223,27 @@ function Localizador({ sedes, cotizar }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(300px,380px)_1fr] lg:gap-8">
-      {/* Lista: en celular se desliza de lado; en computadora es una columna */}
+      {/* Lista: en móvil las 3 sedes visibles juntas en 1 fila de pestañas; en escritorio es una columna */}
       <div className="min-w-0">
         <h2 className="titulo-sm">Elige tu sede</h2>
-        <div role="tablist" aria-label="Sedes" aria-orientation="vertical"
-          className="no-scrollbar -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:block lg:space-y-3 lg:overflow-visible lg:px-0">
+        <div role="tablist" aria-label="Sedes"
+          className="mt-4 grid gap-2 lg:block lg:space-y-3"
+          style={{ gridTemplateColumns: `repeat(${Math.min(sedes.length, 3)}, minmax(0, 1fr))` }}>
           {sedes.map((x, i) => {
             const activa = s?.id === x.id;
             const estado = estadoHorario(x.horario);
             return (
               <button key={x.id} ref={(el) => { botones.current[i] = el; }} type="button" role="tab" aria-selected={activa} tabIndex={activa ? 0 : -1}
                 onClick={() => setSel(i)} onKeyDown={(e) => teclas(e, i)} data-sede={x.nombre}
-                className={`relative w-[80%] shrink-0 snap-start overflow-hidden rounded-2xl border p-4 text-left transition sm:w-[46%] lg:w-full ${activa ? "border-marino bg-marino text-white shadow-cardHover dark:border-white/40 dark:bg-white/10" : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-card dark:border-white/10 dark:bg-[#121a2b]"}`}>
-                <span className="flex items-start justify-between gap-2">
-                  <span className={`font-display text-[1.45rem] font-bold uppercase leading-none ${activa ? "text-white" : "text-marino dark:text-white"}`}>Sede {x.nombre}</span>
-                  {estado && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${estado.abierto ? "bg-emerald-100 text-emerald-700" : activa ? "bg-white/15 text-white/80" : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/60"}`}>{estado.abierto ? "Abierto ahora" : "Cerrado ahora"}</span>}
+                className={`relative w-full overflow-hidden rounded-xl border p-2.5 text-center transition lg:rounded-2xl lg:p-4 lg:text-left ${activa ? "border-marino bg-marino text-white shadow-cardHover dark:border-white/40 dark:bg-white/10" : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-card dark:border-white/10 dark:bg-[#121a2b]"}`}>
+                <span className="flex flex-col items-center justify-between gap-1 lg:flex-row lg:items-start lg:gap-2">
+                  <span className={`font-display text-[1rem] font-bold uppercase leading-tight lg:text-[1.45rem] lg:leading-none ${activa ? "text-white" : "text-marino dark:text-white"}`}>
+                    <span className="hidden lg:inline">Sede </span>{x.nombre}
+                  </span>
+                  {estado && <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold lg:px-2 lg:text-[11px] ${estado.abierto ? "bg-emerald-100 text-emerald-700" : activa ? "bg-white/15 text-white/80" : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/60"}`}>{estado.abierto ? "Abierto" : "Cerrado"}</span>}
                 </span>
-                {x.direccion && <span className={`mt-2 line-clamp-2 block text-[13.5px] ${activa ? "text-white/75" : "text-slate-500"}`}>{x.direccion}</span>}
-                {x.horario && <span className={`mt-1 block text-[12.5px] ${activa ? "text-white/60" : "text-slate-400"}`}>{x.horario}</span>}
+                {x.direccion && <span className={`mt-2 hidden line-clamp-2 text-[13.5px] lg:block ${activa ? "text-white/75" : "text-slate-500"}`}>{x.direccion}</span>}
+                {x.horario && <span className={`mt-1 hidden text-[12.5px] lg:block ${activa ? "text-white/60" : "text-slate-400"}`}>{x.horario}</span>}
               </button>
             );
           })}
