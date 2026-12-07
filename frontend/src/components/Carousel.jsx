@@ -68,7 +68,7 @@ export default function Carousel({ slides, onCotizar }) {
                 <div className="order-1 flex items-end justify-center lg:order-2">
                   <div className={`relative w-full max-w-[640px] ${activo ? "animate-[entrar_.8s_cubic-bezier(.2,.8,.2,1)_both]" : ""}`}>
                     <div className="absolute inset-x-[12%] bottom-[5%] h-[12%] rounded-[50%] bg-black/45 blur-2xl" />
-                    <ModeloImg modelo={m} className="relative mx-auto max-h-[190px] w-full object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,.35)] min-[380px]:max-h-[220px] sm:max-h-[330px] lg:max-h-[430px]" />
+                    <ModeloImg modelo={m} className="relative mx-auto h-[190px] w-full object-contain object-bottom drop-shadow-[0_30px_40px_rgba(0,0,0,.35)] min-[380px]:h-[220px] sm:h-[330px] lg:h-[430px]" />
                   </div>
                 </div>
               </div>

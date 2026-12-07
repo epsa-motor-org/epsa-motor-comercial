@@ -88,8 +88,8 @@ function ModeloDetalle({ id }) {
             <div className="min-w-0">
               <div className="relative overflow-hidden rounded-3xl bg-escenario p-4 sm:p-8 dark:bg-escenario-oscuro">
                 <div className="pointer-events-none absolute inset-x-[15%] bottom-[10%] h-[12%] rounded-[50%] bg-marino/10 blur-2xl dark:bg-black/40" aria-hidden="true" />
-                {foto ? <img src={foto.src} alt={`${m.nombre}${foto.color ? ` color ${foto.color}` : ""}`} referrerPolicy="no-referrer" className="relative mx-auto aspect-[4/3] w-full object-contain" />
-                  : <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="relative mx-auto aspect-[4/3] w-full object-contain" />}
+                {foto ? <img src={foto.src} alt={`${m.nombre}${foto.color ? ` color ${foto.color}` : ""}`} referrerPolicy="no-referrer" className="relative mx-auto h-[250px] w-full object-contain sm:h-[360px] lg:h-[420px]" />
+                  : <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="relative mx-auto h-[250px] w-full object-contain sm:h-[360px] lg:h-[420px]" />}
                 <span className="pointer-events-none absolute bottom-2.5 right-3.5 text-[10px] font-medium tracking-wide text-slate-400/80 dark:text-white/35">*Foto referencial</span>
               </div>
               {(m.galeria || []).length > 1 && (
