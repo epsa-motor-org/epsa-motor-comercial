@@ -283,8 +283,8 @@ export default function HeroComercial({ publicos = [] }) {
               <source src="/videos/hero-mobile-720.mp4" type="video/mp4" />
             ) : (
               <>
-                <source src="/videos/background-animation-720.webm" type="video/webm" />
                 <source src="/videos/background-animation-720.mp4" type="video/mp4" />
+                <source src="/videos/background-animation-720.webm" type="video/webm" />
               </>
             )}
           </video>
@@ -323,7 +323,7 @@ export default function HeroComercial({ publicos = [] }) {
                   className="hero-stage__logo"
                   src={slide.logo}
                   alt={esActivo ? m.nombre : ""}
-                  decoding="async"
+                  decoding={idx === 0 ? "sync" : "async"}
                   fetchPriority={idx === 0 ? "high" : "auto"}
                 />
                 <div className="hero-stage__unit-wrap">
@@ -331,6 +331,7 @@ export default function HeroComercial({ publicos = [] }) {
                     modelo={m}
                     alt={esActivo ? m.nombre : ""}
                     className="hero-stage__unit"
+                    priority={idx === 0}
                   />
                   <div className="hero-stage__ground" aria-hidden="true" />
                 </div>
