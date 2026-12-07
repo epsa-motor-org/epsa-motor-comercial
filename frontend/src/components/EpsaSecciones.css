@@ -716,8 +716,15 @@ html.dark .branches-eyebrow {
   flex: 1;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.4rem;
-  padding: 1.5rem;
+  gap: 1rem;
+  padding: 1.1rem;
+}
+
+@media (min-width: 640px) {
+  .branch-card-body {
+    gap: 1.4rem;
+    padding: 1.5rem;
+  }
 }
 
 .branch-kicker {

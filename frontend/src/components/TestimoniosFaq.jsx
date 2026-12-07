@@ -71,8 +71,8 @@ const FAQS = [
     answer: "El precio base corresponde a la unidad sin techo para que elijas libremente: sin techo, lona, fibra clásico, equipado o fibra deportivo. Puedes ver el total en vivo en la ficha de cada modelo.",
   },
   {
-    question: "¿Puedo probar o ver el Torito antes de decidir?",
-    answer: "Sí. Puedes agendar una visita o prueba de manejo en cualquiera de nuestras 3 sedes autorizadas (Comas, Puente Piedra o Ventanilla) y un asesor te espera con el modelo.",
+    question: "¿Puedo ver el Torito en persona antes de decidir?",
+    answer: "Sí. Puedes agendar una visita en cualquiera de nuestras 3 sedes autorizadas (Comas, Puente Piedra o Ventanilla) y un asesor te espera con el modelo para mostrarte todos los detalles.",
   },
   {
     question: "¿Las unidades cuentan con garantía oficial?",
@@ -83,9 +83,9 @@ const FAQS = [
 function TarjetaHistoria({ item, modelo }) {
   return (
     <article className="epsa-story-card">
-      <div className="space-y-3">
+      <div className="space-y-2 sm:space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex gap-0.5 text-[13px] tracking-wider text-[#ed111d]" role="img" aria-label="5 de 5 estrellas">
+          <div className="flex gap-0.5 text-[11px] tracking-wider text-[#ed111d] sm:text-[13px]" role="img" aria-label="5 de 5 estrellas">
             ★★★★★
           </div>
           <span className="epsa-story-tag">{item.etiqueta}</span>
@@ -97,12 +97,12 @@ function TarjetaHistoria({ item, modelo }) {
           {modelo ? (
             <ModeloImg modelo={modelo} alt="" className="h-full w-full object-contain p-1" />
           ) : (
-            <span className="font-display text-[13px] font-bold text-white/80">{item.nombre.slice(0, 2).toUpperCase()}</span>
+            <span className="font-display text-[11px] font-bold text-white/80 sm:text-[13px]">{item.nombre.slice(0, 2).toUpperCase()}</span>
           )}
         </div>
         <div className="min-w-0">
-          <h3 className="truncate text-[13.5px] font-bold text-white">{item.nombre}</h3>
-          <span className="block truncate text-[11.5px] text-[#aebdce]">{item.asociacion}</span>
+          <h3 className="truncate text-[12px] font-bold text-white sm:text-[13.5px]">{item.nombre}</h3>
+          <span className="block truncate text-[10.5px] text-[#aebdce] sm:text-[11.5px]">{item.asociacion}</span>
         </div>
       </div>
     </article>
@@ -148,7 +148,7 @@ export function Testimonios() {
           </div>
         </div>
 
-        <div className="epsa-stories-row mt-4" aria-hidden="true">
+        <div className="epsa-stories-row mt-2.5 sm:mt-4" aria-hidden="true">
           <div className="epsa-stories-track epsa-stories-track--reverse">
             {fila2.map((item, idx) => (
               <TarjetaHistoria

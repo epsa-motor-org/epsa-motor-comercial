@@ -290,7 +290,7 @@ export const SEGUIMIENTOS = [
   { id: 1, leadId: 2, fecha: dia(-1), tipo: "Llamada", detalle: "Confirmar documentos para el crédito", responsable: "Michelle Fuentes Villaorduña", hecho: false },
   { id: 2, leadId: 3, fecha: dia(0), tipo: "WhatsApp", detalle: "Preguntar si decidió la compra", responsable: "Didier Leguía Sandoval", hecho: false },
   { id: 3, leadId: 1, fecha: dia(0), tipo: "Llamada", detalle: "Primer contacto: cotización web del Torito 4V GSL", responsable: "Didier Leguía Sandoval", hecho: false },
-  { id: 4, leadId: 5, fecha: dia(6), tipo: "Visita", detalle: "Prueba de manejo en Comas", responsable: "Didier Leguía Sandoval", hecho: true },
+  { id: 4, leadId: 5, fecha: dia(6), tipo: "Visita", detalle: "Visita comercial en Comas", responsable: "Didier Leguía Sandoval", hecho: true },
 ];
 
 export const VENTAS = [

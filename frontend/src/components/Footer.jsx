@@ -1,6 +1,6 @@
 // Pie de página minimalista de la web (sin bloque "Tu Torito te espera" ni video de fondo)
 import { Link } from "react-router-dom";
-import { IconPin, IconPhone, IconMail, IconFacebook, IconInstagram } from "./Icons";
+import { IconPin, IconPhone, IconMail, IconFacebook, IconInstagram, IconSubir } from "./Icons";
 import { useApp } from "../store/appStore.jsx";
 import { WHATSAPP_NUMERO } from "../lib/config";
 
@@ -70,9 +70,20 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Derechos */}
+      {/* Derechos y botón para regresar al inicio */}
       <div className="border-t border-white/10">
-        <div className="wrap py-5 text-[12.5px] text-white/45">© {new Date().getFullYear()} EPSA Motor.</div>
+        <div className="wrap flex flex-wrap items-center justify-between gap-4 py-5 pb-20 sm:pb-5 sm:pr-52 2xl:pr-0">
+          <span className="text-[12.5px] text-white/45">© {new Date().getFullYear()} EPSA Motor.</span>
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            aria-label="Volver al inicio de la página"
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-white transition hover:border-white/40 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <IconSubir className="h-4 w-4" />
+            Volver al inicio
+          </button>
+        </div>
       </div>
     </footer>
   );
