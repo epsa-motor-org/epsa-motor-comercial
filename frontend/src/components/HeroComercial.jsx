@@ -4,12 +4,13 @@ import { Link } from "react-router-dom";
 import ModeloImg from "./ModeloImg";
 import { useCotizar } from "./CotizarModal";
 import { IconFlecha, IconWhatsapp } from "./Icons";
+import { TITULO_4V_GENERAL, tituloAnimado4V } from "../lib/titulos4v";
 import "./HeroComercial.css";
 
 const AUTOPLAY_MS = 6500;
 const TRANSICION_MS = 720;
 
-// Contenido editorial y títulos SVG vectoriales oficiales de la nueva línea 4V Bajaj
+// Contenido editorial y títulos SVG flotantes animados oficiales de la nueva línea 4V Bajaj
 const CONTENIDO_4V = [
   {
     id: "torito-250-4v-glp",
@@ -17,7 +18,7 @@ const CONTENIDO_4V = [
     titulo1: "Rinde más",
     titulo2: "Gasta menos",
     lead: "Llantas aro 10, doble suspensión delantera y transmisión CV-Shaft con el ahorro diario del GLP.",
-    logo: "/images/logos/torito_250_4v_glp_titulo.svg",
+    logo: "/assets/torito_250_4v_glp_animado.svg",
   },
   {
     id: "torito-4v-glp",
@@ -25,7 +26,7 @@ const CONTENIDO_4V = [
     titulo1: "Más fuerza",
     titulo2: "Ahorro real",
     lead: "10.33 HP, 18 Nm y tanque GLP de 20.6 L con encendido ISG y retroceso en el manubrio.",
-    logo: "/images/logos/torito_4v_glp_titulo.svg",
+    logo: "/assets/torito_4v_glp_animado.svg",
   },
   {
     id: "torito-4v-gnv",
@@ -33,7 +34,7 @@ const CONTENIDO_4V = [
     titulo1: "Mínimo gasto",
     titulo2: "Máximo retorno",
     lead: "El menor costo por kilómetro en gas natural, con encendido instantáneo ISG y triple filtrado de aceite.",
-    logo: "/images/logos/torito_4v_gnv_titulo.svg",
+    logo: "/assets/torito_4v_gnv_animado.svg",
   },
   {
     id: "torito-4v-gsl",
@@ -41,26 +42,20 @@ const CONTENIDO_4V = [
     titulo1: "Potencia total",
     titulo2: "En cada ruta",
     lead: "20 Nm de torque y 10.73 HP a gasolina: la mayor fuerza en subidas con respuesta inmediata.",
-    logo: "/images/logos/torito_4v_gsl_titulo.svg",
+    logo: "/assets/torito_4v_gsl_animado.svg",
   },
   {
     id: "torito-maxima-4v-glp",
+    ids: ["torito-maxima-4v-glp", "maxima-4v-glp", "maxima-glp"],
     etiquetaTab: "Maxima 4V",
     titulo1: "Fuerza máxima",
     titulo2: "Sin límites",
     lead: "11.06 HP, 350 kg de capacidad y asientos abatibles: pasajeros o carga en un solo vehículo.",
-    logo: "/images/logos/maxima_4v_glp_titulo.svg",
+    logo: "/assets/maxima_4v_glp_animado.svg",
   },
 ];
 
-const logoFallbackPorModelo = (m) => {
-  if (/maxima/i.test(m.nombre)) return "/images/logos/maxima_4v_glp_titulo.svg";
-  if (/250/i.test(m.nombre)) return "/images/logos/torito_250_4v_glp_titulo.svg";
-  if (m.combustible === "GNV") return "/images/logos/torito_4v_gnv_titulo.svg";
-  if (m.combustible === "Gasolina") return "/images/logos/torito_4v_gsl_titulo.svg";
-  if (m.combustible === "GLP") return "/images/logos/torito_4v_glp_titulo.svg";
-  return "/images/logos/nuevo_torito_4v_logo.svg";
-};
+const logoFallbackPorModelo = (m) => tituloAnimado4V(m) || TITULO_4V_GENERAL;
 
 export default function HeroComercial({ publicos = [] }) {
   const cotizar = useCotizar();
@@ -84,10 +79,10 @@ export default function HeroComercial({ publicos = [] }) {
     const resultado = [];
 
     for (const cfg of CONTENIDO_4V) {
-      const m = publicos.find((x) => x.id === cfg.id);
+      const m = publicos.find((x) => x.id === cfg.id || (cfg.ids && cfg.ids.includes(x.id)));
       if (m && !vistos.has(m.id)) {
         vistos.add(m.id);
-        resultado.push({ ...cfg, modelo: m });
+        resultado.push({ ...cfg, id: m.id, modelo: m });
       }
     }
 
@@ -157,6 +152,14 @@ export default function HeroComercial({ publicos = [] }) {
 
   useEffect(() => () => {
     if (timerSalida.current) window.clearTimeout(timerSalida.current);
+  }, []);
+
+  // Si hubo preloader de primera visita, reproduce la entrada del título 4V al descubrir el Hero
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const alTerminarPreloader = () => setCiclo((c) => c + 1);
+    window.addEventListener("epsa:preloader-done", alTerminarPreloader, { once: true });
+    return () => window.removeEventListener("epsa:preloader-done", alTerminarPreloader);
   }, []);
 
   // Sincroniza en vivo el cambio entre móvil vertical (<=767px) y escritorio horizontal (>=768px)
@@ -319,13 +322,18 @@ export default function HeroComercial({ publicos = [] }) {
 
               <div className="hero-stage__media">
                 <div className="hero-stage__glow" aria-hidden="true" />
-                <img
-                  className="hero-stage__logo"
-                  src={slide.logo}
-                  alt={esActivo ? m.nombre : ""}
-                  decoding={idx === 0 ? "sync" : "async"}
-                  fetchPriority={idx === 0 ? "high" : "auto"}
-                />
+                {esActivo || esSaliendo ? (
+                  <img
+                    key={`${slide.id}-${esActivo ? ciclo : "exit"}`}
+                    className="hero-stage__logo"
+                    src={slide.logo}
+                    alt={esActivo ? m.nombre : ""}
+                    decoding={idx === 0 ? "sync" : "async"}
+                    fetchPriority={idx === 0 ? "high" : "auto"}
+                  />
+                ) : (
+                  <div className="hero-stage__logo hero-stage__logo--spacer" aria-hidden="true" />
+                )}
                 <div className="hero-stage__unit-wrap">
                   <ModeloImg
                     modelo={m}
