@@ -283,8 +283,8 @@ export default function HeroComercial({ publicos = [] }) {
               <source src="/videos/hero-mobile-720.mp4" type="video/mp4" />
             ) : (
               <>
-                <source src="/videos/background-animation-720.mp4" type="video/mp4" />
                 <source src="/videos/background-animation-720.webm" type="video/webm" />
+                <source src="/videos/background-animation-720.mp4" type="video/mp4" />
               </>
             )}
           </video>
