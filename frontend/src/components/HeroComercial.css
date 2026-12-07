@@ -346,37 +346,40 @@
   position: relative;
   z-index: 1;
   display: flex;
+  width: 100%;
+  align-items: flex-end;
   justify-content: center;
 }
 
 .hero-stage__unit {
   position: relative;
   z-index: 1;
-  width: clamp(20.5rem, 92vw, 32rem);
-  max-height: clamp(14rem, 37svh, 24rem);
-  height: auto;
+  width: clamp(20.5rem, 92vw, 30rem);
+  max-width: 100%;
+  height: clamp(14rem, 34svh, 21rem);
   object-fit: contain;
+  object-position: center bottom;
   filter: drop-shadow(0 18px 30px rgb(2 6 18 / 0.72));
 }
 
 @media (min-width: 768px) {
   .hero-stage__unit {
-    width: clamp(29rem, 72vw, 48rem);
-    max-height: clamp(21rem, 52svh, 36rem);
+    width: clamp(29rem, 72vw, 46rem);
+    height: clamp(20rem, 46svh, 30rem);
   }
 }
 
 @media (min-width: 1280px) {
   .hero-stage__unit {
-    width: clamp(35rem, min(52vw, 76vh), 64rem);
-    max-height: min(68svh, 46rem);
+    width: clamp(34rem, min(50vw, 72vh), 58rem);
+    height: clamp(24rem, min(46vh, 34vw), 36rem);
   }
 }
 
 @media (min-width: 1920px) {
   .hero-stage__unit {
-    width: clamp(44rem, min(54vw, 78vh), 76rem);
-    max-height: min(72svh, 56rem);
+    width: clamp(44rem, min(54vw, 76vh), 72rem);
+    height: clamp(30rem, min(52vh, 38vw), 46rem);
   }
 }
 
@@ -647,7 +650,7 @@
 
   .hero-stage__unit {
     width: clamp(20.5rem, 94vw, 29rem);
-    max-height: clamp(14rem, 36svh, 22rem);
+    height: clamp(14rem, 34svh, 21rem);
   }
 
   .hero-stage__actions {
@@ -701,7 +704,7 @@
 
   .hero-stage__unit {
     width: min(88vw, 22.5rem);
-    max-height: 29svh;
+    height: clamp(11.5rem, 28svh, 14.5rem);
   }
 
   .hero-stage__actions {
