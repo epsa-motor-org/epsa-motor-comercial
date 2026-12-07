@@ -14,6 +14,7 @@ import { ProductoNoDisponible } from "./Errores";
 import { TarjetaModelo } from "./Modelos.HU-008";
 import { MODO_REAL } from "../lib/config";
 import { modeloPublicadoApi } from "../lib/api";
+import { tituloAnimado4V } from "../lib/titulos4v";
 
 const INCLUYE = [
   ["Garantía oficial", "Unidad nueva con la garantía de la marca."],
@@ -71,6 +72,7 @@ function ModeloDetalle({ id }) {
   const ingresoNetoDiaEst = Math.max(60, Math.round(kmDia * 0.95 - kmDia * costoKmModelo));
   const diasParaCuota = conPrecio && cuota > 0 ? Math.max(1, Math.ceil(cuota / ingresoNetoDiaEst)) : null;
   const relacionados = publicos.filter((x) => x.id !== m.id && x.familia === m.familia).concat(publicos.filter((x) => x.id !== m.id && x.familia !== m.familia)).slice(0, 4);
+  const titulo4V = tituloAnimado4V(m);
   const pedir = () => cotizar({ modeloId: m.id, color: colorSel, techo });
 
   return (
@@ -117,7 +119,21 @@ function ModeloDetalle({ id }) {
                 {(m.badges || []).slice(0, 1).map((b) => <span key={b} className={`rounded-md px-2.5 py-1 text-[11.5px] font-bold tracking-wide text-white ${b.startsWith("NUEVO") ? "bg-acento" : "bg-marino-700"}`}>{b}</span>)}
               </div>
               <p className="mt-4 text-[15px] font-medium text-slate-500">{m.familia}</p>
-              <h1 className="font-display text-[3rem] font-bold uppercase leading-[0.9] tracking-tight text-marino sm:text-[4.25rem] dark:text-white">{m.nombre}</h1>
+              {titulo4V ? (
+                <div className="mt-2.5">
+                  <h1 className="sr-only">{m.nombre}</h1>
+                  <div className="inline-flex max-w-full items-center rounded-2xl bg-gradient-to-r from-[#071e3d] via-[#0c274f] to-[#071e3d] px-4 py-3 shadow-md ring-1 ring-[#21466f]/60 dark:bg-none dark:p-0 dark:shadow-none dark:ring-0 sm:px-5 sm:py-3.5">
+                    <img
+                      key={m.id}
+                      src={titulo4V}
+                      alt={m.nombre}
+                      className="block h-auto w-full max-w-[360px] object-contain sm:max-w-[420px]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <h1 className="font-display text-[3rem] font-bold uppercase leading-[0.9] tracking-tight text-marino sm:text-[4.25rem] dark:text-white">{m.nombre}</h1>
+              )}
               <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-slate-600 dark:text-slate-300">{desc}</p>
 
               <div className="mt-7 flex flex-wrap items-end gap-x-5 gap-y-2">

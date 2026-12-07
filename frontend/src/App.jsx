@@ -5,7 +5,7 @@ import { MODO_REAL } from "./lib/config";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import { WhatsAppFlotante } from "./components/WhatsAppButton.HU-013";
-import { SplashPreloader, BarraProgresoRuta, TransicionPagina } from "./components/TransicionesPublicas";
+import { BarraProgresoRuta, TransicionPagina } from "./components/TransicionesPublicas";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { CotizarProvider } from "./components/CotizarModal";
 import { ToastProvider, ConfirmProvider } from "./components/ui";
@@ -87,7 +87,6 @@ function SitioPublico() {
 
   return (
     <CotizarProvider>
-      <SplashPreloader />
       <BarraProgresoRuta pathname={pathname} />
       <div className="flex min-h-screen flex-col">
         <Navbar />

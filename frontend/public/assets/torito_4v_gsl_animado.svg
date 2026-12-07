@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 -2 414 100" width="1200" height="290" role="img" aria-label="Nuevo Torito 4V GSL">
+  <defs>
+    <linearGradient id="t4vNuevoGrad" x1="0%" y1="55%" x2="100%" y2="35%">
+      <stop offset="0%" stop-color="#960f16"/>
+      <stop offset="40%" stop-color="#d4151f"/>
+      <stop offset="100%" stop-color="#f21c26"/>
+    </linearGradient>
+
+    <linearGradient id="t4vChromeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#aeb3b8"/>
+      <stop offset="22%" stop-color="#d3d7dc"/>
+      <stop offset="44%" stop-color="#f5f7f9"/>
+      <stop offset="52%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#e3e6ea"/>
+      <stop offset="82%" stop-color="#f3f5f7"/>
+      <stop offset="100%" stop-color="#a8adb3"/>
+    </linearGradient>
+
+    <linearGradient id="t4vChromeGradT" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#aab0b5"/>
+      <stop offset="24%" stop-color="#dadfe4"/>
+      <stop offset="46%" stop-color="#ffffff"/>
+      <stop offset="58%" stop-color="#eef1f4"/>
+      <stop offset="82%" stop-color="#dce0e5"/>
+      <stop offset="100%" stop-color="#989da3"/>
+    </linearGradient>
+
+    <linearGradient id="t4vRed4Grad" x1="15%" y1="0%" x2="25%" y2="100%">
+      <stop offset="0%" stop-color="#b51118"/>
+      <stop offset="32%" stop-color="#e51c24"/>
+      <stop offset="56%" stop-color="#d8171f"/>
+      <stop offset="82%" stop-color="#a60f16"/>
+      <stop offset="100%" stop-color="#78090e"/>
+    </linearGradient>
+
+    <linearGradient id="t4vRimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#d0d5db"/>
+      <stop offset="38%" stop-color="#f4f6f9"/>
+      <stop offset="68%" stop-color="#d8dde3"/>
+      <stop offset="100%" stop-color="#bdc3ca"/>
+    </linearGradient>
+
+    <linearGradient id="t4vFuelGrad" x1="0%" y1="60%" x2="100%" y2="30%">
+      <stop offset="0%" stop-color="#9a3412"/>
+      <stop offset="48%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+
+    <linearGradient id="t4vEnergyStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ef232b"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+
+    <linearGradient id="t4vSheenGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="55%" stop-color="#bae6fd" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="t4vSoftShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0.35" dy="0.65" stdDeviation="0.35" flood-color="#550408" flood-opacity="0.42"/>
+    </filter>
+
+    <filter id="t4vFuelShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0.3" dy="0.6" stdDeviation="0.35" flood-color="#451a03" flood-opacity="0.5"/>
+    </filter>
+
+    <filter id="t4vFloatShadow" x="-8%" y="-15%" width="116%" height="145%">
+      <feDropShadow dx="0" dy="3.2" stdDeviation="3.2" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+
+    <filter id="t4vGlowCyan" x="-12%" y="-18%" width="124%" height="136%">
+      <feDropShadow dx="0" dy="0" stdDeviation="2.4" flood-color="#38bdf8" flood-opacity="0.9"/>
+    </filter>
+
+    <!-- Exact single continuous outer silhouette path (matches nuevo_torito_4v_animado.svg + GSL extension) -->
+    <path id="t4vOuterPath"
+      d="M 27.6,88.0 L 49.4,51.0 L 31.0,51.0 L 43.0,29.0 L 102.2,29.0 L 98.2,35.0
+         L 243.5,35.0 Q 249.5,35.0 252.2,40.8 L 281.5,22.0 L 312.6,22.0 L 308.6,29.0
+         L 329.8,29.0 L 327.6,32.6 L 332.8,29.0 L 361.4,29.0 L 351.0,41.6 L 407.0,41.6
+         L 386.6,74.8 L 290.6,74.8 L 292.2,69.8 L 290.2,69.8 L 287.2,78.0 L 258.5,78.0
+         L 261.4,70.6 L 164.0,70.6 L 168.5,76.0 L 143.5,76.0 L 133.4,64.4 L 128.6,70.6
+         L 65.5,70.6 L 63.2,74.6 Z"/>
+
+    <clipPath id="t4vSheenClip">
+      <use href="#t4vOuterPath"/>
+      <polygon points="27.6,10.5 112.2,7.3 100.3,30.2 16.4,31.7"/>
+    </clipPath>
+  </defs>
+
+  <style><![CDATA[
+    /* EXACTA misma animación de nuevo_torito_4v_animado.svg (1 sola vez, sin bucle) */
+    .t4v-energy-trace {
+      fill: none;
+      stroke: url(#t4vEnergyStroke);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: miter;
+      stroke-dasharray: 1090;
+      stroke-dashoffset: 1090;
+      animation:
+        t4vTraceOutline 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.05s 1 forwards,
+        t4vTraceFade 0.5s ease-out 0.85s 1 forwards;
+    }
+
+    .t4v-outline-solid {
+      opacity: 0;
+      animation: t4vFadeIn 0.45s ease-out 0.42s 1 forwards;
+    }
+
+    .t4v-letter-torito {
+      opacity: 0;
+      transform: translateX(-14px);
+      animation: t4vSlideIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.48s 1 forwards;
+    }
+
+    .t4v-letter-4 {
+      opacity: 0;
+      transform: scale(1.16) translateY(-4px);
+      transform-origin: 274px 50px;
+      animation: t4vImpact4 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.62s 1 forwards;
+    }
+
+    .t4v-letter-v {
+      opacity: 0;
+      transform: translateX(14px);
+      animation: t4vSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.72s 1 forwards;
+    }
+
+    .t4v-fuel-badge {
+      opacity: 0;
+      transform: translateX(14px);
+      animation: t4vSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.76s 1 forwards;
+    }
+
+    .t4v-badge-nuevo {
+      opacity: 0;
+      transform: translate(-24px, -4px);
+      animation: t4vBadgeSnap 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.82s 1 forwards;
+    }
+
+    .t4v-sheen-bar {
+      opacity: 0;
+      transform: translateX(-160px);
+      animation: t4vSheenOnce 1.1s cubic-bezier(0.4, 0, 0.2, 1) 1.05s 1 both;
+    }
+
+    @keyframes t4vTraceOutline { to { stroke-dashoffset: 0; } }
+    @keyframes t4vTraceFade { to { opacity: 0; } }
+    @keyframes t4vFadeIn { to { opacity: 1; } }
+    @keyframes t4vSlideIn { to { opacity: 1; transform: translateX(0); } }
+    @keyframes t4vImpact4 {
+      0% { opacity: 0; transform: scale(1.16) translateY(-4px); }
+      70% { opacity: 1; transform: scale(0.98) translateY(0); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes t4vBadgeSnap { to { opacity: 1; transform: translate(0, 0); } }
+    @keyframes t4vSheenOnce {
+      0% { transform: translateX(-160px); opacity: 0; }
+      18% { opacity: 0.95; }
+      85% { transform: translateX(485px); opacity: 0.95; }
+      100% { transform: translateX(505px); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .t4v-energy-trace, .t4v-sheen-bar { display: none; }
+      .t4v-outline-solid, .t4v-letter-torito, .t4v-letter-4, .t4v-letter-v, .t4v-fuel-badge, .t4v-badge-nuevo {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+      }
+    }
+  ]]></style>
+
+  <g filter="url(#t4vFloatShadow)">
+    <!-- 1. NUEVO Badge -->
+    <g class="t4v-badge-nuevo">
+      <polygon points="27.6,10.5 112.2,7.3 100.3,30.2 16.4,31.7" fill="url(#t4vNuevoGrad)"/>
+      <polyline points="27.6,10.8 111.7,7.6" fill="none" stroke="#ff7379" stroke-width="0.55" stroke-opacity="0.5"/>
+      <g fill="#ffffff" filter="url(#t4vSoftShadow)">
+        <path d="M 29.0,26.8 L 34.4,13.6 L 38.0,13.5 L 39.2,21.2 L 42.3,13.3 L 45.7,13.2 L 40.3,26.5 L 36.8,26.6 L 35.6,19.1 L 32.5,26.7 Z"/>
+        <path d="M 48.6,13.1 L 52.1,13.0 L 49.0,20.6 C 48.4,22.1 48.8,23.3 50.5,23.3 C 52.2,23.3 53.2,22.1 53.9,20.5 L 56.9,12.8 L 60.5,12.7 L 57.2,20.8 C 55.6,24.7 53.0,26.7 49.2,26.7 C 45.4,26.7 44.1,24.6 45.6,20.9 Z"/>
+        <path d="M 62.7,12.6 L 73.2,12.2 L 72.1,15.1 L 65.2,15.4 L 64.1,18.0 L 70.4,17.8 L 69.3,20.6 L 63.0,20.8 L 61.8,23.6 L 69.0,23.4 L 67.8,26.3 L 57.2,26.6 Z"/>
+        <path d="M 74.2,12.2 L 77.8,12.1 L 77.3,21.6 L 83.9,11.9 L 87.5,11.7 L 77.4,26.2 L 73.8,26.3 Z"/>
+        <path fill-rule="evenodd" d="M 93.3,11.4 C 97.3,11.3 98.9,13.9 97.2,18.5 C 95.5,23.1 92.0,26.0 87.7,26.1 C 83.6,26.2 82.0,23.6 83.7,19.0 C 85.4,14.4 89.0,11.5 93.3,11.4 Z M 92.3,14.3 C 89.9,14.4 88.2,16.2 87.2,18.8 C 86.2,21.5 86.9,23.2 89.0,23.1 C 91.3,23.0 93.1,21.3 94.0,18.6 C 95.0,16.0 94.4,14.2 92.3,14.3 Z"/>
+      </g>
+    </g>
+
+    <!-- 2. Contorno metálico y silueta negra continua -->
+    <g class="t4v-outline-solid">
+      <use href="#t4vOuterPath" fill="url(#t4vRimGrad)" stroke="url(#t4vRimGrad)" stroke-width="0.55" stroke-linejoin="miter" stroke-miterlimit="8"/>
+      <path d="M 31.8,84.4 L 52.3,49.3 L 33.9,49.3 L 44.1,30.7 L 99.1,30.7 L 95.1,36.7
+               L 243.0,36.7 Q 248.2,36.7 250.8,42.5 L 252.2,42.8 L 282.0,23.7 L 309.7,23.7 L 305.7,30.7
+               L 327.0,30.7 L 324.6,34.8 L 333.4,30.7 L 357.6,30.7 L 347.2,43.3 L 403.5,43.3
+               L 385.1,73.1 L 292.8,73.1 L 295.0,68.1 L 289.0,68.1 L 286.0,76.3 L 260.9,76.3
+               L 263.8,68.9 L 160.5,68.9 L 165.1,74.3 L 144.4,74.3 L 133.4,62.0 L 127.6,68.9
+               L 64.4,68.9 L 62.0,73.1 Z"
+        fill="#050608"/>
+    </g>
+
+    <!-- Trazo eléctrico ÚNICO continuo alrededor de todo el borde exterior -->
+    <use href="#t4vOuterPath" class="t4v-energy-trace" filter="url(#t4vGlowCyan)"/>
+
+    <!-- 3. Letras metálicas TORITO -->
+    <g class="t4v-letter-torito">
+      <polygon points="46.6,35.0 90.8,35.0 84.8,46.0 74.0,46.0 59.8,70.8 40.0,77.8 56.6,46.0 40.5,46.0"
+        fill="url(#t4vChromeGradT)" stroke="#ffffff" stroke-width="0.7" stroke-linejoin="miter"/>
+      <path fill-rule="evenodd" d="M 90.4,40.0 L 122.8,40.0 Q 125.6,40.0 124.2,42.5 L 111.5,63.2 Q 110.2,65.0 107.8,65.0 L 76.8,65.0 Q 74.2,65.0 75.5,62.6 L 88.2,41.8 Q 89.2,40.0 90.4,40.0 Z M 97.2,46.8 L 110.5,46.8 L 103.6,58.2 L 90.2,58.2 Z"
+        fill="url(#t4vChromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/>
+      <path fill-rule="evenodd" d="M 130.5,40.0 L 160.2,40.0 Q 163.2,40.0 161.6,42.8 L 155.8,52.6 Q 154.0,55.2 150.2,55.4 L 146.8,55.5 L 158.2,69.5 L 147.6,69.5 L 135.4,55.6 L 130.0,65.0 L 118.2,65.0 Z M 137.0,46.5 L 148.2,46.5 L 145.6,50.8 L 134.4,50.8 Z"
+        fill="url(#t4vChromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="miter"/>
+      <polygon points="167.4,40.0 179.0,40.0 164.0,65.0 152.5,65.0"
+        fill="url(#t4vChromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="miter"/>
+      <polygon points="182.0,40.0 210.6,40.0 206.5,47.0 198.0,47.0 187.0,65.0 175.5,65.0 186.5,47.0 178.0,47.0"
+        fill="url(#t4vChromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="miter"/>
+      <path fill-rule="evenodd" d="M 213.6,40.0 L 244.4,40.0 Q 247.2,40.0 245.8,42.5 L 233.2,63.2 Q 231.9,65.0 229.5,65.0 L 200.2,65.0 Q 197.6,65.0 198.9,62.6 L 211.4,41.8 Q 212.4,40.0 213.6,40.0 Z M 220.4,46.8 L 233.2,46.8 L 226.4,58.2 L 213.8,58.2 Z"
+        fill="url(#t4vChromeGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 4. Número 4 rojo -->
+    <g class="t4v-letter-4">
+      <path fill-rule="evenodd" d="M 282.5,26.5 L 304.5,26.5 L 294.5,50.5 L 301.5,50.5 L 295.0,65.0 L 287.5,65.0 L 284.5,73.0 L 266.0,73.0 L 269.0,65.0 L 241.0,65.0 L 248.2,51.2 Z M 281.0,40.5 L 266.0,51.5 L 277.0,51.5 Z"
+        fill="url(#t4vRed4Grad)" stroke="#f2b3b8" stroke-width="0.85" stroke-linejoin="miter"/>
+    </g>
+
+    <!-- 5. Letra V metálica -->
+    <g class="t4v-letter-v">
+      <polygon points="308.5,34.5 323.0,34.5 315.6,53.5 335.0,34.5 350.5,34.5 318.2,69.5 297.5,69.5"
+        fill="url(#t4vChromeGradT)" stroke="#ffffff" stroke-width="0.75" stroke-linejoin="miter"/>
+    </g>
+
+    <!-- 6. Insignia GSL -->
+    <g class="t4v-fuel-badge">
+      <polygon points="341.0,47.0 397.0,47.0 383.5,69.5 327.5,69.5"
+        fill="url(#t4vFuelGrad)" stroke="#ffffff" stroke-width="0.65" stroke-linejoin="miter"/>
+      <polyline points="341.6,47.7 396.4,47.7" fill="none" stroke="#fde68a" stroke-width="0.6" stroke-opacity="0.6"/>
+      <g fill="#ffffff" fill-rule="evenodd" filter="url(#t4vFuelShadow)">
+        <path transform="translate(344.25,52.35)" d="M 7.8,0.0 C 11.4,0.0 13.0,1.9 12.6,4.2 L 9.5,4.2 C 9.6,3.0 8.8,2.4 7.3,2.4 C 5.1,2.4 3.6,3.9 2.9,6.0 C 2.1,8.1 2.9,9.5 5.1,9.5 C 6.4,9.5 7.5,8.9 8.1,7.8 L 5.6,7.8 L 6.4,5.6 L 11.8,5.6 L 10.2,11.6 L 8.0,11.6 L 8.1,10.5 C 7.0,11.4 5.5,11.9 3.9,11.9 C 0.5,11.9 -1.1,9.5 0.1,6.0 C 1.3,2.4 4.3,0.0 7.8,0.0 Z"/>
+        <path transform="translate(359.05,52.35)" d="M 7.8,0.0 C 10.9,0.0 12.5,1.5 12.1,3.7 L 9.0,3.7 C 9.1,2.7 8.4,2.2 7.1,2.2 C 5.8,2.2 4.9,2.7 4.7,3.4 C 4.5,4.1 5.1,4.4 6.7,4.7 C 9.8,5.3 11.4,6.4 10.6,8.6 C 9.8,10.8 7.4,11.9 4.3,11.9 C 1.1,11.9 -0.6,10.3 0.0,7.9 L 3.1,7.9 C 2.9,9.0 3.7,9.7 5.1,9.7 C 6.4,9.7 7.3,9.2 7.6,8.5 C 7.8,7.7 7.2,7.4 5.5,7.1 C 2.6,6.5 1.1,5.4 1.8,3.3 C 2.5,1.2 4.8,0.0 7.8,0.0 Z"/>
+        <path transform="translate(373.05,52.35)" d="M 3.9,0.2 L 7.0,0.2 L 3.8,9.1 L 9.2,9.1 L 8.3,11.6 L -0.2,11.6 Z"/>
+      </g>
+    </g>
+
+    <!-- 7. Barrido único de brillo metálico sobre TODO el emblema unido -->
+    <g clip-path="url(#t4vSheenClip)" pointer-events="none">
+      <g class="t4v-sheen-bar">
+        <polygon points="0,0 56,0 16,100 -40,100" fill="url(#t4vSheenGrad)"/>
+      </g>
+    </g>
+  </g>
+</svg>
