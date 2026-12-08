@@ -32,6 +32,7 @@ const Leads = diferido(() => import("./pages/dashboard/Leads.HU-014"));
 const Seguimiento = diferido(() => import("./pages/dashboard/Seguimiento"));
 const Ventas = diferido(() => import("./pages/dashboard/Ventas"));
 const Metas = diferido(() => import("./pages/dashboard/Metas"));
+const MetasCentral = diferido(() => import("./pages/dashboard/MetasCentral"));
 const ModelosAdmin = diferido(() => import("./pages/dashboard/ModelosAdmin.HU-012"));
 const Inventario = diferido(() => import("./pages/dashboard/Inventario.HU-004"));
 const FichaUnidad = diferido(() => import("./pages/dashboard/FichaUnidad.HU-004"));
@@ -128,7 +129,7 @@ export default function App() {
             <Route path="/admin" element={<Diferida><DashboardLayout /></Diferida>}>
               <Route index element={<Diferida><Resumen /></Diferida>} />
               <Route path="leads" element={<P s="leads"><Leads /></P>} />
-              {/* Seguimiento, ventas, facturas de venta y metas aún no tienen su parte en la base:
+              {/* Facturas de venta aún no tienen su parte en la base:
                   con la base conectada avisan que no están disponibles (sin datos de ejemplo) */}
               <Route path="seguimiento" element={<P s="seguimiento">{MODO_REAL ? <SeguimientoCentral /> : <Seguimiento />}</P>} />
               <Route path="ventas" element={<P s="ventas">{MODO_REAL ? <VentasCentral /> : <Ventas />}</P>} />
@@ -139,7 +140,8 @@ export default function App() {
               <Route path="separaciones" element={MODO_REAL ? <Navigate to="/admin/disponibilidad" replace /> : <P s="separaciones"><Separaciones /></P>} />
               <Route path="movimientos" element={<P s="movimientos">{MODO_REAL ? <MovimientosCentral /> : <Movimientos />}</P>} />
               <Route path="preparacion" element={<P s="preparacion">{MODO_REAL ? <PreparacionCentral /> : <Preparacion />}</P>} />
-              <Route path="metas" element={MODO_REAL ? <Navigate to="/admin" replace /> : <P s="metas"><Metas /></P>} />
+              {/* HU-025: con la base conectada, Metas usa las metas reales por sede (solo Gerente y Administradora) */}
+              <Route path="metas" element={<P s="metas">{MODO_REAL ? <MetasCentral /> : <Metas />}</P>} />
               <Route path="modelos" element={<P s="modelos"><ModelosAdmin /></P>} />
               <Route path="inventario" element={<P s="inventario">{MODO_REAL ? <InventarioCentral /> : <Inventario />}</P>} />
               <Route path="inventario/:id" element={<P s="inventario">{MODO_REAL ? <FichaCentral /> : <FichaUnidad />}</P>} />

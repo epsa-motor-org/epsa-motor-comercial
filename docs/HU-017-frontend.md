@@ -1,6 +1,6 @@
 # HU-017 · Frontend (EMT-191)
 
-Pantallas conectadas al contrato de `docs/HU-017.md`. Sin cambios de base de datos ni de API. Se respeta el registro de venta en 3 pasos de Harold (comprador, techo y precio, pagos y cierre).
+Pantallas conectadas al contrato de `docs/HU-017.md`. Sin cambios de base de datos ni de API. Se respeta el registro de venta en 5 pasos de Harold (comprador, techo, precio, pagos y cierre).
 
 ## Qué cambia
 
@@ -15,6 +15,7 @@ Pantallas conectadas al contrato de `docs/HU-017.md`. Sin cambios de base de dat
 
 **Registrar venta (asistente de Harold)**
 - El interesado se elige en el buscador de Leads y Clientes o llega desde Seguimiento. Se precargan contacto y sede; la modalidad solo se propone si la consulta dice Financiamiento (Crédito) o Pago al contado (Contado).
+- El techo pedido en la web también se propone en el paso 2 (CP-017-02): «Sin techo», «Techo por definir» o «Techo Lona» eligen la misma opción y el tipo del catálogo, con la nota «Propuesto por la consulta del interesado». No se propone si la moto ya tiene techo instalado o viene de una separación, y lo que el vendedor cambie manda.
 - Si la moto no es del modelo o color que pidió, se confirma el cambio y su motivo. Queda en la observación de la venta; el pedido original del interesado no cambia.
 - Pagos: Yape / Plin, Transferencia, Efectivo y Depósito. El efectivo de toda la operación, incluido el adelanto en efectivo de una separación, no pasa de S/ 2,000.00 (también al agregar pagos después desde la ficha).
 - Al contado sin pagos y con saldo: aviso y confirmación expresa antes de guardar.
