@@ -1,9 +1,12 @@
 // HU-006 · Registrar una venta con cliente y unidad (base central)
-// Asistente en 3 pasos claros (sin scroll interminable):
-//   1) Comprador (combobox Leads + Clientes con vínculo real codlea, detector de celular duplicado y DNI/correo/dirección opcionales)
-//   2) Techo y precio (modalidad, fecha, sede, responsable, precio base editable, techo armado o a elegir con precio editable y descuento)
-//   3) Pagos y cierre (Efectivo, Yape / Plin, Transferencia, cuentas en vivo, entrega pactada y observación; sin comprobante SUNAT)
+// Asistente en 5 pasos claros (sin scroll interminable):
+//   1) Comprador (combobox Leads + Clientes con vínculo real codlea, detector de celular duplicado y DNI/correo/dirección)
+//   2) Techo (preseleccionado «Con techo»: tipo, marca/fabricante y color desplegables, o «Sin techo» / «Por definir»)
+//   3) Precio y detalles (modalidad, fecha, sede, responsable, precio base editable, precio del techo editable y descuento)
+//   4) Pagos (Efectivo, Yape / Plin, Transferencia, Depósito, vouchers y cuentas en vivo)
+//   5) Cierre (resumen final, entrega pactada y observación opcional; sin comprobante SUNAT)
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { proveedoresTechoApi } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { fechaLarga } from "../../lib/validar";
 import { sinRespuesta, useConsultaCentral, useIntento } from "../../servicios/central";
@@ -55,9 +58,12 @@ function errorDocumento(codtdo, valor) {
 }
 const PASOS = [
   { num: 1, label: "Comprador" },
-  { num: 2, label: "Techo y precio" },
-  { num: 3, label: "Pagos y cierre" },
+  { num: 2, label: "Techo" },
+  { num: 3, label: "Precio" },
+  { num: 4, label: "Pagos" },
+  { num: 5, label: "Cierre" },
 ];
+const VALOR_OTRO_COLOR = "__otro__";
 const FIRMA_COMPRADOR = (c) => JSON.stringify([S.limpio(c.nombres), S.limpio(c.apellidoPaterno), S.limpio(c.apellidoMaterno), c.telefono]);
 const ARCHIVO_DE = (a) => (a ? `${a.name}|${a.size}|${a.lastModified}` : "");
 const largo = (t) => [...S.limpio(t)].length;
@@ -87,9 +93,10 @@ function Fila({ k, children, tono = "", data }) {
 }
 
 // Cuentas de la venta: base + techo − descuento = total; total − recibido = saldo
-export function Cuentas({ precio, decision, techoNombre, adicional, antes, descuento = 0, total, adelanto, pagos, saldo, modalidad }) {
+export function Cuentas({ precio, decision, techoNombre, techoMarca, techoColor, adicional, antes, descuento = 0, total, adelanto, pagos, saldo, modalidad }) {
+  const detalleTecho = [S.rotuloTecho(techoNombre), techoMarca, techoColor ? `Color ${techoColor}` : ""].filter(Boolean).join(" · ");
   const techo = decision === S.CON_TECHO
-    ? [S.rotuloTecho(techoNombre), Number.isFinite(adicional) ? `+ ${S.soles(adicional)}` : "—"]
+    ? [detalleTecho, Number.isFinite(adicional) ? `+ ${S.soles(adicional)}` : "—"]
     : decision === S.SIN_TECHO ? ["Sin techo", `+ ${S.soles(0)}`] : ["Techo por definir", "Se suma al elegirlo"];
   const filas = [
     ["Precio base de la moto", typeof precio === "number" ? S.soles(precio) : "Sin precio base", "base"],
@@ -157,7 +164,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   const [sep, setSep] = useState(null);
   const [errCarga, setErrCarga] = useState(null);
 
-  // Asistente de 3 pasos
+  // Asistente de 5 pasos
   const [paso, setPaso] = useState(1);
 
   // Paso 1: Comprador
@@ -166,25 +173,30 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   const [compradorElegido, setCompradorElegido] = useState(null);
   const [compradoresLista, setCompradoresLista] = useState(null);
 
-  // Paso 2: Techo y precios
+  // Paso 2: Techo (preseleccionado «Con techo» por defecto)
+  const [proveedoresTecho, setProveedoresTecho] = useState([]);
+  const [decision, setDecision] = useState(S.CON_TECHO);
+  const [codtteCon, setCodtteCon] = useState("");
+  const [codproTecho, setCodproTecho] = useState("");
+  const [colorTechoSel, setColorTechoSel] = useState("");
+  const [colorTechoOtro, setColorTechoOtro] = useState("");
+  const [cambiaTecho, setCambiaTecho] = useState(false);
+  const [editandoTechoArmado, setEditandoTechoArmado] = useState(false);
+
+  // Paso 3: Precio y detalles
   const [v, setV] = useState({
     responsable: "", sedeAtencion: "", fecha: S.hoyLima(), modalidad: "Contado",
     precioBase: "", adicional: "", sedeEntrega: "", entrega: "", observacion: "",
   });
-  const [decision, setDecision] = useState(S.POR_DEFINIR);
-  const [codtteCon, setCodtteCon] = useState("");
-  const [cambiaTecho, setCambiaTecho] = useState(false);
-  const [editandoTechoArmado, setEditandoTechoArmado] = useState(false);
   const [desc, setDesc] = useState(V.DESCUENTO_VACIO);
 
-  // Paso 3: Pagos y cierre
+  // Paso 4 y 5: Pagos y cierre
   const [pagos, setPagos] = useState([]);
   const [evidencias, setEvidencias] = useState({});
-  const [abObs, setAbObs] = useState(false);
 
   const [err, setErr] = useState({});
   const [tocados, setTocados] = useState({});
-  const [pasoIntentado, setPasoIntentado] = useState({ 1: false, 2: false, 3: false });
+  const [pasoIntentado, setPasoIntentado] = useState({ 1: false, 2: false, 3: false, 4: false, 5: false });
   const [enviando, setEnviando] = useState("");
   const [bloqueada, setBloqueada] = useState(false);
   const [hecho, setHecho] = useState(null);
@@ -200,11 +212,12 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     Promise.all([
       S.formularioSeparacionApi(),
       V.sedesVentaApi(),
+      proveedoresTechoApi().then((r) => r?.data || []).catch(() => []),
       conversion ? S.separacionActivaApi(unidad.coduni) : Promise.resolve(null),
       conversion ? V.compradoresVentaApi().catch(() => null) : Promise.resolve(null),
-    ]).then(([f, ss, s, comp]) => {
+    ]).then(([f, ss, provs, s, comp]) => {
       if (conversion && !s) throw Object.assign(new Error("La moto figura separada, pero no se encontró su separación activa. Actualiza la página."), { status: 409 });
-      setForm(f); setSedes(ss); setSep(s);
+      setForm(f); setSedes(ss); setProveedoresTecho(Array.isArray(provs) ? provs : []); setSep(s);
       if (conversion && s?.comprador?.codcli && comp?.clientes) {
         const cli = comp.clientes.find((c) => String(c.codcli) === String(s.comprador.codcli));
         if (cli) {
@@ -225,19 +238,33 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
       let tipoIni = null;
       if (s) {
         tipoIni = s.decisionTecho?.decision === S.CON_TECHO ? tipos.find((t) => t.codtte === String(s.decisionTecho.codtte)) || null : null;
-        setDecision(s.decisionTecho?.decision || S.POR_DEFINIR);
+        setDecision(s.decisionTecho?.decision || S.CON_TECHO);
         setCodtteCon(tipoIni?.codtte || "");
       } else {
-        const ini = S.decisionInicial(tipos, unidad?.preparacion?.techo?.configuracion || "");
-        setDecision(ini.decision);
-        setCodtteCon(ini.codtte);
-        if (ini.decision === S.CON_TECHO) tipoIni = tipos.find((t) => t.codtte === ini.codtte) || null;
         const fijo = S.techoDeLaMoto(unidad, tipos);
         const tipoFijo = fijo ? S.tiposConTecho(tipos).find((t) => t.codtte === fijo.codtte) : null;
         if (tipoFijo) {
           setDecision(S.CON_TECHO);
           setCodtteCon(tipoFijo.codtte);
           tipoIni = tipoFijo;
+        } else {
+          // Por defecto en ventas directas queda preseleccionado «Con techo»
+          const ini = S.decisionInicial(tipos, unidad?.preparacion?.techo?.configuracion || "");
+          setDecision(S.CON_TECHO);
+          setCodtteCon(ini.decision === S.CON_TECHO ? ini.codtte : "");
+          if (ini.decision === S.CON_TECHO) tipoIni = tipos.find((t) => t.codtte === ini.codtte) || null;
+        }
+      }
+      // Precargar marca y color de techo si la unidad ya los tiene configurados en inventario
+      if (unidad.codpro) setCodproTecho(String(unidad.codpro));
+      if (unidad.colorTecho) {
+        const matchColor = V.COLORES_TECHO_OPCIONES.find((c) => c.toLowerCase() === String(unidad.colorTecho).trim().toLowerCase());
+        if (matchColor) {
+          setColorTechoSel(matchColor);
+          setColorTechoOtro("");
+        } else {
+          setColorTechoSel(VALOR_OTRO_COLOR);
+          setColorTechoOtro(String(unidad.colorTecho).trim());
         }
       }
       const baseCatalogo = S.precioListaDe(f, unidad);
@@ -285,7 +312,17 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   const decisionFinal = eligeTecho ? decision : sep?.decisionTecho?.decision || "";
   const tipoFinal = eligeTecho ? tipoTecho : (decisionFinal === S.CON_TECHO ? (form?.tiposTecho || []).find((t) => t.codtte === String(sep?.decisionTecho?.codtte)) || null : null);
   const techoDeSeparacionCambio = conversion && cambiaTecho && (decision !== sep?.decisionTecho?.decision || (decision === S.CON_TECHO && String(tipoTecho?.codtte || "") !== String(sep?.decisionTecho?.codtte || "")));
+  const muestraTechoArmadoResumen = !conversion && instalado && !editandoTechoArmado && decision === S.CON_TECHO && String(codtteCon) === String(instalado.codtte);
   const nombreTechoFinal = tipoFinal?.nombre || (conversion ? sep?.decisionTecho?.nombre : "") || "";
+  const marcaTechoObj = proveedoresTecho.find((p) => String(p.codpro) === String(codproTecho)) || null;
+  const marcaTechoFinal = decisionFinal === S.CON_TECHO ? (marcaTechoObj?.nompro || (muestraTechoArmadoResumen ? unidad.marcaTecho : "") || "") : "";
+  const colorTechoFinal = decisionFinal === S.CON_TECHO
+    ? (colorTechoSel === VALOR_OTRO_COLOR ? S.limpio(colorTechoOtro) : colorTechoSel)
+    : "";
+  const requiereMarcaTecho = decisionFinal === S.CON_TECHO
+    && Boolean(tipoFinal)
+    && proveedoresTecho.length > 0
+    && Boolean(tipoFinal?.requiereProveedor ?? tipoFinal?.reqprotte ?? !/^lona$/i.test(tipoFinal?.nombre || ""));
   const referencial = decisionFinal === S.CON_TECHO ? V.adicionalReferencialDe(tipoFinal) : null;
 
   const nAdicional = decisionFinal === S.CON_TECHO ? S.leerMonto(v.adicional) : 0;
@@ -410,6 +447,23 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
 
   function erroresPaso2() {
     const e = {};
+    if (eligeTecho) {
+      if (decision === S.CON_TECHO && !tipoTecho) e.techo = "Elige el tipo de techo.";
+      if (decision === S.SIN_TECHO && !tipoTecho) e.techo = "No hay un tipo «Sin techo» activo.";
+    }
+    if (decisionFinal === S.CON_TECHO && tipoFinal && requiereMarcaTecho && !codproTecho) {
+      e.marcaTecho = "Elige la marca de techo.";
+    }
+    if (decisionFinal === S.CON_TECHO && colorTechoSel === VALOR_OTRO_COLOR) {
+      const c = S.limpio(colorTechoOtro);
+      if (!c) e.colorTecho = "Escribe el color de techo o elige uno de la lista.";
+      else if ([...c].length > 60) e.colorTecho = "El color de techo admite hasta 60 caracteres.";
+    }
+    return e;
+  }
+
+  function erroresPaso3() {
+    const e = {};
     if (!S.responsablesPermitidos(form, sep?.responsable?.codusu).some((r) => r.codusu === v.responsable)) {
       e.responsable = S.esVendedor(form?.usuarioActual) ? "Como vendedor, la venta queda a tu nombre." : "Elige quién es responsable de esta venta.";
     }
@@ -418,10 +472,6 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     if (eFecha) e.fecha = eFecha;
     if (!V.MODALIDADES.includes(v.modalidad)) e.modalidad = "Elige si la venta es al contado o a crédito.";
     if (!precioBaseValido) e.precioBase = "Indica un precio base válido mayor a 0.";
-    if (eligeTecho) {
-      if (decision === S.CON_TECHO && !tipoTecho) e.techo = "Elige el tipo de techo.";
-      if (decision === S.SIN_TECHO && !tipoTecho) e.techo = "No hay un tipo «Sin techo» activo.";
-    }
     if (decisionFinal === S.CON_TECHO && (!eligeTecho || tipoTecho) && !adicionalValido) {
       e.adicional = "Escribe un precio de techo válido (0 o mayor, máx. 2 decimales).";
     }
@@ -439,7 +489,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     return e;
   }
 
-  function erroresPaso3() {
+  function erroresPaso4() {
     const e = {};
     pagos.forEach((p) => {
       const k = (x) => `p${p.id}_${x}`;
@@ -468,45 +518,56 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
         if (!esGerencia && !p.confirmado) e[k("confirmado")] = "Confirma que recibiste el dinero en efectivo.";
       }
     });
+    return e;
+  }
+
+  function erroresPaso5() {
+    const e = {};
     const eObs = V.errorTextoLibre(v.observacion, V.MAX_OBS_VENTA);
     if (eObs) e.observacion = eObs;
     return e;
   }
 
-  const vivos = form && sedes ? { ...erroresPaso1(), ...erroresPaso2(), ...erroresPaso3() } : {};
-  const pasoDeCampo = (k) => (k.startsWith("c_") ? 1 : (k.startsWith("p") && k !== "precioBase") || k === "observacion" ? 3 : 2);
+  const vivos = form && sedes ? { ...erroresPaso1(), ...erroresPaso2(), ...erroresPaso3(), ...erroresPaso4(), ...erroresPaso5() } : {};
+  const pasoDeCampo = (k) => {
+    if (k.startsWith("c_")) return 1;
+    if (k === "techo" || k === "marcaTecho" || k === "colorTecho") return 2;
+    if (k === "observacion") return 5;
+    if (k.startsWith("p") && k !== "precioBase") return 4;
+    return 3;
+  };
   const ver = (k) => err[k] || ((pasoIntentado[pasoDeCampo(k)] || tocados[k]) ? vivos[k] : undefined);
 
+  const validadoresPorPaso = {
+    1: erroresPaso1,
+    2: erroresPaso2,
+    3: erroresPaso3,
+    4: erroresPaso4,
+    5: erroresPaso5,
+  };
+
   function avanzarPaso() {
-    if (paso === 1) {
-      const e = erroresPaso1();
-      setPasoIntentado((p) => ({ ...p, 1: true }));
-      setErr((prev) => ({ ...prev, ...e }));
-      if (Object.keys(e).length) { verError(); return; }
-      setPaso(2);
-      return;
-    }
-    if (paso === 2) {
-      const e = erroresPaso2();
-      setPasoIntentado((p) => ({ ...p, 2: true }));
-      setErr((prev) => ({ ...prev, ...e }));
-      if (Object.keys(e).length) { verError(); return; }
-      setPaso(3);
-    }
+    const validar = validadoresPorPaso[paso];
+    if (!validar || paso >= 5) return;
+    const e = validar();
+    setPasoIntentado((p) => ({ ...p, [paso]: true }));
+    setErr((prev) => ({ ...prev, ...e }));
+    if (Object.keys(e).length) { verError(); return; }
+    setPaso(paso + 1);
   }
 
   function irAPaso(destino) {
     if (destino === paso || enviando) return;
     if (destino < paso) { setPaso(destino); return; }
-    if (destino >= 2) {
-      const e1 = erroresPaso1();
-      setPasoIntentado((p) => ({ ...p, 1: true }));
-      if (Object.keys(e1).length) { setErr((prev) => ({ ...prev, ...e1 })); setPaso(1); verError(); return; }
-    }
-    if (destino >= 3) {
-      const e2 = erroresPaso2();
-      setPasoIntentado((p) => ({ ...p, 2: true }));
-      if (Object.keys(e2).length) { setErr((prev) => ({ ...prev, ...e2 })); setPaso(2); verError(); return; }
+    for (let n = 1; n < destino; n += 1) {
+      const e = validadoresPorPaso[n]();
+      setPasoIntentado((p) => ({ ...p, [n]: true }));
+      if (Object.keys(e).length) {
+        setErr((prev) => ({ ...prev, ...e }));
+        setPaso(n);
+        verError();
+        return;
+      }
     }
     setPaso(destino);
   }
@@ -516,15 +577,21 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
   async function guardar(ev) {
     ev?.preventDefault?.();
     if (enviando || bloqueada || hecho) return;
+    // Solo se registra desde el paso 5: un Enter en los pasos 1–4 solo avanza
+    if (paso < 5) { avanzarPaso(); return; }
     const e1 = erroresPaso1();
     const e2 = erroresPaso2();
     const e3 = erroresPaso3();
-    setPasoIntentado({ 1: true, 2: true, 3: true });
-    const todos = { ...e1, ...e2, ...e3 };
+    const e4 = erroresPaso4();
+    const e5 = erroresPaso5();
+    setPasoIntentado({ 1: true, 2: true, 3: true, 4: true, 5: true });
+    const todos = { ...e1, ...e2, ...e3, ...e4, ...e5 };
     setErr(todos);
     if (Object.keys(e1).length) { setPaso(1); verError(); return; }
     if (Object.keys(e2).length) { setPaso(2); verError(); return; }
     if (Object.keys(e3).length) { setPaso(3); verError(); return; }
+    if (Object.keys(e4).length) { setPaso(4); verError(); return; }
+    if (Object.keys(e5).length) { setPaso(5); verError(); return; }
 
     let codcli = conversion ? sep?.comprador?.codcli : null;
     try {
@@ -613,6 +680,8 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
         modalidad: v.modalidad,
         ...(enviaPrecioBase ? { precioBaseAcordado: V.redondear(nPrecioBase) } : {}),
         ...(decisionFinal === S.CON_TECHO ? { adicionalTechoAcordado: S.montoParaEnviar(v.adicional) } : {}),
+        ...(decisionFinal === S.CON_TECHO && codproTecho ? { codproTecho: Number(codproTecho) } : {}),
+        ...(decisionFinal === S.CON_TECHO && colorTechoFinal ? { colorTecho: colorTechoFinal } : {}),
         ...descPayload,
         ...(v.sedeEntrega ? { codsedEntregaPrevista: Number(v.sedeEntrega) } : {}),
         pagos: pagos.map((p) => (esMedioElectronico(p.medio)
@@ -664,13 +733,13 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
         const ahora = await V.ventaDeUnidadApi(unidad.coduni).catch(() => undefined);
         if (ahora && ahora.estado !== "Cancelada" && !(codcli && String(ahora.comprador?.codcli ?? "") === String(codcli))) setErr({ general: V.OTRA_VENTA });
         else setErr({ general: `${mensajeError(er)}. La moto cambió antes; revisa su ficha.` });
-      } else if (campo === "adicional") { setPaso(2); setErr({ adicional: mensajeError(er) }); }
-      else if (campo === "descuento") { setPaso(2); setErr({ descuento: mensajeError(er) }); }
+      } else if (campo === "adicional") { setPaso(3); setErr({ adicional: mensajeError(er) }); }
+      else if (campo === "descuento") { setPaso(3); setErr({ descuento: mensajeError(er) }); }
       else if (campo === "techo") { setPaso(2); setErr({ techo: V.textoErrorTecho(er, { cambioSeparacion: techoDeSeparacionCambio, instalado }) }); }
-      else if (campo === "responsable") { setPaso(2); setErr({ responsable: mensajeError(er) }); }
-      else if (campo === "sede") { setPaso(2); setErr({ sedeAtencion: mensajeError(er) }); }
+      else if (campo === "responsable") { setPaso(3); setErr({ responsable: mensajeError(er) }); }
+      else if (campo === "sede") { setPaso(3); setErr({ sedeAtencion: mensajeError(er) }); }
       else if (campo === "comprador") { setPaso(1); setErr({ comprador: mensajeError(er) }); }
-      else if (campo === "pagos") { if (/evidencia/i.test(er.message || "")) setEvidencias({}); setErr({ pagos: mensajeError(er) }); }
+      else if (campo === "pagos") { setPaso(4); if (/evidencia/i.test(er.message || "")) setEvidencias({}); setErr({ pagos: mensajeError(er) }); }
       else setErr({ general: mensajeError(er) });
     } finally { setEnviando(""); verError(); }
   }
@@ -702,7 +771,9 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
             <Fila k="Comprador">{S.textoComprador(hecho.comprador) || "Sin dato"}</Fila>
             <Fila k="Modalidad">{hecho.modalidad}</Fila>
             <Fila k="Precio base" data="base"><span className="cifra">{S.soles(hecho.precioBaseAcordado ?? precio)}</span></Fila>
-            <Fila k="Techo" data="adicional">{`${techoTexto}${t.decision === S.CON_TECHO ? ` · + ${S.soles(hecho.adicionalTechoAcordado)}` : ""}`}</Fila>
+            <Fila k="Techo" data="adicional">
+              {`${techoTexto}${t.decision === S.CON_TECHO && (hecho.techoMarca || t.marca) ? ` · ${hecho.techoMarca || t.marca}` : ""}${t.decision === S.CON_TECHO && (hecho.techoColor || t.color) ? ` · Color ${hecho.techoColor || t.color}` : ""}${t.decision === S.CON_TECHO ? ` · + ${S.soles(hecho.adicionalTechoAcordado)}` : ""}`}
+            </Fila>
             {Number(hecho.descuento) > 0 && <Fila k="Descuento" data="descuento"><span className="cifra text-acento" data-descuento-guardado={hecho.descuento}>− {S.soles(hecho.descuento)}</span></Fila>}
             <Fila k="Total de la venta" data="total"><span className="cifra" data-total-guardado={hecho.importe}>{S.soles(hecho.importe)}</span></Fila>
             <Fila k="Total recibido"><span className="cifra text-emerald-700 dark:text-emerald-300">{S.soles(hecho.totalRecibido)}</span></Fila>
@@ -717,7 +788,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
             comprador={hecho.comprador}
             que="venta"
             venta={{ precioBaseAcordado: hecho.precioBaseAcordado ?? precio, totalRecibido: hecho.totalRecibido, descuento: hecho.descuento }}
-            guardar={(d, tipo, adicional) => V.guardarTechoVentaApi(hecho.codven, d, tipo, adicional)}
+            guardar={(d, tipo, adicional, extras) => V.guardarTechoVentaApi(hecho.codven, d, tipo, adicional, extras)}
             onClose={() => setEligiendoTecho(false)}
             onGuardado={() => { setEligiendoTecho(false); onHecho?.(); onClose(); }}
           />
@@ -726,8 +797,14 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
     );
   }
 
-  const muestraTechoArmadoResumen = !conversion && instalado && !editandoTechoArmado && decision === S.CON_TECHO && String(codtteCon) === String(instalado.codtte);
   const fechaMin = esGerencia ? V.FECHA_MINIMA_GERENCIA : V.fechaMinimaVenta();
+
+  const siguienteEtiqueta = {
+    1: "Siguiente: Techo →",
+    2: "Siguiente: Precio y detalles →",
+    3: "Siguiente: Pagos →",
+    4: "Siguiente: Cierre →",
+  };
 
   const pie = (
     <div className="flex w-full items-center justify-between gap-2">
@@ -743,17 +820,20 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
         )}
       </div>
       <div className="flex items-center gap-2">
-        {paso < 3 ? (
+        {/* Claves distintas: evita que React reutilice el botón y envíe el formulario al avanzar al paso 5 */}
+        {paso < 5 ? (
           <button
+            key="siguiente"
             type="button"
             className="btn btn-primary !py-2"
             disabled={!form || !sedes || Boolean(enviando)}
             onClick={avanzarPaso}
           >
-            {paso === 1 ? "Siguiente: Techo y precio →" : "Siguiente: Pagos y cierre →"}
+            {siguienteEtiqueta[paso]}
           </button>
         ) : (
           <button
+            key="registrar"
             form="f-vender"
             type="submit"
             className="btn btn-primary !py-2"
@@ -789,8 +869,8 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
           )}
         </div>
 
-        {/* Stepper visual de 3 pasos */}
-        <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Pasos del registro de venta">
+        {/* Stepper visual de 5 pasos */}
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5" role="tablist" aria-label="Pasos del registro de venta">
           {PASOS.map((st) => {
             const actual = paso === st.num;
             const completado = paso > st.num;
@@ -801,7 +881,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                 role="tab"
                 aria-selected={actual}
                 onClick={() => irAPaso(st.num)}
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-[12.5px] transition ${
+                className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[12px] transition ${
                   actual
                     ? "border-marino bg-marino text-white shadow-sm dark:border-white dark:bg-white dark:text-marino"
                     : completado
@@ -982,8 +1062,201 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
               </section>
             )}
 
-            {/* PASO 2: TECHO Y PRECIO */}
+            {/* PASO 2: TECHO (sección exclusiva: Con techo preseleccionado, tipo, marca y color desplegables) */}
             {paso === 2 && (
+              <section aria-labelledby="ven-techo-titulo" className="space-y-4 pt-1">
+                <div className="space-y-3.5 rounded-xl bg-slate-50/80 p-4 dark:bg-white/[0.03]">
+                  {muestraTechoArmadoResumen ? (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p id="ven-techo-titulo" className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Moto armada con techo</p>
+                          <p className="mt-0.5 text-[14px] font-bold text-marino dark:text-white">
+                            {instalado.nombre}
+                            {marcaTechoFinal ? ` · ${marcaTechoFinal}` : ""}
+                            {colorTechoFinal ? ` · Color ${colorTechoFinal}` : ""}
+                          </p>
+                        </div>
+                        <button type="button" onClick={() => setEditandoTechoArmado(true)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-marino hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-white">
+                          Cambiar techo
+                        </button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Campo etiqueta={`Marca de techo ${requiereMarcaTecho ? "*" : "(opcional)"}`} error={ver("marcaTecho")}>
+                          <select
+                            id="ven-marca-techo-armado"
+                            className="field-input"
+                            value={codproTecho}
+                            onChange={(e) => { setCodproTecho(e.target.value); tocar("marcaTecho"); setErr((p) => ({ ...p, marcaTecho: undefined })); }}
+                          >
+                            <option value="">{requiereMarcaTecho ? "Elige la marca de techo" : "Sin especificar"}</option>
+                            {proveedoresTecho.map((pr) => <option key={pr.codpro} value={pr.codpro}>{pr.nompro}</option>)}
+                          </select>
+                        </Campo>
+                        <Campo etiqueta="Color de techo" error={ver("colorTecho")}>
+                          <select
+                            id="ven-color-techo-armado"
+                            className="field-input"
+                            value={colorTechoSel}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setColorTechoSel(val);
+                              if (val !== VALOR_OTRO_COLOR) setColorTechoOtro("");
+                              tocar("colorTecho");
+                              setErr((p) => ({ ...p, colorTecho: undefined }));
+                            }}
+                          >
+                            <option value="">Por definir / sin especificar</option>
+                            {V.COLORES_TECHO_OPCIONES.map((c) => <option key={c} value={c}>{c}</option>)}
+                            <option value={VALOR_OTRO_COLOR}>Otro color…</option>
+                          </select>
+                        </Campo>
+                      </div>
+                      {colorTechoSel === VALOR_OTRO_COLOR && (
+                        <Campo etiqueta="Especifica el color de techo *" error={ver("colorTecho")}>
+                          <input
+                            id="ven-color-techo-otro"
+                            className="field-input"
+                            maxLength={60}
+                            placeholder="Ej. Azul eléctrico / Blanco"
+                            value={colorTechoOtro}
+                            onChange={(e) => { setColorTechoOtro(e.target.value); tocar("colorTecho"); setErr((p) => ({ ...p, colorTecho: undefined })); }}
+                          />
+                        </Campo>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {conversion && (
+                        <div className="space-y-1.5" data-techo-de-separacion={sep?.decisionTecho?.decision || ""}>
+                          <p className="text-[12.5px] text-slate-600 dark:text-slate-300">
+                            Techo de la separación: <b className="text-marino dark:text-white">{S.textoDecision(sep?.decisionTecho)}</b>
+                          </p>
+                          <label className="flex items-center gap-2 text-[12.5px]">
+                            <input id="ven-cambia-techo" type="checkbox" className="h-4 w-4 accent-marino" checked={cambiaTecho} data-cambiar-techo-separacion onChange={(e) => {
+                              const si = e.target.checked; setCambiaTecho(si);
+                              const t = sep?.decisionTecho?.decision === S.CON_TECHO ? tiposCon.find((x) => x.codtte === String(sep.decisionTecho.codtte)) : null;
+                              if (!si) { setDecision(sep?.decisionTecho?.decision || S.POR_DEFINIR); setCodtteCon(t?.codtte || ""); setV((x) => ({ ...x, adicional: S.adicionalDe(t) !== null ? montoTexto(S.adicionalDe(t)) : "" })); }
+                            }} />
+                            <span>Cambiar elección de techo de la separación</span>
+                          </label>
+                        </div>
+                      )}
+
+                      {eligeTecho && (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span id="ven-techo-titulo" className="field-label !mb-0">Techo elegido por el comprador</span>
+                            {instalado && editandoTechoArmado && (
+                              <button type="button" onClick={() => { setDecision(S.CON_TECHO); elegirTipo(instalado.codtte); if (unidad.codpro) setCodproTecho(String(unidad.codpro)); setEditandoTechoArmado(false); }} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
+                                Conservar techo armado ({instalado.nombre})
+                              </button>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5" data-techo-opciones>
+                            {[
+                              [S.CON_TECHO, "Con techo"],
+                              ...(tipoSin ? [[S.SIN_TECHO, "Sin techo"]] : []),
+                              [S.POR_DEFINIR, "Por definir"],
+                            ].map(([val, lbl]) => (
+                              <button
+                                key={val}
+                                type="button"
+                                onClick={() => {
+                                  setDecision(val);
+                                  if (val === S.CON_TECHO && instalado && !codtteCon) elegirTipo(instalado.codtte);
+                                  setErr((p) => ({ ...p, techo: undefined, marcaTecho: undefined, colorTecho: undefined, adicional: undefined }));
+                                }}
+                                className={`rounded-xl border px-2.5 py-2 text-[12.5px] font-semibold transition ${
+                                  decision === val
+                                    ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
+                                    : "border-slate-200 bg-white text-slate-700 hover:border-marino/40 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200"
+                                }`}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+
+                          {decision === S.CON_TECHO && (
+                            <div className="space-y-3">
+                              <Campo etiqueta="Tipo de techo *" error={ver("techo")}>
+                                <select id="ven-tipo-techo" className="field-input" value={codtteCon} onChange={(e) => { elegirTipo(e.target.value); tocar("techo"); }}>
+                                  <option value="">Elige el tipo de techo</option>
+                                  {tiposCon.map((t) => <option key={t.codtte} value={t.codtte}>{S.etiquetaTipoTecho(t)}{instalado?.codtte === t.codtte ? " · instalado" : ""}</option>)}
+                                </select>
+                              </Campo>
+
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <Campo etiqueta={`Marca de techo ${requiereMarcaTecho ? "*" : "(opcional)"}`} error={ver("marcaTecho")}>
+                                  <select
+                                    id="ven-marca-techo"
+                                    className="field-input"
+                                    value={codproTecho}
+                                    onChange={(e) => { setCodproTecho(e.target.value); tocar("marcaTecho"); setErr((p) => ({ ...p, marcaTecho: undefined })); }}
+                                  >
+                                    <option value="">{requiereMarcaTecho ? "Elige la marca de techo" : "Sin especificar"}</option>
+                                    {proveedoresTecho.map((pr) => <option key={pr.codpro} value={pr.codpro}>{pr.nompro}</option>)}
+                                  </select>
+                                </Campo>
+
+                                <Campo etiqueta="Color de techo" error={ver("colorTecho")}>
+                                  <select
+                                    id="ven-color-techo"
+                                    className="field-input"
+                                    value={colorTechoSel}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setColorTechoSel(val);
+                                      if (val !== VALOR_OTRO_COLOR) setColorTechoOtro("");
+                                      tocar("colorTecho");
+                                      setErr((p) => ({ ...p, colorTecho: undefined }));
+                                    }}
+                                  >
+                                    <option value="">Por definir / sin especificar</option>
+                                    {V.COLORES_TECHO_OPCIONES.map((c) => <option key={c} value={c}>{c}</option>)}
+                                    <option value={VALOR_OTRO_COLOR}>Otro color…</option>
+                                  </select>
+                                </Campo>
+                              </div>
+
+                              {colorTechoSel === VALOR_OTRO_COLOR && (
+                                <Campo etiqueta="Especifica el color de techo *" error={ver("colorTecho")}>
+                                  <input
+                                    id="ven-color-techo-otro"
+                                    className="field-input"
+                                    maxLength={60}
+                                    placeholder="Ej. Azul eléctrico / Blanco"
+                                    value={colorTechoOtro}
+                                    onChange={(e) => { setColorTechoOtro(e.target.value); tocar("colorTecho"); setErr((p) => ({ ...p, colorTecho: undefined })); }}
+                                  />
+                                </Campo>
+                              )}
+                            </div>
+                          )}
+
+                          {decision === S.SIN_TECHO && (
+                            <p className="rounded-lg bg-white/80 px-3 py-2 text-[12.5px] text-slate-600 dark:bg-white/5 dark:text-slate-300">
+                              El comprador lleva la unidad <b>sin techo</b> (adicional S/ 0.00).
+                            </p>
+                          )}
+
+                          {decision === S.POR_DEFINIR && (
+                            <p className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[12.5px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                              El techo queda <b>Por definir</b> (no suma al total por ahora). Luego podrás definir <b>Con techo</b> indicando <b>tipo, marca, color y precio</b> desde la ficha de la venta (o en «Editar venta») antes de la entrega, recalculando el total y saldo automáticamente.
+                            </p>
+                          )}
+                        </>
+                      )}
+                      {difCfg && <p className="text-[12px] font-medium text-amber-700 dark:text-amber-300" data-techo-diferencia data-adecuacion-pendiente>{difCfg}</p>}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* PASO 3: PRECIO Y DETALLES */}
+            {paso === 3 && (
               <section aria-labelledby="ven-datos" className="space-y-4 pt-1">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Campo etiqueta="Modalidad *" error={ver("modalidad")}>
@@ -1017,127 +1290,70 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                   </Campo>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Campo etiqueta="Vendedor responsable *" error={ver("responsable")}>
-                    {(() => {
-                      const opciones = S.responsablesPermitidos(form, sep?.responsable?.codusu);
-                      const fijo = S.esVendedor(yo) && opciones.length <= 1;
-                      return (
-                        <select id="ven-responsable" className="field-input" value={v.responsable} disabled={fijo} data-responsable-fijo={fijo ? "1" : undefined} onChange={(e) => cambiarV("responsable", e.target.value)}>
-                          {!fijo && <option value="">Elige al responsable</option>}
-                          {opciones.map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre} ({r.rol}){r.codusu === yo?.codusu ? ", tú" : ""}</option>)}
-                        </select>
-                      );
-                    })()}
-                  </Campo>
+                <Campo etiqueta="Vendedor responsable *" error={ver("responsable")}>
+                  {(() => {
+                    const opciones = S.responsablesPermitidos(form, sep?.responsable?.codusu);
+                    const fijo = S.esVendedor(yo) && opciones.length <= 1;
+                    return (
+                      <select id="ven-responsable" className="field-input" value={v.responsable} disabled={fijo} data-responsable-fijo={fijo ? "1" : undefined} onChange={(e) => cambiarV("responsable", e.target.value)}>
+                        {!fijo && <option value="">Elige al responsable</option>}
+                        {opciones.map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre} ({r.rol}){r.codusu === yo?.codusu ? ", tú" : ""}</option>)}
+                      </select>
+                    );
+                  })()}
+                </Campo>
 
-                  <Campo
-                    etiqueta="Precio base de la moto (S/) *"
-                    error={ver("precioBase")}
-                    ayuda={precioCatalogo !== null ? `Lista vigente del modelo: ${S.soles(precioCatalogo)} (editable)` : "Precio base acordado"}
-                  >
-                    <input
-                      id="ven-precio-base"
-                      className="field-input cifra font-semibold"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={v.precioBase}
-                      onChange={(e) => cambiarV("precioBase", S.filtrarMonto(e.target.value, 6, v.precioBase))}
-                    />
-                  </Campo>
-                </div>
-
+                {/* Precios base + techo elegido */}
                 <div className="space-y-3 rounded-xl bg-slate-50/80 p-3.5 dark:bg-white/[0.03]">
-                  {muestraTechoArmadoResumen ? (
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Moto armada con techo</p>
-                          <p className="text-[13.5px] font-bold text-marino dark:text-white">
-                            {instalado.nombre}
-                            {unidad.marcaTecho ? ` · ${unidad.marcaTecho}` : ""}
-                            {unidad.colorTecho ? ` · ${unidad.colorTecho}` : ""}
-                          </p>
-                        </div>
-                        <button type="button" onClick={() => setEditandoTechoArmado(true)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-marino hover:bg-slate-100 dark:border-white/15 dark:bg-white/5 dark:text-white">
-                          Cambiar techo
-                        </button>
-                      </div>
-                      <Campo etiqueta="Precio del techo / equipamiento (S/)" error={ver("adicional")} ayuda={referencial !== null ? `Referencial: ${S.soles(referencial)} · Editable` : "Editable"}>
-                        <input id="ven-adicional" className="field-input cifra font-semibold" inputMode="decimal" autoComplete="off" value={v.adicional} onChange={(e) => cambiarV("adicional", S.filtrarMonto(e.target.value, V.MAX_ENTEROS_ADICIONAL, v.adicional))} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                    <span className="text-slate-500">
+                      Techo elegido:{" "}
+                      <b className="text-marino dark:text-white">
+                        {decisionFinal === S.CON_TECHO
+                          ? [nombreTechoFinal || "Con techo", marcaTechoFinal, colorTechoFinal ? `Color ${colorTechoFinal}` : ""].filter(Boolean).join(" · ")
+                          : decisionFinal === S.SIN_TECHO
+                            ? "Sin techo"
+                            : "Por definir"}
+                      </b>
+                    </span>
+                    <button type="button" onClick={() => setPaso(2)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
+                      Cambiar techo
+                    </button>
+                  </div>
+
+                  <div className={`grid gap-3 ${decisionFinal === S.CON_TECHO ? "sm:grid-cols-2" : ""}`}>
+                    <Campo
+                      etiqueta="Precio base de la moto (S/) *"
+                      error={ver("precioBase")}
+                      ayuda={precioCatalogo !== null ? `Lista vigente del modelo: ${S.soles(precioCatalogo)} (editable)` : "Precio base acordado"}
+                    >
+                      <input
+                        id="ven-precio-base"
+                        className="field-input cifra font-semibold"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={v.precioBase}
+                        onChange={(e) => cambiarV("precioBase", S.filtrarMonto(e.target.value, 6, v.precioBase))}
+                      />
+                    </Campo>
+
+                    {decisionFinal === S.CON_TECHO && (
+                      <Campo
+                        etiqueta="Precio del techo (S/) *"
+                        error={ver("adicional")}
+                        ayuda={referencial !== null ? `Ref. ${S.soles(referencial)} (editable)` : "Editable"}
+                      >
+                        <input
+                          id="ven-adicional"
+                          className="field-input cifra font-semibold"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          value={v.adicional}
+                          onChange={(e) => cambiarV("adicional", S.filtrarMonto(e.target.value, V.MAX_ENTEROS_ADICIONAL, v.adicional))}
+                        />
                       </Campo>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {conversion && (
-                        <div className="space-y-1.5" data-techo-de-separacion={sep?.decisionTecho?.decision || ""}>
-                          <p className="text-[12.5px] text-slate-600 dark:text-slate-300">
-                            Techo de la separación: <b className="text-marino dark:text-white">{S.textoDecision(sep?.decisionTecho)}</b>
-                          </p>
-                          <label className="flex items-center gap-2 text-[12.5px]">
-                            <input id="ven-cambia-techo" type="checkbox" className="h-4 w-4 accent-marino" checked={cambiaTecho} data-cambiar-techo-separacion onChange={(e) => {
-                              const si = e.target.checked; setCambiaTecho(si);
-                              const t = sep?.decisionTecho?.decision === S.CON_TECHO ? tiposCon.find((x) => x.codtte === String(sep.decisionTecho.codtte)) : null;
-                              if (!si) { setDecision(sep?.decisionTecho?.decision || S.POR_DEFINIR); setCodtteCon(t?.codtte || ""); setV((x) => ({ ...x, adicional: S.adicionalDe(t) !== null ? montoTexto(S.adicionalDe(t)) : "" })); }
-                            }} />
-                            <span>Cambiar elección de techo de la separación</span>
-                          </label>
-                        </div>
-                      )}
-
-                      {eligeTecho && (
-                        <>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="field-label !mb-0">Techo elegido por el comprador</span>
-                            {instalado && editandoTechoArmado && (
-                              <button type="button" onClick={() => { setDecision(S.CON_TECHO); elegirTipo(instalado.codtte); setEditandoTechoArmado(false); }} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
-                                Conservar techo armado ({instalado.nombre})
-                              </button>
-                            )}
-                          </div>
-                          <div className="grid grid-cols-3 gap-1.5" data-techo-opciones>
-                            {[
-                              [S.CON_TECHO, "Con techo"],
-                              ...(tipoSin ? [[S.SIN_TECHO, "Sin techo"]] : []),
-                              [S.POR_DEFINIR, "Por definir"],
-                            ].map(([val, lbl]) => (
-                              <button
-                                key={val}
-                                type="button"
-                                onClick={() => {
-                                  setDecision(val);
-                                  if (val === S.CON_TECHO && instalado && !codtteCon) elegirTipo(instalado.codtte);
-                                  setErr((p) => ({ ...p, techo: undefined, adicional: undefined }));
-                                }}
-                                className={`rounded-xl border px-2.5 py-2 text-[12.5px] font-semibold transition ${
-                                  decision === val
-                                    ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
-                                    : "border-slate-200 bg-white text-slate-700 hover:border-marino/40 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200"
-                                }`}
-                              >
-                                {lbl}
-                              </button>
-                            ))}
-                          </div>
-
-                          {decision === S.CON_TECHO && (
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <Campo etiqueta="Tipo de techo *" error={ver("techo")}>
-                                <select id="ven-tipo-techo" className="field-input" value={codtteCon} onChange={(e) => { elegirTipo(e.target.value); tocar("techo"); }}>
-                                  <option value="">Elige el tipo de techo</option>
-                                  {tiposCon.map((t) => <option key={t.codtte} value={t.codtte}>{S.etiquetaTipoTecho(t)}{instalado?.codtte === t.codtte ? " · instalado" : ""}</option>)}
-                                </select>
-                              </Campo>
-                              <Campo etiqueta="Precio del techo (S/) *" error={ver("adicional")} ayuda={referencial !== null ? `Ref. ${S.soles(referencial)} (editable)` : "Editable"}>
-                                <input id="ven-adicional" className="field-input cifra font-semibold" inputMode="decimal" autoComplete="off" value={v.adicional} onChange={(e) => cambiarV("adicional", S.filtrarMonto(e.target.value, V.MAX_ENTEROS_ADICIONAL, v.adicional))} />
-                              </Campo>
-                            </div>
-                          )}
-                        </>
-                      )}
-                      {difCfg && <p className="text-[12px] font-medium text-amber-700 dark:text-amber-300" data-techo-diferencia data-adecuacion-pendiente>{difCfg}</p>}
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 {/* Descuento opcional */}
@@ -1194,7 +1410,7 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                   {err.descuento && <Aviso tipo="error"><span data-error-descuento>{err.descuento}</span></Aviso>}
                 </div>
 
-                {/* Mini resumen de total en paso 2 */}
+                {/* Mini resumen de total en paso 3 */}
                 <div className="flex items-center justify-between rounded-xl bg-marino/[0.05] px-4 py-2.5 text-[13.5px] dark:bg-white/[0.05]">
                   <span className="font-semibold text-slate-600 dark:text-slate-300">Total acordado de la venta</span>
                   <span className="cifra text-[16px] font-extrabold text-marino dark:text-white">
@@ -1204,10 +1420,10 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
               </section>
             )}
 
-            {/* PASO 3: PAGOS Y CIERRE */}
-            {paso === 3 && (
+            {/* PASO 4: PAGOS */}
+            {paso === 4 && (
               <section aria-labelledby="ven-pagos" className="space-y-4 pt-1">
-                {/* Resumen rápido de pasos 1 y 2 */}
+                {/* Resumen rápido de pasos 1, 2 y 3 */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-[12.5px] dark:border-white/10 dark:bg-white/[0.02]">
                   <div className="min-w-0">
                     <span className="font-bold text-marino dark:text-white">{S.textoComprador(comprador) || "Comprador"}</span>
@@ -1220,8 +1436,8 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                       {v.modalidad} · {fechaLarga(v.fecha)} · {nombreSede(v.sedeAtencion)} · {nombreDe(v.responsable)}
                     </p>
                   </div>
-                  <button type="button" onClick={() => setPaso(1)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
-                    Editar datos
+                  <button type="button" onClick={() => setPaso(3)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
+                    Editar precio/detalles
                   </button>
                 </div>
 
@@ -1349,9 +1565,52 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                 </div>
 
                 {/* Cuentas en vivo */}
-                <Cuentas precio={precio} decision={decisionFinal} techoNombre={nombreTechoFinal} adicional={adicionalValido ? nAdicional : NaN} antes={antesVista} descuento={descVista} total={totalVista} adelanto={adelanto} pagos={totalPagos} saldo={saldoVista} modalidad={v.modalidad} />
+                <Cuentas precio={precio} decision={decisionFinal} techoNombre={nombreTechoFinal} techoMarca={marcaTechoFinal} techoColor={colorTechoFinal} adicional={adicionalValido ? nAdicional : NaN} antes={antesVista} descuento={descVista} total={totalVista} adelanto={adelanto} pagos={totalPagos} saldo={saldoVista} modalidad={v.modalidad} />
+              </section>
+            )}
 
-                {/* Entrega pactada siempre visible */}
+            {/* PASO 5: CIERRE (resumen ejecutivo + entrega pactada + observación final) */}
+            {paso === 5 && (
+              <section aria-labelledby="ven-cierre" className="space-y-4 pt-1">
+                <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 text-[12.5px] dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 id="ven-cierre" className="text-[13.5px] font-bold text-marino dark:text-white">Resumen antes de registrar</h3>
+                    <div className="flex gap-3">
+                      <button type="button" onClick={() => setPaso(1)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">Comprador</button>
+                      <button type="button" onClick={() => setPaso(2)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">Techo</button>
+                      <button type="button" onClick={() => setPaso(4)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">Pagos</button>
+                    </div>
+                  </div>
+                  <dl className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-wide text-slate-400">Comprador</dt>
+                      <dd className="font-semibold text-marino dark:text-white">{S.textoComprador(comprador) || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-wide text-slate-400">Operación</dt>
+                      <dd className="font-semibold text-marino dark:text-white">{v.modalidad} · {fechaLarga(v.fecha)} · {nombreSede(v.sedeAtencion)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-wide text-slate-400">Techo</dt>
+                      <dd className="font-semibold text-marino dark:text-white">
+                        {decisionFinal === S.CON_TECHO
+                          ? [nombreTechoFinal || "Con techo", marcaTechoFinal, colorTechoFinal ? `Color ${colorTechoFinal}` : ""].filter(Boolean).join(" · ")
+                          : decisionFinal === S.SIN_TECHO
+                            ? "Sin techo"
+                            : "Por definir"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-wide text-slate-400">Responsable</dt>
+                      <dd className="font-semibold text-marino dark:text-white">{nombreDe(v.responsable) || "—"}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* Cuentas finales */}
+                <Cuentas precio={precio} decision={decisionFinal} techoNombre={nombreTechoFinal} techoMarca={marcaTechoFinal} techoColor={colorTechoFinal} adicional={adicionalValido ? nAdicional : NaN} antes={antesVista} descuento={descVista} total={totalVista} adelanto={adelanto} pagos={totalPagos} saldo={saldoVista} modalidad={v.modalidad} />
+
+                {/* Entrega pactada */}
                 <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
                   <p className="text-[12.5px] font-bold text-marino dark:text-white">Entrega pactada</p>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -1383,17 +1642,10 @@ export default function VenderMotoCentral({ unidad, onClose, onCambiarMoto, onHe
                 </div>
 
                 {/* Observación opcional */}
-                <div className="space-y-2">
-                  <button type="button" onClick={() => setAbObs((o) => !o)} className={`rounded-full border px-3 py-1 text-[12px] font-semibold transition ${abObs || v.observacion ? "border-marino bg-marino/10 text-marino dark:border-sky-300 dark:text-sky-200" : "border-slate-200 text-slate-600 hover:border-marino/40 dark:border-white/15 dark:text-slate-300"}`}>
-                    {abObs ? "▾ Observación" : "+ Agregar observación (opcional)"}
-                  </button>
-                  {abObs && (
-                    <div className="rounded-xl bg-slate-50/80 p-3 dark:bg-white/[0.03]">
-                      <Campo etiqueta="Observación de venta (opcional)" error={ver("observacion")} ayuda={`${largo(v.observacion)}/${V.MAX_OBS_VENTA}`}>
-                        <textarea id="ven-observacion" className="field-input" rows={2} maxLength={V.MAX_OBS_VENTA + 20} value={v.observacion} placeholder="Condiciones comerciales, trámites, etc." onChange={(e) => cambiarV("observacion", e.target.value)} />
-                      </Campo>
-                    </div>
-                  )}
+                <div className="rounded-xl bg-slate-50/80 p-3.5 dark:bg-white/[0.03]">
+                  <Campo etiqueta="Observación de venta (opcional)" error={ver("observacion")} ayuda={`${largo(v.observacion)}/${V.MAX_OBS_VENTA}`}>
+                    <textarea id="ven-observacion" className="field-input" rows={2} maxLength={V.MAX_OBS_VENTA + 20} value={v.observacion} placeholder="Condiciones comerciales, trámites, etc." onChange={(e) => cambiarV("observacion", e.target.value)} />
+                  </Campo>
                 </div>
               </section>
             )}
@@ -1668,7 +1920,9 @@ export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, on
                     <span className="text-slate-500">Techo acordado</span>
                     <div className="flex items-center gap-2">
                       <span className={`font-semibold ${t.decision === S.POR_DEFINIR ? "text-amber-700 dark:text-amber-300" : "text-marino dark:text-white"}`}>
-                        {t.decision === S.CON_TECHO ? `${vta.techoNombre || "Con techo"} (+ ${S.soles(acordado)})` : S.textoDecision({ ...t, nombre: vta.techoNombre })}
+                        {t.decision === S.CON_TECHO
+                          ? `${[vta.techoNombre || "Con techo", vta.techoMarca || t.marca, (vta.techoColor || t.color) ? `Color ${vta.techoColor || t.color}` : ""].filter(Boolean).join(" · ")} (+ ${S.soles(acordado)})`
+                          : S.textoDecision({ ...t, nombre: vta.techoNombre })}
                       </span>
                       {puedeEditar && t.decision === S.POR_DEFINIR && (
                         <button type="button" className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300" onClick={() => setEligiendo(true)} data-elegir-techo-venta>
@@ -1749,7 +2003,7 @@ export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, on
           comprador={vta.comprador}
           que="venta"
           venta={vta}
-          guardar={(d, tipo, adicional) => V.guardarTechoVentaApi(vta.codven, d, tipo, adicional)}
+          guardar={(d, tipo, adicional, extras) => V.guardarTechoVentaApi(vta.codven, d, tipo, adicional, extras)}
           onClose={() => setEligiendo(false)}
           onGuardado={() => { setEligiendo(false); listo(); }}
         />
