@@ -39,6 +39,16 @@ const ADMINISTRADORA_UUID = '00000000-0000-0000-0000-000000000002';
 const VENDEDOR_UUID = '00000000-0000-0000-0000-000000000003';
 const MIGRACION = 'supabase/migrations/202610280003_hu033_preparacion_unidad.sql';
 const migracionHu033 = readFileSync(MIGRACION, 'utf8');
+const migracionesUXInventario = [
+  'supabase/migrations/202612050001_ux_inventario_color_techo_precio.sql',
+  'supabase/migrations/202612050002_ux_vendedor_stock_epsa_techo.sql',
+  'supabase/migrations/202612050003_ux_inventario_ficha_equipamiento_costos.sql',
+  'supabase/migrations/202612050004_ux_proveedores_fibraser_fibras_vilchez.sql'
+].map(ruta => readFileSync(ruta, 'utf8'));
+const migracionUxPermisosPreparacion = readFileSync(
+  'supabase/migrations/202612050008_ux_inventario_permisos_vendedor.sql', 'utf8'
+);
+const sqlFotosUnidad = readFileSync('docs/supabase-fotos-unidad.sql', 'utf8');
 
 test('HU-033 PostgreSQL: inicialización, preparación derivada, permisos, auditoría e idempotencia', async t => {
   const db = new PGlite();
@@ -92,6 +102,12 @@ test('HU-033 PostgreSQL: inicialización, preparación derivada, permisos, audit
       INSERT INTO tipomotocar(nomtmo) VALUES ('QA HU-033');
       INSERT INTO modelo(codtmo,nommod,desmod,carmod) VALUES (1,'Modelo QA HU-033','Descripción','Características');`);
     await db.exec(readFileSync('supabase/migrations/202610080001_hu004_configuracion_techo.sql', 'utf8'));
+    await db.exec(`CREATE SCHEMA storage;
+      CREATE TABLE storage.buckets(id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      CREATE TABLE storage.objects(bucket_id text);
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;`);
+    await db.exec(sqlFotosUnidad);
+    for (const migracion of migracionesUXInventario) await db.exec(migracion);
 
     const compra = (await db.query<{ codcom: string }>(
       `INSERT INTO compra(codmod,codusu,colcom,cancom) VALUES (1,1,'Azul',6) RETURNING codcom::text codcom`
@@ -133,7 +149,11 @@ test('HU-033 PostgreSQL: inicialización, preparación derivada, permisos, audit
 
     // Existing units are backfilled, while the sixth unit is created after the
     // migration through the actual HU-002 RPC to exercise the central trigger.
-    await propietario(async () => { await db.exec(migracionHu033); return undefined; });
+    await propietario(async () => {
+      await db.exec(migracionHu033);
+      await db.exec(migracionUxPermisosPreparacion);
+      return undefined;
+    });
     const nuevaHu002 = {
       nummotuni: 'HU033-MOTOR-6', chauni: 'HU033-CHASIS-6', codmod: '1', coluni: 'Azul'
     };
@@ -168,7 +188,7 @@ test('HU-033 PostgreSQL: inicialización, preparación derivada, permisos, audit
       ]);
     });
 
-    await t.test('solo Gerente y Administradora actualizan; Vendedor consulta y recibe 42501 al escribir', async () => {
+    await t.test('Gerente, Administradora y Vendedor actualizan; el acceso directo a la tabla sigue denegado', async () => {
       await login(1);
       const gerencia = await actualizar(unidadSinTecho, 'Armado', 'Terminado', 1);
       assert.equal(gerencia.armado, 'Terminado');
@@ -177,7 +197,9 @@ test('HU-033 PostgreSQL: inicialización, preparación derivada, permisos, audit
       assert.equal(administracion.techo.estado, 'En proceso');
       await login(3);
       assert.equal((await consultar(unidadTechoRequerido)).actual.techo.estado, 'En proceso');
-      await assert.rejects(actualizar(unidadTechoRequerido, 'Techo', 'Instalado', 2), error('42501'));
+      const vendedor = await actualizar(unidadNuevaHu002, 'Armado', 'Terminado', 1);
+      assert.equal(vendedor.armado, 'Terminado');
+      assert.equal(vendedor.version, '2');
       await assert.rejects(db.query('SELECT * FROM public.preparacionunidad'), error('42501'));
     });
 
@@ -360,7 +382,11 @@ test('HU-033 PostgreSQL: inicialización, preparación derivada, permisos, audit
         propietario(async () => db.query('DELETE FROM public.historialpreparacionunidad WHERE codhprep=$1', [eventId])),
         error('42501')
       );
-      await propietario(async () => { await db.exec(migracionHu033); return undefined; });
+      await propietario(async () => {
+        await db.exec(migracionHu033);
+        await db.exec(migracionUxPermisosPreparacion);
+        return undefined;
+      });
       const despues = await consultar(unidadTechoRequerido);
       assert.equal(despues.actual.version, versionAntes);
       assert.equal(despues.historial.length, eventosAntes);

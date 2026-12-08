@@ -133,10 +133,17 @@ test('HU-033 API: Administradora actualiza etapa de Techo y normaliza la observa
   });
 }));
 
-test('HU-033 API: Vendedor recibe 403 antes de llamar la RPC de actualización', async () => entorno(async (request, llamadas) => {
+test('HU-033 API: Vendedor actualiza preparación mediante la RPC autorizada', async () => entorno(async (request, llamadas) => {
   const respuesta = await request('PATCH', '/api/unidades/20/preparacion', bodyArmado, 'vendedor', { 'Idempotency-Key': 'denied' });
-  assert.equal(respuesta.status, 403);
-  assert.equal(llamadas.filter(llamada => llamada.nombre === 'hu033_actualizar_preparacion_unidad').length, 0);
+  assert.equal(respuesta.status, 200);
+  assert.deepEqual(respuesta.body.data, actual);
+  assert.deepEqual(llamadas, [{
+    nombre: 'hu033_actualizar_preparacion_unidad', token: 'vendedor',
+    parametros: {
+      p_coduni: '20', p_etapa: 'Armado', p_estado: 'Terminado', p_version_esperada: 3,
+      p_observacion: null, p_fuente: 'Interno', p_idempotencia: 'denied'
+    }
+  }]);
 }));
 
 test('HU-033 API: Idempotency-Key obligatorio y único; ausencia no llama RPC', async () => entorno(async (request, llamadas) => {
