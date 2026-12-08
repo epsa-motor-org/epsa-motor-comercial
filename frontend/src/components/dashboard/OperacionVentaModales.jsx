@@ -1,5 +1,6 @@
 // Modales de operación de venta vigente: registrar pago posterior con voucher y editar venta antes de entregar
 import { useEffect, useState } from "react";
+import { proveedoresTechoApi } from "../../lib/api";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { mensajeError } from "../../lib/errores";
@@ -7,6 +8,7 @@ import { Aviso, Campo, Modal, useToast } from "../ui";
 import { VistaCaptura } from "./SepararCentral";
 
 const MEDIOS = ["Yape / Plin", "Transferencia", "Efectivo", "Depósito"];
+const VALOR_OTRO_COLOR = "__otro__";
 const esElectronico = (m) => m === "Transferencia" || m === "Depósito" || m === "Yape / Plin";
 const montoStr = (n) => (Number.isFinite(Number(n)) ? String(V.redondear(Number(n))).replace(".", ",") : "");
 
@@ -174,9 +176,13 @@ export function ModalEditarVentaPendiente({ venta, unidad, onClose, onGuardado }
 
   const [sedes, setSedes] = useState([]);
   const [tiposTecho, setTiposTecho] = useState([]);
+  const [proveedoresTecho, setProveedoresTecho] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+
+  const colorInicial = String(venta?.techoColor || venta?.techo?.color || unidad?.colorTecho || "").trim();
+  const colorMatch = colorInicial ? V.COLORES_TECHO_OPCIONES.find((c) => c.toLowerCase() === colorInicial.toLowerCase()) : "";
 
   const [f, setF] = useState({
     modalidad: venta?.modalidad || "Contado",
@@ -187,6 +193,9 @@ export function ModalEditarVentaPendiente({ venta, unidad, onClose, onGuardado }
     precioBase: montoStr(venta?.precioBaseAcordado ?? 0),
     decisionTecho: venta?.techo?.decision || S.CON_TECHO,
     codtte: venta?.techo?.codtte ? String(venta.techo.codtte) : "",
+    codproTecho: venta?.codproTecho ? String(venta.codproTecho) : (venta?.techo?.codpro ? String(venta.techo.codpro) : (unidad?.codpro ? String(unidad.codpro) : "")),
+    colorTechoSel: colorInicial ? (colorMatch || VALOR_OTRO_COLOR) : "",
+    colorTechoOtro: colorInicial && !colorMatch ? colorInicial : "",
     adicional: montoStr(venta?.adicionalTechoAcordado ?? 0),
     descuento: Number(venta?.descuento) > 0 ? montoStr(venta.descuento) : "",
     motivoDescuento: venta?.motivoDescuento || "",
@@ -195,11 +204,16 @@ export function ModalEditarVentaPendiente({ venta, unidad, onClose, onGuardado }
 
   useEffect(() => {
     let vivo = true;
-    Promise.all([V.sedesVentaApi(), S.formularioSeparacionApi()])
-      .then(([ss, frm]) => {
+    Promise.all([
+      V.sedesVentaApi(),
+      S.formularioSeparacionApi(),
+      proveedoresTechoApi().then((r) => r?.data || []).catch(() => []),
+    ])
+      .then(([ss, frm, provs]) => {
         if (!vivo) return;
         setSedes(ss || []);
         setTiposTecho(S.tiposConTecho(frm?.tiposTecho || []));
+        setProveedoresTecho(Array.isArray(provs) ? provs : []);
         // Si aún no tiene sede de entrega y la unidad ya está en una sede, sugerirla
         setF((prev) => {
           if (prev.codsedEntregaPrevista) return prev;
@@ -229,6 +243,17 @@ export function ModalEditarVentaPendiente({ venta, unidad, onClose, onGuardado }
     setError("");
     if (!Number.isFinite(nBase) || nBase <= 0) { setError("Indica un precio base válido mayor a 0."); return; }
     if (f.decisionTecho === S.CON_TECHO && !f.codtte) { setError("Elige el tipo de techo."); return; }
+    const tipoElegido = tiposTecho.find((t) => String(t.codtte) === String(f.codtte));
+    const reqMarca = f.decisionTecho === S.CON_TECHO && Boolean(tipoElegido) && proveedoresTecho.length > 0
+      && Boolean(tipoElegido?.requiereProveedor ?? tipoElegido?.reqprotte ?? !/^lona$/i.test(tipoElegido?.nombre || ""));
+    if (reqMarca && !f.codproTecho) { setError("Elige la marca de techo."); return; }
+    const colorFinal = f.decisionTecho === S.CON_TECHO
+      ? (f.colorTechoSel === VALOR_OTRO_COLOR ? S.limpio(f.colorTechoOtro) : f.colorTechoSel)
+      : null;
+    if (f.decisionTecho === S.CON_TECHO && f.colorTechoSel === VALOR_OTRO_COLOR && !colorFinal) {
+      setError("Escribe el color de techo o elige uno de la lista.");
+      return;
+    }
     if (f.decisionTecho === S.CON_TECHO && (!Number.isFinite(nAdic) || nAdic < 0)) { setError("Indica un precio de techo válido (0 o mayor)."); return; }
     if (!Number.isFinite(nDesc) || nDesc < 0) { setError("Indica un descuento válido."); return; }
     if (totalNuevo === null || totalNuevo <= 0) { setError("El total de la venta debe ser mayor a 0."); return; }
@@ -250,6 +275,8 @@ export function ModalEditarVentaPendiente({ venta, unidad, onClose, onGuardado }
         precioBaseAcordado: V.redondear(nBase),
         decisionTecho: f.decisionTecho,
         ...(f.decisionTecho === S.CON_TECHO ? { codtte: Number(f.codtte) } : {}),
+        codproTecho: f.decisionTecho === S.CON_TECHO && f.codproTecho ? Number(f.codproTecho) : null,
+        colorTecho: f.decisionTecho === S.CON_TECHO && colorFinal ? colorFinal : null,
         adicionalTechoAcordado: f.decisionTecho === S.CON_TECHO ? V.redondear(nAdic) : 0,
         descuento: V.redondear(nDesc),
         motivoDescuento: nDesc > 0 ? (S.limpio(f.motivoDescuento) || "Ajuste acordado antes de entrega") : null,
@@ -338,16 +365,47 @@ export function ModalEditarVentaPendiente({ venta, unidad, onClose, onGuardado }
               </div>
 
               {f.decisionTecho === S.CON_TECHO && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Campo etiqueta="Tipo de techo *">
-                    <select className="field-input" value={f.codtte} onChange={(e) => setF((p) => ({ ...p, codtte: e.target.value }))}>
-                      <option value="">Elige el tipo de techo</option>
-                      {tiposTecho.map((t) => <option key={t.codtte} value={t.codtte}>{t.nombre}</option>)}
-                    </select>
-                  </Campo>
-                  <Campo etiqueta="Precio acordado del techo (S/) *">
-                    <input className="field-input cifra font-semibold" inputMode="decimal" value={f.adicional} onChange={(e) => setF((p) => ({ ...p, adicional: S.filtrarMonto(e.target.value, 5, p.adicional) }))} />
-                  </Campo>
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Campo etiqueta="Tipo de techo *">
+                      <select className="field-input" value={f.codtte} onChange={(e) => setF((p) => ({ ...p, codtte: e.target.value }))}>
+                        <option value="">Elige el tipo de techo</option>
+                        {tiposTecho.map((t) => <option key={t.codtte} value={t.codtte}>{t.nombre}</option>)}
+                      </select>
+                    </Campo>
+                    <Campo etiqueta="Precio acordado del techo (S/) *">
+                      <input className="field-input cifra font-semibold" inputMode="decimal" value={f.adicional} onChange={(e) => setF((p) => ({ ...p, adicional: S.filtrarMonto(e.target.value, 5, p.adicional) }))} />
+                    </Campo>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Campo etiqueta="Marca de techo">
+                      <select className="field-input" value={f.codproTecho} onChange={(e) => setF((p) => ({ ...p, codproTecho: e.target.value }))}>
+                        <option value="">Elige la marca de techo</option>
+                        {proveedoresTecho.map((pr) => <option key={pr.codpro} value={pr.codpro}>{pr.nompro}</option>)}
+                      </select>
+                    </Campo>
+                    <Campo etiqueta="Color de techo">
+                      <select
+                        className="field-input"
+                        value={f.colorTechoSel}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setF((p) => ({ ...p, colorTechoSel: val, colorTechoOtro: val === VALOR_OTRO_COLOR ? p.colorTechoOtro : "" }));
+                        }}
+                      >
+                        <option value="">Por definir / sin especificar</option>
+                        {V.COLORES_TECHO_OPCIONES.map((c) => <option key={c} value={c}>{c}</option>)}
+                        <option value={VALOR_OTRO_COLOR}>Otro color…</option>
+                      </select>
+                    </Campo>
+                  </div>
+
+                  {f.colorTechoSel === VALOR_OTRO_COLOR && (
+                    <Campo etiqueta="Especifica el color de techo *">
+                      <input className="field-input" maxLength={60} placeholder="Ej. Azul eléctrico / Blanco" value={f.colorTechoOtro} onChange={(e) => setF((p) => ({ ...p, colorTechoOtro: e.target.value }))} />
+                    </Campo>
+                  )}
                 </div>
               )}
 

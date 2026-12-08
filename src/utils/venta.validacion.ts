@@ -6,7 +6,7 @@ import type {
 
 const CAMPOS_VENTA = [
   'codcli', 'codlea', 'codusuResponsable', 'codsedAtencion', 'fechaVenta', 'modalidad',
-  'precioBaseAcordado', 'adicionalTechoAcordado',
+  'precioBaseAcordado', 'adicionalTechoAcordado', 'codproTecho', 'colorTecho',
   'descuento', 'motivoDescuento', 'codusuAutorizadorDescuento', 'confirmacionTelefonicaRecibida',
   'codsedEntregaPrevista', 'pagos', 'techo', 'comprobanteExterno', 'observacion'
 ] as const;
@@ -169,6 +169,9 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
     ? null : validarImporte(datos.precioBaseAcordado, 'precioBaseAcordado');
   const adicionalTechoAcordado = datos.adicionalTechoAcordado === undefined || datos.adicionalTechoAcordado === null
     ? null : validarAdicionalTecho(datos.adicionalTechoAcordado, 'adicionalTechoAcordado');
+  const codproTecho = datos.codproTecho === undefined || datos.codproTecho === null || datos.codproTecho === ''
+    ? null : idPositivo(typeof datos.codproTecho === 'string' ? Number(datos.codproTecho) : datos.codproTecho, 'codproTecho');
+  const colorTecho = texto(datos.colorTecho, 'colorTecho', 60);
   const descuento = datos.descuento === undefined ? 0 : validarDescuento(datos.descuento);
   const motivoDescuento = texto(datos.motivoDescuento, 'motivoDescuento', 500);
   const codusuAutorizadorDescuento = datos.codusuAutorizadorDescuento === undefined
@@ -198,6 +201,8 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
     p_modcomven: datos.modalidad as ModalidadVenta,
     p_prebaseacordado: precioBaseAcordado,
     p_adicionalacordado: adicionalTechoAcordado,
+    ...(codproTecho !== null ? { p_codprotecho: codproTecho } : {}),
+    ...(colorTecho !== null ? { p_colortecho: colorTecho } : {}),
     p_descuento: descuento,
     p_motivodescuento: motivoDescuento,
     p_codusuautorizadesc: codusuAutorizadorDescuento,
@@ -214,22 +219,33 @@ export function validarCrearVenta(coduni: unknown, body: unknown, clave: unknown
 
 export function validarGuardarTechoVenta(codven: unknown, body: unknown) {
   const datos = objeto(body, 'El cuerpo');
-  const extra = Object.keys(datos).find(campo => !['decision', 'codtte', 'adicionalAcordado'].includes(campo));
+  const extra = Object.keys(datos).find(campo => !['decision', 'codtte', 'adicionalAcordado', 'codproTecho', 'colorTecho'].includes(campo));
   if (extra) throw new ErrorHttp(400, `Campo no permitido: ${extra}`);
   if (typeof datos.decision !== 'string' || !DECISIONES_TECHO.includes(datos.decision as DecisionTechoVenta))
     throw new ErrorHttp(400, 'decision debe ser Por definir, Sin techo o Con techo');
   let codtte: string | null = null;
   let adicionalAcordado: number | null = null;
+  let codproTecho: string | null = null;
+  let colorTecho: string | null = null;
   if (datos.decision === 'Con techo') {
     codtte = idPositivo(datos.codtte, 'codtte');
     adicionalAcordado = validarAdicionalTecho(datos.adicionalAcordado, 'adicionalAcordado');
+    if (datos.codproTecho !== undefined && datos.codproTecho !== null && datos.codproTecho !== '') {
+      codproTecho = idPositivo(typeof datos.codproTecho === 'string' ? Number(datos.codproTecho) : datos.codproTecho, 'codproTecho');
+    }
+    colorTecho = texto(datos.colorTecho, 'colorTecho', 60);
   } else if (Object.prototype.hasOwnProperty.call(datos, 'codtte')
     || Object.prototype.hasOwnProperty.call(datos, 'adicionalAcordado')) {
     throw new ErrorHttp(400, 'codtte y adicionalAcordado solo se admiten cuando la decisión es Con techo');
   }
-  return { p_codven: validarIdCompra(codven, 'codven'),
-    p_decisiontecho: datos.decision as DecisionTechoVenta, p_codtte: codtte,
-    p_adicionalacordado: adicionalAcordado };
+  return {
+    p_codven: validarIdCompra(codven, 'codven'),
+    p_decisiontecho: datos.decision as DecisionTechoVenta,
+    p_codtte: codtte,
+    p_adicionalacordado: adicionalAcordado,
+    ...(codproTecho !== null ? { p_codprotecho: codproTecho } : {}),
+    ...(colorTecho !== null ? { p_colortecho: colorTecho } : {}),
+  };
 }
 
 export function validarConsultaVentas(queryDesconocido: unknown): ConsultaVentasInput {
@@ -415,7 +431,7 @@ export function validarAgregarPagoVenta(codven: unknown, body: unknown) {
 
 const CAMPOS_EDITAR_VENTA = [
   'modalidad', 'fechaVenta', 'codsedAtencion', 'codsedEntregaPrevista',
-  'precioBaseAcordado', 'decisionTecho', 'codtte', 'adicionalTechoAcordado',
+  'precioBaseAcordado', 'decisionTecho', 'codtte', 'codproTecho', 'colorTecho', 'adicionalTechoAcordado',
   'descuento', 'motivoDescuento', 'observacion'
 ] as const;
 
@@ -456,7 +472,16 @@ export function validarEditarVentaPendiente(codven: unknown, body: unknown) {
       limpio.codtte = idPositivo(typeof c === 'string' ? Number(c) : c, 'codtte');
     } else {
       limpio.codtte = null;
+      limpio.codproTecho = null;
+      limpio.colorTecho = null;
     }
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'codproTecho')) {
+    const v = datos.codproTecho;
+    limpio.codproTecho = v === null || v === '' ? null : idPositivo(typeof v === 'string' ? Number(v) : v, 'codproTecho');
+  }
+  if (Object.prototype.hasOwnProperty.call(datos, 'colorTecho')) {
+    limpio.colorTecho = texto(datos.colorTecho, 'colorTecho', 60);
   }
   if (Object.prototype.hasOwnProperty.call(datos, 'adicionalTechoAcordado')) {
     limpio.adicionalTechoAcordado = validarAdicionalTecho(datos.adicionalTechoAcordado, 'adicionalTechoAcordado');
