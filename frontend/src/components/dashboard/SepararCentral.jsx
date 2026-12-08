@@ -15,6 +15,7 @@
 // «Por definir», «Sin techo» u otro tipo; la diferencia queda como adecuación pendiente y la moto no cambia.
 // Los errores se muestran mientras se escribe.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { proveedoresTechoApi } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import * as H from "../../lib/hu017";
 import { pesoLegible } from "../../lib/archivos";
@@ -621,21 +622,45 @@ export function SeparacionActivaCard({ unidad, puedeTecho = true, onCambio, onVe
 // En una venta («venta» con su precio base y lo recibido) se registra además el adicional acordado del techo y se ve
 // cómo quedan el total y el saldo: el servidor los recalcula en la misma venta, sin volver a sumar pagos ni adelanto.
 const montoTextoTecho = (n) => String(Math.round(Number(n) * 100) / 100).replace(".", ",");
+const VALOR_OTRO_COLOR_TECHO = "__otro__";
 export function ElegirTechoModal({ unidad, comprador, guardar, onClose, onGuardado, que = "separación", venta = null }) {
   const toast = useToast();
-  const [tipos, setTipos] = useState(null); const [errCarga, setErrCarga] = useState(null);
-  const [decision, setDecision] = useState(""); const [codtteCon, setCodtteCon] = useState("");
+  const [tipos, setTipos] = useState(null);
+  const [proveedores, setProveedores] = useState([]);
+  const [errCarga, setErrCarga] = useState(null);
+  const [decision, setDecision] = useState(S.CON_TECHO);
+  const [codtteCon, setCodtteCon] = useState("");
+  const [codproTecho, setCodproTecho] = useState(unidad?.codpro ? String(unidad.codpro) : "");
+  const [colorTechoSel, setColorTechoSel] = useState(() => {
+    const c = String(unidad?.colorTecho || "").trim();
+    if (!c) return "";
+    return V.COLORES_TECHO_OPCIONES.find((o) => o.toLowerCase() === c.toLowerCase()) || VALOR_OTRO_COLOR_TECHO;
+  });
+  const [colorTechoOtro, setColorTechoOtro] = useState(() => {
+    const c = String(unidad?.colorTecho || "").trim();
+    if (!c) return "";
+    return V.COLORES_TECHO_OPCIONES.some((o) => o.toLowerCase() === c.toLowerCase()) ? "" : c;
+  });
   const [adicional, setAdicional] = useState("");
   const [error, setError] = useState(""); const [guardando, setGuardando] = useState(false); const [intentado, setIntentado] = useState(false);
   const esVenta = que === "venta" && venta;
   const elegirTipo = (lista, codtte) => { setCodtteCon(codtte); const t = lista.find((x) => x.codtte === codtte); setAdicional(S.adicionalDe(t) !== null ? montoTextoTecho(S.adicionalDe(t)) : ""); };
   const cargar = useCallback(() => {
     setErrCarga(null);
-    S.formularioSeparacionApi().then((f) => {
+    Promise.all([
+      S.formularioSeparacionApi(),
+      proveedoresTechoApi().then((r) => r?.data || []).catch(() => []),
+    ]).then(([f, provs]) => {
       const lista = f.tiposTecho || [];
       setTipos(lista);
+      setProveedores(Array.isArray(provs) ? provs : []);
       const fijo = S.techoDeLaMoto(unidad, lista);
-      if (fijo && S.tiposConTecho(lista).some((t) => t.codtte === fijo.codtte)) { setDecision(S.CON_TECHO); elegirTipo(lista, fijo.codtte); }
+      if (fijo && S.tiposConTecho(lista).some((t) => t.codtte === fijo.codtte)) {
+        setDecision(S.CON_TECHO);
+        elegirTipo(lista, fijo.codtte);
+      } else {
+        setDecision(S.CON_TECHO);
+      }
     }).catch(setErrCarga);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { cargar(); }, [cargar]);
@@ -646,6 +671,11 @@ export function ElegirTechoModal({ unidad, comprador, guardar, onClose, onGuarda
   // PO 15/11 (HU-006, escenario 18) y contrato de Michelle (HU-005): el techo instalado no restringe la elección
   const tiposOfrecidos = tiposCon;
   const elegido = S.tipoDeDecision(tipos || [], decision, codtteCon);
+  const requiereMarca = esVenta && decision === S.CON_TECHO && Boolean(elegido) && proveedores.length > 0
+    && Boolean(elegido?.requiereProveedor ?? elegido?.reqprotte ?? !/^lona$/i.test(elegido?.nombre || ""));
+  const colorTechoFinal = decision === S.CON_TECHO
+    ? (colorTechoSel === VALOR_OTRO_COLOR_TECHO ? S.limpio(colorTechoOtro) : colorTechoSel)
+    : "";
   const diferencia = S.adecuacionPendiente(S.techoConfiguradoDe(unidad, tipos || []), decision, elegido);
   const referencial = S.adicionalDe(elegido);
   // Cuentas de la venta con la decisión elegida
@@ -658,7 +688,12 @@ export function ElegirTechoModal({ unidad, comprador, guardar, onClose, onGuarda
   const total = antes !== null ? Math.round((antes - descuento) * 100) / 100 : null;
   const saldo = total !== null ? Math.round((total - recibido) * 100) / 100 : null;
   const eAdicional = esVenta && decision === S.CON_TECHO ? V.errorAdicional(adicional, referencial) : "";
-  const falta = !decision ? "Elige qué decidió el comprador." : decision === S.CON_TECHO && !elegido ? "Elige el tipo de techo."
+  const eColor = esVenta && decision === S.CON_TECHO && colorTechoSel === VALOR_OTRO_COLOR_TECHO && !colorTechoFinal
+    ? "Escribe el color de techo o elige uno de la lista." : "";
+  const falta = !decision ? "Elige qué decidió el comprador."
+    : decision === S.CON_TECHO && !elegido ? "Elige el tipo de techo."
+    : requiereMarca && !codproTecho ? "Elige la marca de techo."
+    : eColor ? eColor
     : eAdicional ? eAdicional
     : esVenta && total !== null && total < 0 ? "El descuento de la venta supera el nuevo importe: revisa el adicional acordado."
     : esVenta && saldo !== null && saldo < 0 ? `Lo recibido (${S.soles(recibido)}) supera el nuevo total: revisa el adicional acordado.` : "";
@@ -667,7 +702,13 @@ export function ElegirTechoModal({ unidad, comprador, guardar, onClose, onGuarda
     setIntentado(true);
     if (falta || guardando) return;
     setGuardando(true); setError("");
-    try { await guardar(decision, elegido, decision === S.CON_TECHO ? S.montoParaEnviar(adicional) : undefined); toast("Techo guardado"); onGuardado(); }
+    try {
+      const extras = esVenta && decision === S.CON_TECHO
+        ? { ...(codproTecho ? { codproTecho } : {}), ...(colorTechoFinal ? { colorTecho: colorTechoFinal } : {}) }
+        : undefined;
+      await guardar(decision, elegido, decision === S.CON_TECHO ? S.montoParaEnviar(adicional) : undefined, extras);
+      toast("Techo guardado"); onGuardado();
+    }
     catch (e) { setError(S.faltaInstalar(e) ? S.FALTA_INSTALAR : sinRespuesta(e) ? "No se pudo confirmar si el techo se guardó porque falló la conexión. Vuelve a pulsar «Guardar techo»: no se duplica nada." : V.esRechazoTechoServidor(e) ? V.textoErrorTecho(e, { instalado: instaladoMoto, despues: true }) : `No se pudo guardar el techo: ${mensajeError(e)}`); }
     finally { setGuardando(false); }
   }
@@ -686,20 +727,56 @@ export function ElegirTechoModal({ unidad, comprador, guardar, onClose, onGuarda
             <fieldset>
               <legend className="field-label">¿Qué decidió el comprador?</legend>
               <div className="grid gap-2 sm:grid-cols-2" data-techo-opciones>
+                {tiposOfrecidos.length > 0 && <Opcion nombre="ficha-techo" valor={S.CON_TECHO} actual={decision} titulo="Con techo" texto={instaladoMoto ? `Conserva «${instaladoMoto.nombre}» o elige otro: se cobra solo el techo final.` : esVenta ? "Elige tipo, marca, color y precio acordado." : "Su instalación se programa desde la ficha de la moto."} onElegir={(v) => { setDecision(v); if (instaladoMoto && !codtteCon) elegirTipo(tipos, instaladoMoto.codtte); setError(""); }} />}
                 {tipoSin && <Opcion nombre="ficha-techo" valor={S.SIN_TECHO} actual={decision} titulo="Sin techo" texto={instaladoMoto ? `La quiere sin techo: retirar «${instaladoMoto.nombre}» queda pendiente. No suma al precio.` : "Eligió la moto sin techo. No suma al precio."} onElegir={(v) => { setDecision(v); setError(""); }} />}
-                {tiposOfrecidos.length > 0 && <Opcion nombre="ficha-techo" valor={S.CON_TECHO} actual={decision} titulo="Con techo" texto={instaladoMoto ? `Conserva «${instaladoMoto.nombre}» o elige otro: se cobra solo el techo final.` : esVenta ? "Su adicional se suma al total de la venta." : "Su instalación se programa desde la ficha de la moto."} onElegir={(v) => { setDecision(v); if (instaladoMoto && !codtteCon) elegirTipo(tipos, instaladoMoto.codtte); setError(""); }} />}
               </div>
             </fieldset>
             {decision === S.CON_TECHO && (
-              <Campo etiqueta="Tipo de techo" error={intentado && !elegido ? "Elige el tipo de techo." : undefined}>
-                <select id="ficha-tipo-techo" className="field-input" value={codtteCon} onChange={(e) => { elegirTipo(tipos, e.target.value); setError(""); }}>
-                  <option value="">Elige el tipo de techo</option>
-                  {tiposOfrecidos.map((t) => <option key={t.codtte} value={t.codtte}>{S.etiquetaTipoTecho(t)}{instaladoMoto?.codtte === t.codtte ? " · instalado en esta moto" : ""}</option>)}
-                </select>
-              </Campo>
+              <div className="space-y-3">
+                <Campo etiqueta="Tipo de techo *" error={intentado && !elegido ? "Elige el tipo de techo." : undefined}>
+                  <select id="ficha-tipo-techo" className="field-input" value={codtteCon} onChange={(e) => { elegirTipo(tipos, e.target.value); setError(""); }}>
+                    <option value="">Elige el tipo de techo</option>
+                    {tiposOfrecidos.map((t) => <option key={t.codtte} value={t.codtte}>{S.etiquetaTipoTecho(t)}{instaladoMoto?.codtte === t.codtte ? " · instalado en esta moto" : ""}</option>)}
+                  </select>
+                </Campo>
+
+                {esVenta && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Campo etiqueta={`Marca de techo ${requiereMarca ? "*" : "(opcional)"}`} error={intentado && requiereMarca && !codproTecho ? "Elige la marca de techo." : undefined}>
+                      <select id="ficha-marca-techo" className="field-input" value={codproTecho} onChange={(e) => { setCodproTecho(e.target.value); setError(""); }}>
+                        <option value="">{requiereMarca ? "Elige la marca de techo" : "Sin especificar"}</option>
+                        {proveedores.map((pr) => <option key={pr.codpro} value={pr.codpro}>{pr.nompro}</option>)}
+                      </select>
+                    </Campo>
+                    <Campo etiqueta="Color de techo" error={intentado && eColor ? eColor : undefined}>
+                      <select
+                        id="ficha-color-techo"
+                        className="field-input"
+                        value={colorTechoSel}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setColorTechoSel(val);
+                          if (val !== VALOR_OTRO_COLOR_TECHO) setColorTechoOtro("");
+                          setError("");
+                        }}
+                      >
+                        <option value="">Por definir / sin especificar</option>
+                        {V.COLORES_TECHO_OPCIONES.map((c) => <option key={c} value={c}>{c}</option>)}
+                        <option value={VALOR_OTRO_COLOR_TECHO}>Otro color…</option>
+                      </select>
+                    </Campo>
+                  </div>
+                )}
+
+                {esVenta && colorTechoSel === VALOR_OTRO_COLOR_TECHO && (
+                  <Campo etiqueta="Especifica el color de techo *" error={intentado && eColor ? eColor : undefined}>
+                    <input id="ficha-color-techo-otro" className="field-input" maxLength={60} placeholder="Ej. Azul eléctrico / Blanco" value={colorTechoOtro} onChange={(e) => { setColorTechoOtro(e.target.value); setError(""); }} />
+                  </Campo>
+                )}
+              </div>
             )}
             {esVenta && decision === S.CON_TECHO && elegido && (
-              <Campo etiqueta="Adicional del techo (S/)" error={intentado || adicional ? eAdicional || undefined : undefined} ayuda={V.ayudaAdicional(referencial)}>
+              <Campo etiqueta="Precio del techo (S/) *" error={intentado || adicional ? eAdicional || undefined : undefined} ayuda={V.ayudaAdicional(referencial)}>
                 <input id="ficha-adicional-techo" className="field-input cifra" inputMode="decimal" autoComplete="off" value={adicional} onChange={(e) => { setAdicional(S.filtrarMonto(e.target.value, V.MAX_ENTEROS_ADICIONAL, adicional)); setError(""); }} />
               </Campo>
             )}
