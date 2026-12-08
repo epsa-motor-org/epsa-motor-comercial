@@ -179,7 +179,7 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
   const [compradoresLista, setCompradoresLista] = useState(null);
   // HU-017 · Datos del interesado elegido (Seguimiento), lo que se precargó de él y la confirmación de un cambio de opción
   const [detalleLead, setDetalleLead] = useState(null);
-  const [precarga, setPrecarga] = useState({ modalidad: "", sede: "" });
+  const [precarga, setPrecarga] = useState({ modalidad: "", sede: "", techo: "" });
   const [cambioPref, setCambioPref] = useState({ confirmado: false, motivo: "" });
   const [sinPagosOk, setSinPagosOk] = useState(false);
 
@@ -438,18 +438,29 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
       .catch(() => { if (vivo) setDetalleLead(basico); });
     return () => { vivo = false; };
   }, [codleaElegido]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Precarga una vez por interesado, sin pisar lo que el vendedor ya eligió: sede y modalidad pedida en la web
+  // Precarga una vez por interesado, sin pisar lo que el vendedor ya eligió: sede, modalidad y techo pedidos en la web.
+  // El techo solo se propone si la moto no tiene uno instalado y no viene de una separación (que trae su propia decisión).
   const precargadoDe = useRef("");
   useEffect(() => {
-    if (!detalleLead?.estlea || !sedes || precargadoDe.current === String(detalleLead.codlea)) return;
+    if (!detalleLead?.estlea || !sedes || !form || precargadoDe.current === String(detalleLead.codlea)) return;
     precargadoDe.current = String(detalleLead.codlea);
     const modalidad = H.modalidadDeConsulta(detalleLead.obslea);
     const sede = detalleLead.nomsed ? sedes.find((x) => H.mismoTexto(x.nombre, detalleLead.nomsed)) : null;
     const ponerMod = Boolean(modalidad) && !tocados.modalidad;
     const ponerSede = Boolean(sede) && !tocados.sedeAtencion;
     setV((x) => ({ ...x, ...(ponerMod ? { modalidad } : {}), ...(ponerSede ? { sedeAtencion: sede.codsed } : {}) }));
-    setPrecarga({ modalidad: ponerMod ? modalidad : "", sede: ponerSede ? sede.nombre : "" });
-  }, [detalleLead, sedes]); // eslint-disable-line react-hooks/exhaustive-deps
+    const pedido = !conversion && !instalado && !tocados.techo && !tocados.decisionTecho ? H.techoDeConsulta(detalleLead.obslea) : null;
+    let techo = "";
+    if (pedido?.decision === "sin" && tipoSin) { setDecision(S.SIN_TECHO); techo = "Sin techo"; }
+    else if (pedido?.decision === "por-definir") { setDecision(S.POR_DEFINIR); techo = "Techo por definir"; }
+    else if (pedido?.decision === "con") {
+      const t = tiposCon.find((x) => H.mismoTexto(x.nombre, pedido.nombre));
+      setDecision(S.CON_TECHO);
+      if (t) elegirTipo(t.codtte);
+      techo = t ? `Techo ${t.nombre}` : `Techo ${pedido.nombre} (elige el tipo)`;
+    }
+    setPrecarga({ modalidad: ponerMod ? modalidad : "", sede: ponerSede ? sede.nombre : "", techo });
+  }, [detalleLead, sedes, form]); // eslint-disable-line react-hooks/exhaustive-deps
   // La moto puede no ser la que pidió: el cliente puede cambiar, con confirmación y motivo (escenario 5)
   const diferencias = codleaElegido ? H.diferenciasPreferencia(detalleLead || { codmod: compradorElegido?.codmod, nommod: compradorElegido?.modeloInteres }, unidad) : [];
   const textoCambio = diferencias.length ? `Cambio de preferencia del interesado: ${diferencias.map((d) => `pidió ${d.campo} ${d.pidio}, compra ${d.moto}`).join("; ")}. Motivo: ${S.limpio(cambioPref.motivo)}.` : "";
@@ -1227,6 +1238,7 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
                               </button>
                             )}
                           </div>
+                          {precarga.techo && !tocados.decisionTecho && !tocados.techo && <p className="text-[11.5px] text-slate-500" data-techo-propuesto={precarga.techo}>Propuesto por la consulta del interesado: {precarga.techo}. Confírmalo con el cliente.</p>}
                           <div className="grid grid-cols-3 gap-1.5" data-techo-opciones>
                             {[
                               [S.CON_TECHO, "Con techo"],
@@ -1238,6 +1250,7 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
                                 type="button"
                                 onClick={() => {
                                   setDecision(val);
+                                  tocar("decisionTecho");
                                   if (val === S.CON_TECHO && instalado && !codtteCon) elegirTipo(instalado.codtte);
                                   setErr((p) => ({ ...p, techo: undefined, marcaTecho: undefined, colorTecho: undefined, adicional: undefined }));
                                 }}

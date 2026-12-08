@@ -94,3 +94,16 @@ test('HU017 frontend: el efectivo acumulado admite S/ 2,000.00 y rechaza S/ 2,00
   assert.match(H.textoTope(2500, { previo: 1500 }), /2,000\.00.*transferencia o depósito/);
   assert.equal(H.esErrorEfectivo({ status: 422, message: 'El efectivo acumulado de la operación no puede superar S/ 2,000.00' }), true);
 });
+
+test('HU017 frontend: el techo pedido en la consulta web se propone sin inventarlo', () => {
+  // Formato que guarda HU-011 en la misma línea que la forma de pago
+  assert.deepEqual(H.techoDeConsulta('Cotización: PRUEBA QA\nTecho Lona (+S/ 200) · Pago al contado · Total referencial S/ 18,535'), { decision: 'con', nombre: 'Lona' });
+  assert.deepEqual(H.techoDeConsulta('Sin techo · Financiamiento · Precio por confirmar'), { decision: 'sin', nombre: '' });
+  assert.deepEqual(H.techoDeConsulta('Techo por definir · Financiamiento · Total referencial S/ 18,335'), { decision: 'por-definir', nombre: '' });
+  assert.deepEqual(H.techoDeConsulta('Techo Deportivo reforzado (+S/ 1,250.50) · Financiamiento'), { decision: 'con', nombre: 'Deportivo reforzado' });
+  // Sin dato o texto libre que solo menciona techos: no se propone nada
+  assert.equal(H.techoDeConsulta(''), null);
+  assert.equal(H.techoDeConsulta(null), null);
+  assert.equal(H.techoDeConsulta('PRUEBA QA pidió fotos del techo'), null);
+  assert.equal(H.techoDeConsulta('Quiere techo deportivo, lo confirma luego'), null);
+});

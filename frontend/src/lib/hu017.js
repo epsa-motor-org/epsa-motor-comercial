@@ -54,6 +54,16 @@ export function modalidadDeConsulta(obs) {
 }
 
 const sinTildes = (t) => limpio(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Techo que eligió en la consulta web (HU-011 guarda «Sin techo», «Techo por definir» o «Techo <tipo> (+S/ …)» en la
+// misma línea que la forma de pago). Devuelve { decision: "sin" | "por-definir" | "con", nombre } o null si no lo dijo.
+export function techoDeConsulta(obs) {
+  const partes = String(obs || "").split(/\s·\s|\n/).map(limpio);
+  if (partes.some((p) => /^sin techo$/i.test(p))) return { decision: "sin", nombre: "" };
+  if (partes.some((p) => /^techo por definir$/i.test(p))) return { decision: "por-definir", nombre: "" };
+  const con = partes.find((p) => /^techo\s+.+\(\+\s*S\/\s*[\d.,]+\)$/i.test(p));
+  if (con) return { decision: "con", nombre: limpio(con.replace(/^techo\s+/i, "").replace(/\s*\(\+\s*S\/.*$/, "")) };
+  return null;
+}
 export const mismoTexto = (a, b) => Boolean(limpio(a)) && sinTildes(a) === sinTildes(b);
 
 // Diferencias entre lo que pidió el interesado y la moto elegida (no bloquean: el cliente puede cambiar)
