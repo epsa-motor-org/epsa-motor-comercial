@@ -186,7 +186,14 @@ jobs:
             echo "ERROR: API no respondio HTTP 200 en ${LIVE_URL}/api/modelos (ultimo: ${code})" >&2
             exit 1
           fi
-          auth_code=$(curl -sS -o /dev/null -w '%{http_code}' "${LIVE_URL}/api/leads/reparto/ausencia" || echo "000")
+          auth_code="000"
+          for i in $(seq 1 10); do
+            auth_code=$(curl -sS -o /dev/null -w '%{http_code}' "${LIVE_URL}/api/leads/reparto/ausencia" || echo "000")
+            if [ "$auth_code" = "401" ]; then
+              break
+            fi
+            sleep 2
+          done
           echo "API /api/modelos=200 | /api/leads/reparto/ausencia=${auth_code}"
           if [ "$auth_code" != "401" ]; then
             echo "ERROR: Ruta protegida /api/leads/reparto/ausencia no devolvio 401 (${auth_code})" >&2
@@ -205,5 +212,5 @@ jobs:
           LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
-          curl -fsS -o /dev/null -w "WEB=%{http_code}\n" "$LIVE_URL"
-          curl -fsS -o /dev/null -w "API_MODELOS=%{http_code}\n" "${LIVE_URL}/api/modelos"
+          curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null -w "WEB=%{http_code}\n" "$LIVE_URL"
+          curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null -w "API_MODELOS=%{http_code}\n" "${LIVE_URL}/api/modelos"
