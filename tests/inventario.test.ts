@@ -72,9 +72,12 @@ test('HU-001 API: los tres roles permitidos reciben la consulta central autentic
     assert.equal(respuesta.status, 200);
     assert.deepEqual(respuesta.body, { ok: true, data: inventario });
   }
-  assert.equal(llamadas.length, 3);
-  assert.ok(llamadas.every(llamada => llamada.nombre === 'hu001_consultar_inventario'));
-  assert.ok(llamadas.every(llamada => JSON.stringify(llamada.parametros) === JSON.stringify({
+  const consultasPrincipales = llamadas.filter(llamada => llamada.nombre === 'hu001_consultar_inventario');
+  const consultasExtras = llamadas.filter(llamada => llamada.nombre === 'ux_inventario_extras');
+  assert.equal(consultasPrincipales.length, 3);
+  assert.equal(consultasExtras.length, 3);
+  assert.ok(consultasExtras.every(llamada => llamada.parametros === undefined));
+  assert.ok(consultasPrincipales.every(llamada => JSON.stringify(llamada.parametros) === JSON.stringify({
     p_codubi: null, p_codmod: null, p_estado: null, p_color: null,
     p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0
   })));
@@ -99,7 +102,19 @@ test('HU-001 API: todos los filtros se combinan y mapean a la RPC', async () => 
 test('HU-001 API: permite filtrar por cada campo admitido', async () => entorno(async (request, llamadas) => {
   for (const filtro of ['codubi=2', 'codmod=4', 'estado=Disponible', 'color=Azul', 'codtte=5', 'codepr=6'])
     assert.equal((await request(`/api/inventario?${filtro}`)).status, 200);
-  assert.equal(llamadas.length, 6);
+  const consultasPrincipales = llamadas.filter(llamada => llamada.nombre === 'hu001_consultar_inventario');
+  const consultasExtras = llamadas.filter(llamada => llamada.nombre === 'ux_inventario_extras');
+  assert.equal(consultasPrincipales.length, 6);
+  assert.equal(consultasExtras.length, 6);
+  assert.ok(consultasExtras.every(llamada => llamada.parametros === undefined));
+  assert.deepEqual(consultasPrincipales.map(llamada => llamada.parametros), [
+    { p_codubi: '2', p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: '4', p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: 'Disponible', p_color: null, p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: 'Azul', p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: '5', p_codepr: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: '6', p_limite: 50, p_offset: 0 }
+  ]);
 }));
 
 test('HU-001 API: una consulta válida sin coincidencias devuelve lista vacía', async () => entorno(async request => {

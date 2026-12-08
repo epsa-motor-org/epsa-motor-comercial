@@ -31,6 +31,10 @@ const migracionHu026 = readFileSync('supabase/migrations/202610030001_hu026_ubic
 const migracionHu034 = readFileSync('supabase/migrations/202610040001_hu034_compra_pendiente.sql', 'utf8');
 const migracionHu002 = readFileSync('supabase/migrations/202610060001_hu002_identificacion_unidades.sql', 'utf8');
 const migracionHu007 = readFileSync('supabase/migrations/202610070001_hu007_permisos_rol.sql', 'utf8');
+const migracionHu004 = readFileSync('supabase/migrations/202610080001_hu004_configuracion_techo.sql', 'utf8');
+const migracionUxInventarioColorPrecio = readFileSync('supabase/migrations/202612050001_ux_inventario_color_techo_precio.sql', 'utf8');
+const migracionUxVendedorStock = readFileSync('supabase/migrations/202612050002_ux_vendedor_stock_epsa_techo.sql', 'utf8');
+const sqlFotosUnidad = readFileSync('docs/supabase-fotos-unidad.sql', 'utf8');
 
 async function preparar(db: PGlite, completo: boolean) {
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth;
@@ -59,9 +63,17 @@ async function preparar(db: PGlite, completo: boolean) {
     INSERT INTO tipomotocar(nomtmo) VALUES ('QA');
     INSERT INTO modelo(codtmo,nommod,desmod,carmod) VALUES (1,'Modelo QA','Descripción','Características');`);
   if (completo) {
+    await db.exec(migracionHu004);
+    await db.exec(`CREATE SCHEMA storage;
+      CREATE TABLE storage.buckets(id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      CREATE TABLE storage.objects(bucket_id text);
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;`);
+    await db.exec(sqlFotosUnidad);
     await db.exec(`GRANT ALL ON public.movimientoubicacion TO anon, authenticated;
       GRANT USAGE, SELECT ON SEQUENCE public.movimientoubicacion_codmub_seq TO anon, authenticated;`);
     await db.exec(migracionHu003);
+    await db.exec(migracionUxInventarioColorPrecio);
+    await db.exec(migracionUxVendedorStock);
   }
 }
 
@@ -122,11 +134,12 @@ test('HU-003 PostgreSQL: ciclo de movimientos, permisos, historial e integridad 
     const loc = await ubicaciones();
     const unidadGerente = await crearUnidad('GERENTE', loc.ancon);
     const unidadAdmin = await crearUnidad('ADMIN', loc.ancon);
+    const unidadVendedor = await crearUnidad('VENDEDOR', loc.ancon);
     const unidadSinUbicacion = await crearUnidad('SIN-UBICACION', null);
     const unidadDesfasada = await crearUnidad('DESFASADA', loc.ancon);
     const unidadOperativa = await crearUnidad('OPERATIVA', loc.ancon);
     await administrativo(() => db.query(
-      "UPDATE public.unidad SET estcomuni='Disponible' WHERE coduni=ANY($1::bigint[])", [[unidadGerente, unidadAdmin]]));
+      "UPDATE public.unidad SET estcomuni='Disponible' WHERE coduni=ANY($1::bigint[])", [[unidadGerente, unidadAdmin, unidadVendedor]]));
     let movimientoGerente = '';
     let movimientoAdmin = '';
     await login(1);
@@ -153,10 +166,18 @@ test('HU-003 PostgreSQL: ciclo de movimientos, permisos, historial e integridad 
       assert.equal(await escalarAdmin<string>('SELECT codubi::text r FROM public.unidad WHERE coduni=$1', [unidadAdmin]), loc.ancon);
     });
 
-    await t.test('Vendedor no puede iniciar movimiento desde RPC', async () => {
+    await t.test('Vendedor puede iniciar y recibir un movimiento mediante RPC', async () => {
       await login(3);
-      await assert.rejects(escalar('SELECT public.hu003_iniciar_movimiento($1,$2,$3,NULL) r',
-        [unidadSinUbicacion, loc.ancon, loc.fivesa]), error('42501'));
+      const salida = await escalar<Movimiento>('SELECT public.hu003_iniciar_movimiento($1,$2,$3,$4) r',
+        [unidadVendedor, loc.ancon, loc.fivesa, 'Traslado por vendedor']);
+      assert.equal(salida.estado, 'En transito');
+      assert.equal(salida.autorSalida?.nombre, 'Vendedor QA');
+      assert.equal(salida.observacion, 'Traslado por vendedor');
+      const recepcion = await escalar<Movimiento>('SELECT public.hu003_confirmar_recepcion($1,$2) r',
+        [unidadVendedor, salida.codmub]);
+      assert.equal(recepcion.estado, 'Finalizado');
+      assert.equal(recepcion.autorRecepcion?.nombre, 'Vendedor QA');
+      assert.equal(await escalarAdmin<string>('SELECT codubi::text r FROM public.unidad WHERE coduni=$1', [unidadVendedor]), loc.fivesa);
       await login(1);
     });
 
@@ -185,13 +206,6 @@ test('HU-003 PostgreSQL: ciclo de movimientos, permisos, historial e integridad 
     await t.test('HU-026 sigue bloqueando origen y destino mientras el movimiento está activo', async () => {
       await assert.rejects(administrativo(() => db.exec(`UPDATE ubicacion SET estubi=false WHERE codubi=${Number(loc.ancon)}`)), error('PT409'));
       await assert.rejects(administrativo(() => db.exec(`UPDATE ubicacion SET estubi=false WHERE codubi=${Number(loc.fivesa)}`)), error('PT409'));
-    });
-
-    await t.test('Vendedor no puede confirmar recepción desde RPC', async () => {
-      await login(3);
-      await assert.rejects(escalar('SELECT public.hu003_confirmar_recepcion($1,$2) r',
-        [unidadAdmin, movimientoAdmin]), error('42501'));
-      await login(1);
     });
 
     await t.test('recepción válida finaliza, cambia codubi y guarda autor/fecha/hora sin alterar estados comerciales', async () => {
@@ -254,6 +268,16 @@ test('HU-003 PostgreSQL: ciclo de movimientos, permisos, historial e integridad 
       assert.equal(activa.movimientoActivo?.estado, 'En transito');
       assert.equal(activa.movimientoActivo?.destino.codubi, loc.comas);
       assert.equal(activa.movimientos[0].fechaRecepcion, null);
+    });
+
+    await t.test('Vendedor puede recibir un traslado iniciado por Administradora', async () => {
+      await login(3);
+      const recepcion = await escalar<Movimiento>('SELECT public.hu003_confirmar_recepcion($1,$2) r',
+        [unidadAdmin, movimientoAdmin]);
+      assert.equal(recepcion.estado, 'Finalizado');
+      assert.equal(recepcion.autorRecepcion?.nombre, 'Vendedor QA');
+      assert.equal(await escalarAdmin<string>('SELECT codubi::text r FROM public.unidad WHERE coduni=$1', [unidadAdmin]), loc.comas);
+      await login(1);
     });
 
     await t.test('Vendedor consulta; unidad inexistente se traduce a PT404', async () => {

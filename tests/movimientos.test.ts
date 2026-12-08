@@ -74,16 +74,25 @@ test('HU-003 API: gerente y administradora inician un movimiento con solo los ca
   ]);
 }));
 
-test('HU-003 API: Vendedor no inicia ni recibe; los tres roles consultan el historial', async () => entorno(async (request, llamadas) => {
-  assert.equal((await request('POST', '/api/unidades/20/movimientos', { codubiori: '4', codubides: '5' }, 'vendedor')).status, 403);
-  assert.equal((await request('PATCH', '/api/unidades/20/movimientos/12/recepcion', undefined, 'vendedor')).status, 403);
-  assert.equal(llamadas.length, 0);
+test('HU-003 API: los tres roles inician y reciben; los tres roles consultan el historial', async () => entorno(async (request, llamadas) => {
+  const body = { codubiori: '4', codubides: '5', obsmub: 'Traslado del vendedor' };
+  const inicio = await request('POST', '/api/unidades/20/movimientos', body, 'vendedor');
+  assert.equal(inicio.status, 201);
+  assert.deepEqual(inicio.body.data, movimiento);
+  const recepcion = await request('PATCH', '/api/unidades/20/movimientos/12/recepcion', undefined, 'vendedor');
+  assert.equal(recepcion.status, 200);
+  assert.deepEqual(recepcion.body.data, movimiento);
+  assert.deepEqual(llamadas.map(llamada => [llamada.nombre, llamada.parametros, llamada.token]), [
+    ['hu003_iniciar_movimiento', { p_coduni: '20', p_codubiori: '4', p_codubides: '5', p_obsmub: 'Traslado del vendedor' }, 'vendedor'],
+    ['hu003_confirmar_recepcion', { p_coduni: '20', p_codmub: '12' }, 'vendedor']
+  ]);
   for (const token of ['gerente', 'administradora', 'vendedor']) {
     const respuesta = await request('GET', '/api/unidades/20/movimientos', undefined, token);
     assert.equal(respuesta.status, 200);
     assert.deepEqual(respuesta.body.data, estado);
   }
-  assert.ok(llamadas.every(llamada => llamada.nombre === 'hu003_consultar_movimientos'));
+  assert.deepEqual(llamadas.slice(2).map(llamada => [llamada.nombre, llamada.parametros, llamada.token]),
+    ['gerente', 'administradora', 'vendedor'].map(token => ['hu003_consultar_movimientos', { p_coduni: '20' }, token]));
 }));
 
 test('HU-003 API: autenticación rechaza ausencia de token, sesión vencida y cuenta sin rol activo', async () => entorno(async request => {

@@ -65,23 +65,29 @@ test('HU-004: gerente, administradora y vendedor consultan configuración y cat�
   hu004_obtener_configuracion_techo: { data: { coduni: '10', tipoTecho: null, proveedor: null, detalle: null }, error: null }
 }));
 
-test('HU-004: autenticación y vendedor no permiten PUT; mantiene usuario inactivo y sesión vencida', async () => entorno(async (request, llamadas) => {
+test('HU-004: autenticación rechaza sesión inactiva y Vendedor puede configurar techo', async () => entorno(async (request, llamadas) => {
   assert.equal((await request('GET', '/api/unidades/1/techo', undefined, '')).status, 401);
   assert.equal((await request('GET', '/api/unidades/1/techo', undefined, 'expired')).status, 401);
   assert.equal((await request('GET', '/api/unidades/1/techo', undefined, 'inactive')).status, 403);
-  assert.equal((await request('PUT', '/api/unidades/1/techo', { codtte: '1' }, 'vendedor')).status, 403);
-  assert.equal(llamadas.length, 0);
+  const respuesta = await request('PUT', '/api/unidades/10/techo', { codtte: '1' }, 'vendedor');
+  assert.equal(respuesta.status, 200);
+  assert.match(respuesta.body.message ?? '', /no indica instalación física/);
+  assert.deepEqual(llamadas.map(llamada => [llamada.nombre, llamada.parametros]), [[
+    'hu004_actualizar_configuracion_techo',
+    { p_coduni: '10', p_codtte: '1', p_codpro: null, p_detalle: null }
+  ]]);
 }));
 
-test('HU-004: gerente y administradora actualizan solo con el contrato de techo normalizado', async () => entorno(async (request, llamadas) => {
-  for (const token of ['gerente', 'administradora']) {
+test('HU-004: los tres roles autorizados actualizan solo con el contrato de techo normalizado', async () => entorno(async (request, llamadas) => {
+  for (const token of ['gerente', 'administradora', 'vendedor']) {
     const respuesta = await request('PUT', '/api/unidades/10/techo', { codtte: '4', codpro: '2', detalle: '  Cámara   de retroceso  ' }, token);
     assert.equal(respuesta.status, 200);
     assert.match(respuesta.body.message ?? '', /no indica instalación física/);
   }
-  assert.deepEqual(llamadas.map(llamada => llamada.parametros), [
-    { p_coduni: '10', p_codtte: '4', p_codpro: '2', p_detalle: 'Cámara de retroceso' },
-    { p_coduni: '10', p_codtte: '4', p_codpro: '2', p_detalle: 'Cámara de retroceso' }
+  assert.deepEqual(llamadas.map(llamada => [llamada.parametros, llamada.token]), [
+    [{ p_coduni: '10', p_codtte: '4', p_codpro: '2', p_detalle: 'Cámara de retroceso' }, 'gerente'],
+    [{ p_coduni: '10', p_codtte: '4', p_codpro: '2', p_detalle: 'Cámara de retroceso' }, 'administradora'],
+    [{ p_coduni: '10', p_codtte: '4', p_codpro: '2', p_detalle: 'Cámara de retroceso' }, 'vendedor']
   ]);
 }, { hu004_actualizar_configuracion_techo: { data: { coduni: '10' }, error: null } }));
 

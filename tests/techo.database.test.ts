@@ -10,6 +10,17 @@ interface ErrorSQL { code: string }
 interface UnidadPreservada { codtte: string | null; codpro: string | null; codepr: string | null; codubi: string | null; estcomuni: string; codcom: string; codmod: string; nummotuni: string; chauni: string }
 const archivoMigracion = 'supabase/migrations/202610080001_hu004_configuracion_techo.sql';
 const migracion = readFileSync(archivoMigracion, 'utf8');
+const migracionHu033 = readFileSync('supabase/migrations/202610280003_hu033_preparacion_unidad.sql', 'utf8');
+const migracionesUXTecho = [
+  'supabase/migrations/202612050001_ux_inventario_color_techo_precio.sql',
+  'supabase/migrations/202612050002_ux_vendedor_stock_epsa_techo.sql',
+  'supabase/migrations/202612050003_ux_inventario_ficha_equipamiento_costos.sql',
+  'supabase/migrations/202612050004_ux_proveedores_fibraser_fibras_vilchez.sql'
+].map(ruta => readFileSync(ruta, 'utf8'));
+const migracionUxPermisosPreparacion = readFileSync(
+  'supabase/migrations/202612050008_ux_inventario_permisos_vendedor.sql', 'utf8'
+);
+const sqlFotosUnidad = readFileSync('docs/supabase-fotos-unidad.sql', 'utf8');
 
 test('HU-004 PostgreSQL: configuración, catálogos, permisos e idempotencia', async t => {
   const db = new PGlite();
@@ -46,6 +57,14 @@ test('HU-004 PostgreSQL: configuración, catálogos, permisos e idempotencia', a
       INSERT INTO ubicacion(nomubi,tipubi) VALUES ('QA','Sede');
       INSERT INTO estadopreparacion(nomepr) VALUES ('Preparación QA');`);
     await db.exec(migracion);
+    await db.exec(`CREATE SCHEMA storage;
+      CREATE TABLE storage.buckets(id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      CREATE TABLE storage.objects(bucket_id text);
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;`);
+    await db.exec(sqlFotosUnidad);
+    await db.exec(migracionHu033);
+    for (const migration of migracionesUXTecho) await db.exec(migration);
+    await db.exec(migracionUxPermisosPreparacion);
     const cantidadTipos = await escalar<number>("SELECT count(*)::int r FROM public.tipotecho WHERE nomtte IN ('Sin techo','Lona','Techo clásico de fibra','Techo de fibra deportiva')");
     const cantidadProveedores = await escalar<number>("SELECT count(*)::int r FROM public.proveedor WHERE nompro IN ('FIVESA','JAVICAR','FIBRAT')");
     assert.equal(cantidadTipos, 4);
@@ -56,6 +75,9 @@ test('HU-004 PostgreSQL: configuración, catálogos, permisos e idempotencia', a
     await db.exec("INSERT INTO public.proveedor(nompro) VALUES ('OTRO QA')");
     const proveedorNoPermitido = (await db.query<{ codpro: string }>("SELECT codpro::text FROM public.proveedor WHERE nompro='OTRO QA'")).rows[0].codpro;
     await db.exec(migracion);
+    await db.exec(migracionHu033);
+    for (const migration of migracionesUXTecho) await db.exec(migration);
+    await db.exec(migracionUxPermisosPreparacion);
     assert.equal(await escalar<number>("SELECT count(*)::int r FROM public.tipotecho WHERE nomtte='Sin techo'"), 1);
     assert.equal(await escalar<number>("SELECT count(*)::int r FROM public.proveedor WHERE nompro='FIVESA'"), 1);
     assert.equal(await escalar<boolean>("SELECT esttte r FROM public.tipotecho WHERE nomtte='Tipo inactivo QA'"), false);
@@ -80,7 +102,9 @@ test('HU-004 PostgreSQL: configuración, catálogos, permisos e idempotencia', a
         ]);
       assert.ok(tipos.every(tipo => typeof tipo.codtte === 'string'));
       const proveedores = await escalar<ProveedorTechoCatalogo[]>('SELECT public.hu004_listar_proveedores_techo() r');
-      assert.deepEqual(proveedores.map(proveedor => proveedor.nompro), ['FIBRAT', 'FIVESA', 'JAVICAR']);
+      assert.deepEqual(proveedores.map(proveedor => proveedor.nompro), [
+        'EPSA Motor', 'FIBRAT', 'FIVESA', 'Fibras Vilchez', 'Fibraser', 'JAVICAR'
+      ]);
       assert.ok(proveedores.every(proveedor => typeof proveedor.codpro === 'string'));
       assert.ok(!tipos.some(tipo => tipo.nomtte === 'Tipo inactivo QA'));
     });
@@ -149,9 +173,11 @@ test('HU-004 PostgreSQL: configuración, catálogos, permisos e idempotencia', a
       assert.equal(estado.proveedor?.nombre, 'FIBRAT');
     });
 
-    await t.test('Vendedor no actualiza y sin identidad se deniega en PostgreSQL', async () => {
+    await t.test('Vendedor puede actualizar en PostgreSQL; usuario sin identidad sigue denegado', async () => {
       await login(3);
-      await assert.rejects(actualizar(cod.tipo('Sin techo')), error('42501'));
+      assert.equal(await escalar<string>('SELECT public.hu026_rol_actual() r'), 'Vendedor');
+      const actualizada = await actualizar(cod.tipo('Sin techo'));
+      assert.equal(actualizada.tipoTecho?.nombre, 'Sin techo');
       await db.exec("RESET ROLE; SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','',false)");
       await assert.rejects(db.query('SELECT public.hu004_listar_tipos_techo()'), error('42501'));
       await db.exec('RESET ROLE; SET ROLE anon');
@@ -174,6 +200,7 @@ test('HU-004 PostgreSQL: configuración, catálogos, permisos e idempotencia', a
     await t.test('migración se reaplica sin duplicar catálogos y HU-026/HU-002/HU-007 siguen disponibles', async () => {
       await db.exec('RESET ROLE');
       await db.exec(migracion);
+      for (const migration of migracionesUXTecho) await db.exec(migration);
       assert.equal(await escalar<number>("SELECT count(*)::int r FROM public.tipotecho WHERE nomtte IN ('Sin techo','Lona','Techo clásico de fibra','Techo de fibra deportiva')"), 4);
       assert.equal(await escalar<number>("SELECT count(*)::int r FROM public.proveedor WHERE nompro IN ('FIVESA','JAVICAR','FIBRAT')"), 3);
       await login(1);
