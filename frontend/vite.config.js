@@ -42,6 +42,7 @@ export default defineConfig(({ mode }) => {
       __EPSA_API_URL__: JSON.stringify(direccion(API_EPSA, 'VITE_API_URL', 'API_URL')),
       __EPSA_SUPABASE_URL__: JSON.stringify(direccion(SUPABASE_EPSA, 'VITE_SUPABASE_URL', 'SUPABASE_URL')),
       __EPSA_SUPABASE_ANON_KEY__: JSON.stringify(clave),
+      __EPSA_SEO_INDEXABLE__: JSON.stringify(env.EPSA_SEO_INDEXABLE === '1' && !demo),
     },
   }
 })

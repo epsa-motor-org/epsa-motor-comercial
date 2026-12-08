@@ -143,7 +143,7 @@ export default function EncuentraTuUnidad() {
         <div className="max-w-2xl">
           <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-acento dark:text-red-300">Encuentra tu unidad ideal</p>
           <h1 id="titulo-descubrimiento" className="mt-1 font-display text-[2.6rem] font-bold uppercase leading-[0.92] tracking-tight text-marino sm:text-[3.5rem] dark:text-white">
-            ¿Cuál es el Torito ideal para ti?
+            Catálogo de mototaxis Bajaj Torito
           </h1>
           <p className="bajada mt-3">Responde 3 preguntas rápidas para recibir tus 2 mejores opciones, o explora abajo el catálogo oficial completo actualizado desde Torito Bajaj.</p>
         </div>

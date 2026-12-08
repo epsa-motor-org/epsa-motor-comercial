@@ -95,7 +95,7 @@ function ModeloDetalle({ id }) {
                       className="relative mx-auto h-[250px] w-full sm:h-[360px] lg:h-[420px]"
                       style={escalaUnidad !== 1 ? { transform: `scale(${escalaUnidad})`, transformOrigin: "center 89%" } : undefined}
                     >
-                      <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} className="h-full w-full object-contain object-bottom" />
+                      <ModeloImg modelo={m} color={color || (m.sinTinte ? undefined : colorSel)} priority className="h-full w-full object-contain object-bottom" />
                     </div>
                   )}
                 <span className="pointer-events-none absolute bottom-2.5 right-3.5 text-[10px] font-medium tracking-wide text-slate-400/80 dark:text-white/35">*Foto referencial</span>

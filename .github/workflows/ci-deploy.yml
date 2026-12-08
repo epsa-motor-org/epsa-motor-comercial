@@ -65,6 +65,8 @@ jobs:
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           API_URL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
+          EPSA_SEO_API_URL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
+          EPSA_SEO_INDEXABLE: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '0' }}
         run: npm run build
 
       - name: Guardar artefacto dist

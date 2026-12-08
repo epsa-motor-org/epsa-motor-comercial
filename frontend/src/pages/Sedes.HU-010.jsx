@@ -15,6 +15,7 @@ import { enlaceGoogleMaps, enlaceMapaEmbebido, formatoSoles } from "../data/mock
 import { useTechos } from "../servicios/techos";
 import { formatoTelefono, limpiarTelefono } from "../lib/validar";
 import { WHATSAPP_NUMERO } from "../lib/config";
+import { rutaSede } from "../seo/paginas";
 
 // ---------------------------------------------------------------------------------------------
 // Contenido fijo de la página
@@ -134,6 +135,9 @@ export default function Sedes() {
       {/* Localizador de sedes                                                                  */}
       {/* ------------------------------------------------------------------------------------- */}
       <section id="localizador" className="wrap scroll-mt-24 py-14 lg:py-16">
+        <nav aria-label="Detalles por sede" className="mb-5 flex flex-wrap gap-x-5 gap-y-2">
+          {sedes.filter((s) => s.direccion).map((s) => <Link key={s.id} to={rutaSede(s)} className="text-sm font-semibold underline underline-offset-4">Dirección y horario de {s.nombre}</Link>)}
+        </nav>
         {sedes.length === 0
           ? <p className="rounded-2xl border-2 border-dashed border-slate-300 py-12 text-center text-slate-500 dark:border-white/15">No hay sedes activas por el momento. Escríbenos por WhatsApp y te atendemos.</p>
           : <Localizador sedes={sedes} cotizar={cotizar} />}

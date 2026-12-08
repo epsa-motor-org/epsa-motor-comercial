@@ -14,6 +14,8 @@ import Modelos from "./pages/Modelos.HU-008";
 import ModeloDetalle from "./pages/ModeloDetalle.HU-009";
 import Nosotros from "./pages/Nosotros.HU-010";
 import Sedes from "./pages/Sedes.HU-010";
+import SedeDetalle from "./pages/SedeDetalle";
+import Seo from "./seo/Seo";
 import { NotFound, ErrorPorCodigo } from "./pages/Errores";
 
 // Panel: cada pantalla se descarga recién cuando se abre, así la web de clientes carga rápido.
@@ -98,6 +100,7 @@ function SitioPublico() {
               <Route path="/modelos/:id" element={<ModeloDetalle />} />
               <Route path="/nosotros" element={<Nosotros />} />
               <Route path="/sedes" element={<Sedes />} />
+              <Route path="/sedes/:id" element={<SedeDetalle />} />
               <Route path="/error/:codigo" element={<ErrorPorCodigo />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
@@ -124,6 +127,7 @@ export default function App() {
       <ToastProvider>
         <ConfirmProvider>
           <SubirArriba />
+          <Seo />
           <Routes>
             <Route path="/admin" element={<Diferida><DashboardLayout /></Diferida>}>
               <Route index element={<Diferida><Resumen /></Diferida>} />

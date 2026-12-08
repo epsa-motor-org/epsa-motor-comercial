@@ -24,12 +24,17 @@ for (const [destino, cors] of [[API_URL, true], [SUPABASE_URL, false], ["https:/
   } catch { /* dirección no válida: se omite */ }
 }
 
+const datosEstáticos = document.getElementById("epsa-catalogo-inicial");
+const catalogoInicial = !/^(\/admin|\/dashboard)(\/|$)/.test(location.pathname) && datosEstáticos
+  ? JSON.parse(datosEstáticos.textContent)
+  : undefined;
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Router {...(import.meta.env.VITE_ROUTER === "memory" ? { initialEntries: [import.meta.env.VITE_INICIO || "/"] } : {})}>
       <ThemeProvider>
         <AuthProvider>
-          <AppProvider>
+          <AppProvider catalogoInicial={catalogoInicial}>
             <FiltrosColor />
             <App />
           </AppProvider>

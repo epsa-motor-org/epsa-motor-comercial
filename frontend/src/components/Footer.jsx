@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { IconPin, IconPhone, IconMail, IconFacebook, IconInstagram, IconSubir } from "./Icons";
 import { useApp } from "../store/appStore.jsx";
 import { WHATSAPP_NUMERO } from "../lib/config";
+import { rutaSede } from "../seo/paginas";
 
 const REDES = [
   { nombre: "Facebook", href: "https://www.facebook.com/epsamotorperu/", Icono: IconFacebook },
@@ -49,7 +50,9 @@ export default function Footer() {
                 <li key={s.id} className="flex gap-2">
                   <IconPin className="mt-0.5 h-4 w-4 shrink-0 text-acento" />
                   <span>
-                    <span className="text-white/90">{s.nombre}</span>
+                    {s.direccion
+                      ? <Link to={rutaSede(s)} className="text-white/90 underline-offset-4 hover:underline">{s.nombre}</Link>
+                      : <span className="text-white/90">{s.nombre}</span>}
                     {s.direccion && <span className="block text-[12.5px] text-white/50">{s.direccion}</span>}
                   </span>
                 </li>
