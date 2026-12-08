@@ -29,10 +29,36 @@ export function subirEvidenciaVentaApi(coduni, archivo) {
 }
 // Venta registrada de la moto (null si no tiene)
 export const ventaDeUnidadApi = (coduni) => pedir(`/api/unidades/${coduni}/venta`).then((r) => r.data ?? null);
+// Colores estándar de techo (compartidos entre registro de venta, resolución de «Por definir» y edición pendiente)
+export const COLORES_TECHO_OPCIONES = [
+  "Blanco",
+  "Negro",
+  "Azul",
+  "Rojo",
+  "Amarillo",
+  "Gris",
+  "Verde",
+  "Rojo / Blanco",
+  "Azul / Blanco",
+  "Negro / Rojo",
+];
+
 // Decisión de techo que quedó «Por definir» en la venta (una decisión final no se cambia). Con techo lleva el
-// adicional acordado: el servidor recalcula total y saldo de la misma venta y rechaza pagos que superen el total.
-export const guardarTechoVentaApi = (codven, decision, tipo, adicional) =>
-  pedir(`/api/ventas/${codven}/techo`, { metodo: "PUT", cuerpo: { ...S.techoParaEnviar(decision, tipo), ...(decision === S.CON_TECHO ? { adicionalAcordado: adicional } : {}) } }).then((r) => r.data);
+// adicional acordado y, opcionalmente, marca (codproTecho) y color (colorTecho): el servidor recalcula total y saldo.
+export const guardarTechoVentaApi = (codven, decision, tipo, adicional, extras = {}) =>
+  pedir(`/api/ventas/${codven}/techo`, {
+    metodo: "PUT",
+    cuerpo: {
+      ...S.techoParaEnviar(decision, tipo),
+      ...(decision === S.CON_TECHO
+        ? {
+          adicionalAcordado: adicional,
+          ...(extras?.codproTecho ? { codproTecho: Number(extras.codproTecho) } : {}),
+          ...(extras?.colorTecho ? { colorTecho: String(extras.colorTecho).trim() } : {}),
+        }
+        : {}),
+    },
+  }).then((r) => r.data);
 // Ventas registradas (Ventas a clientes): búsqueda por comprador, celular, motor, chasis o comprobante, por páginas
 export const LIMITE_VENTAS = 20;
 export const MAX_BUSQUEDA_VENTAS = 100;

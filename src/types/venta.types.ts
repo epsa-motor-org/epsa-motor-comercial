@@ -47,6 +47,8 @@ export interface CrearVentaRequest {
   /** Precio base acordado editable (si se omite, PostgreSQL toma modelo.premod). */
   precioBaseAcordado?: number | null;
   adicionalTechoAcordado?: number;
+  codproTecho?: number | null;
+  colorTecho?: string | null;
   descuento?: number;
   motivoDescuento?: string;
   codusuAutorizadorDescuento?: number;
@@ -79,6 +81,8 @@ export interface CrearVentaInput {
   p_modcomven: ModalidadVenta;
   p_adicionalacordado: number | null;
   p_prebaseacordado: number | null;
+  p_codprotecho?: string | null;
+  p_colortecho?: string | null;
   p_descuento: number;
   p_motivodescuento: string | null;
   p_codusuautorizadesc: string | null;
@@ -167,6 +171,8 @@ export interface GuardarTechoVentaInput {
   p_decisiontecho: DecisionTechoVenta;
   p_codtte: string | null;
   p_adicionalacordado: number | null;
+  p_codprotecho?: string | null;
+  p_colortecho?: string | null;
 }
 
 export interface GuardarTechoVentaResultado {

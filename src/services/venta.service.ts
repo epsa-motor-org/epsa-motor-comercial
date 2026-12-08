@@ -13,13 +13,20 @@ import type {
 export const BUCKET_EVIDENCIA_VENTA = 'ventas-evidencia';
 
 export async function crearVenta(db: SupabaseClient, datos: CrearVentaInput): Promise<CrearVentaResultado> {
-  if (datos.p_prebaseacordado !== null && datos.p_prebaseacordado !== undefined) {
-    const { data, error } = await db.rpc('ux_crear_venta_http', { ...datos });
+  const usaUx = (datos.p_prebaseacordado !== null && datos.p_prebaseacordado !== undefined)
+    || (datos.p_codprotecho !== null && datos.p_codprotecho !== undefined)
+    || (datos.p_colortecho !== null && datos.p_colortecho !== undefined);
+  if (usaUx) {
+    const { data, error } = await db.rpc('ux_crear_venta_http', {
+      ...datos,
+      p_codprotecho: datos.p_codprotecho ?? null,
+      p_colortecho: datos.p_colortecho ?? null
+    });
     if (error) throw error;
     return data as CrearVentaResultado;
   }
-  const { p_prebaseacordado: _omit, ...sinBase } = datos;
-  const { data, error } = await db.rpc('hu006_crear_venta_http', sinBase);
+  const { p_prebaseacordado: _omit, p_codprotecho: _omitPro, p_colortecho: _omitCol, ...sinExtras } = datos;
+  const { data, error } = await db.rpc('hu006_crear_venta_http', sinExtras);
   if (error) throw error;
   return data as CrearVentaResultado;
 }
@@ -27,7 +34,19 @@ export async function crearVenta(db: SupabaseClient, datos: CrearVentaInput): Pr
 export async function guardarTechoVenta(
   db: SupabaseClient, datos: GuardarTechoVentaInput
 ): Promise<GuardarTechoVentaResultado> {
-  const { data, error } = await db.rpc('hu006_guardar_techo_venta_http', { ...datos });
+  const usaUx = (datos.p_codprotecho !== null && datos.p_codprotecho !== undefined)
+    || (datos.p_colortecho !== null && datos.p_colortecho !== undefined);
+  if (usaUx) {
+    const { data, error } = await db.rpc('ux_guardar_techo_venta_http', {
+      ...datos,
+      p_codprotecho: datos.p_codprotecho ?? null,
+      p_colortecho: datos.p_colortecho ?? null
+    });
+    if (error) throw error;
+    return data as GuardarTechoVentaResultado;
+  }
+  const { p_codprotecho: _omitPro, p_colortecho: _omitCol, ...base } = datos;
+  const { data, error } = await db.rpc('hu006_guardar_techo_venta_http', base);
   if (error) throw error;
   return data as GuardarTechoVentaResultado;
 }
