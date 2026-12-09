@@ -159,14 +159,6 @@ export default function HeroComercial({ publicos = [] }) {
     if (timerSalida.current) window.clearTimeout(timerSalida.current);
   }, []);
 
-  // Si hubo preloader de primera visita, reproduce la entrada del título 4V al descubrir el Hero
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const alTerminarPreloader = () => setCiclo((c) => c + 1);
-    window.addEventListener("epsa:preloader-done", alTerminarPreloader, { once: true });
-    return () => window.removeEventListener("epsa:preloader-done", alTerminarPreloader);
-  }, []);
-
   // Sincroniza en vivo el perfil de video adaptativo: móvil vertical (<=767px), 720p (768–1279px) y 1080p (>=1280px)
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -323,7 +315,6 @@ export default function HeroComercial({ publicos = [] }) {
           const esActivo = idx === idxSeguro;
           const esSaliendo = idx === prevIdx && !esActivo;
           const estado = esActivo ? "is-active" : esSaliendo ? "is-exiting" : "is-idle";
-          const TituloTag = esActivo ? "h1" : "p";
 
           return (
             <div
@@ -335,9 +326,9 @@ export default function HeroComercial({ publicos = [] }) {
               aria-label={`${idx + 1} de ${total}: ${m.nombre}`}
             >
               <div className="hero-stage__copy">
-                <TituloTag className="hero-stage__headline font-display">
+                <p className="hero-stage__headline font-display">
                   {slide.titulo1} <em>{slide.titulo2}</em>
-                </TituloTag>
+                </p>
                 <p className="hero-stage__lead">{slide.lead}</p>
               </div>
 

@@ -76,7 +76,7 @@ const siguienteId = (arr) => arr.reduce((m, x) => Math.max(m, Number(x.id) || 0)
 
 // HU-010 · Sedes: Supabase + datos del panel
 const claveSede = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^\s*sede\s+/, "").replace(/[^a-z0-9]/g, "");
-function unirSedes(api, ubicaciones) {
+export function unirSedes(api, ubicaciones) {
   const locales = ubicaciones.filter((u) => u.tipo === "Sede propia");
   const usadas = new Set();
   return api.map((a) => {
@@ -111,13 +111,13 @@ function guardarCatalogo(parte) {
   } catch { /* sin almacenamiento local o lleno: se sigue sin copia */ }
 }
 
-export function AppProvider({ children }) {
+export function AppProvider({ children, catalogoInicial }) {
   const [s, setS] = useState(cargar);
-  const [apiModelos, setApiModelos] = useState(() => catalogoGuardado()?.modelos ?? null);
+  const [apiModelos, setApiModelos] = useState(() => catalogoInicial?.modelos ?? catalogoGuardado()?.modelos ?? null);
   // Estado del catálogo central en la web: «cargando» hasta la primera respuesta, «error» si la primera lectura falla
   // (después de una lectura correcta, un fallo deja el último catálogo confirmado y se reintenta solo)
   const [catalogoError, setCatalogoError] = useState(null);
-  const [apiSedes, setApiSedes] = useState(() => catalogoGuardado()?.sedes ?? null);
+  const [apiSedes, setApiSedes] = useState(() => catalogoInicial?.sedes ?? catalogoGuardado()?.sedes ?? null);
   const guardado = useRef("");
 
   // Guardar cambios en el navegador
@@ -195,16 +195,10 @@ export function AppProvider({ children }) {
   // solo se usan en el modo sin base.
   let publicos = MODO_REAL ? [] : modelosConFotos.filter((m) => m.estado === "Publicado");
   const sinFicha = [];
-  if (apiModelos) {
-    const ocupados = new Set();
-    publicos = apiModelos
-      .map((a) => { const m = modeloDesdeApi(a, ocupados); ocupados.add(m.id); return aplicarFotosCentrales({ ...m, estado: "Publicado" }, a.imagenes); })
-      .sort(ordenCatalogo);
-  }
+  if (apiModelos) publicos = modelosDesdeCatalogo(apiModelos);
 
   // Sedes de la web
   const sedes = apiSedes?.length ? unirSedes(apiSedes, s.ubicaciones) : s.ubicaciones.filter((u) => u.tipo === "Sede propia" && u.activo);
-
   const catalogo = { estado: !MODO_REAL || apiModelos ? "listo" : catalogoError ? "error" : "cargando", reintentar: refrescarWeb };
 
   const api = {
@@ -216,6 +210,15 @@ export function AppProvider({ children }) {
     toggleActivoUbicacion: (id) => actualizar("ubicaciones", id, (u) => ({ activo: !u.activo })),
   };
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function modelosDesdeCatalogo(apiModelos) {
+  const ocupados = new Set();
+  return apiModelos.map((a) => {
+    const m = modeloDesdeApi(a, ocupados);
+    ocupados.add(m.id);
+    return aplicarFotosCentrales({ ...m, estado: "Publicado" }, a.imagenes);
+  }).sort(ordenCatalogo);
 }
 
 export const useApp = () => useContext(Ctx);

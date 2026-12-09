@@ -68,6 +68,7 @@ export default function Home() {
 
   return (
     <div className="fade-in">
+      <h1 className="sr-only">Mototaxis Bajaj Torito en Lima Norte y Callao | EPSA Motor</h1>
       {/* 1. HERO SECTION (#hero-section) */}
       <HeroComercial publicos={publicos} />
 
