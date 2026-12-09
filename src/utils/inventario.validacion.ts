@@ -1,7 +1,7 @@
 import { ErrorHttp } from './errores';
 import type { ConsultaInventarioInput } from '../types/inventario.types';
 
-const PARAMETROS = ['codubi', 'codmod', 'estado', 'color', 'codtte', 'codepr', 'limite', 'offset'];
+const PARAMETROS = ['codubi', 'codmod', 'estado', 'color', 'codtte', 'codepr', 'nummotuni', 'chauni', 'limite', 'offset'];
 const MAX_BIGINT = 9223372036854775807n;
 
 function valorTexto(query: Record<string, unknown>, campo: string): string | undefined {
@@ -55,6 +55,8 @@ export function validarConsultaInventario(queryDesconocido: unknown): ConsultaIn
     p_color: textoOpcional(query, 'color', 50),
     p_codtte: idOpcional(query, 'codtte'),
     p_codepr: idOpcional(query, 'codepr'),
+    p_nummotuni: textoOpcional(query, 'nummotuni', 100),
+    p_chauni: textoOpcional(query, 'chauni', 100),
     p_limite: entero(query, 'limite', 50),
     p_offset: entero(query, 'offset', 0)
   };
