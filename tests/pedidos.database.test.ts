@@ -46,9 +46,70 @@ test('HU-031: persistencia, catálogo, permisos e idempotencia sin inventario fi
     });
     await t.test('catálogo y adicional no dependen de stock disponible',async()=>{
       const f=await val('SELECT public.hu031_formulario() r');assert.equal(f.modelos[0].codmod,'1');assert.equal(f.sedes.length,1);
+      assert.deepEqual(f.modelos[0].colores.map((x:any)=>x.nombre),['Azul','Rojo']);
       const lona=f.tiposTecho.find((x:any)=>x.nombre==='Lona');assert.ok(lona);
       const r=await crear({...datos(),techo:{decision:'Con techo',codtte:Number(lona.codtte)}});
       assert.equal(r.pedido.precioReferencia.adicional,200);assert.equal(r.pedido.precioReferencia.total,18535);
+    });
+    await t.test('HU-017: wrappers de formulario y consulta funcionan para los tres roles y conservan auth.uid()',async()=>{
+      for(const [indice,rol] of [[0,'Gerente'],[1,'Administradora'],[2,'Vendedor']] as const){
+        await login(indice);
+        const formulario=await val('SELECT public.hu031_formulario() r');
+        assert.equal(formulario.usuarioActual.rol,rol);
+        assert.equal(formulario.usuarioActual.codusu,String(indice+1));
+        assert.ok(formulario.modelos.some((m:any)=>m.colores.some((c:any)=>['Azul','Rojo'].includes(c.nombre))));
+        const pedidos=await val('SELECT public.hu031_consultar_pedidos() r');
+        assert.ok(Array.isArray(pedidos.items));
+      }
+      await login(0);
+    });
+    await t.test('HU-017: los seis wrappers son SECURITY DEFINER; authenticated permitido, PUBLIC/anon y schema privado cerrados',async()=>{
+      await login(0);
+      const wrappers=await db.query<{proname:string;prosecdef:boolean;owner:string;search_path_vacio:boolean;authenticated:boolean;anon:boolean;publico:boolean}>(`SELECT p.proname,p.prosecdef,
+        pg_catalog.pg_get_userbyid(p.proowner) owner,
+        coalesce(p.proconfig @> ARRAY['search_path=""']::text[],false) search_path_vacio,
+        has_function_privilege('authenticated',p.oid,'EXECUTE') authenticated,
+        has_function_privilege('anon',p.oid,'EXECUTE') anon,
+        EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+          WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE') publico
+        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='public' AND p.proname IN ('hu031_buscar_compradores','hu031_formulario','hu031_crear_pedido',
+          'hu031_consultar_pedidos','hu031_acceso_evidencia','hu031_actualizar_pedido') ORDER BY p.proname`);
+      assert.equal(wrappers.rows.length,6);
+      for(const fn of wrappers.rows){
+        assert.equal(fn.prosecdef,true);assert.equal(fn.owner,'postgres');
+        assert.equal(fn.search_path_vacio,true);
+        assert.equal(fn.authenticated,true);assert.equal(fn.anon,false);assert.equal(fn.publico,false);
+      }
+      assert.equal(await val<boolean>("SELECT has_schema_privilege('authenticated','hu031_privado','USAGE') r"),false);
+      assert.equal(await val<boolean>("SELECT has_schema_privilege('anon','hu031_privado','USAGE') r"),false);
+      const privados=(await db.query<{cantidad:number;authenticated:boolean;anon:boolean;publico:boolean}>(`SELECT count(*)::int cantidad,
+        coalesce(bool_and(NOT has_function_privilege('authenticated',p.oid,'EXECUTE')),true) authenticated,
+        coalesce(bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE')),true) anon,
+        coalesce(bool_and(NOT EXISTS(SELECT 1 FROM pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+          WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE')),true) publico
+        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='hu031_privado'`)).rows[0]!;
+      assert.ok(privados.cantidad>0);
+      assert.deepEqual({authenticated:privados.authenticated,anon:privados.anon,publico:privados.publico},
+        {authenticated:true,anon:true,publico:true});
+      await assert.rejects(()=>val('SELECT * FROM hu031_privado.actor()'),falla('42501'));
+      await assert.rejects(()=>val('SELECT hu031_privado.formulario() r'),falla('42501'));
+      await assert.rejects(()=>val('SELECT hu031_privado.consultar(NULL,25,0,NULL) r'),falla('42501'));
+      await db.exec('RESET ROLE;SET ROLE anon');
+      await assert.rejects(()=>val('SELECT public.hu031_formulario() r'),falla('42501'));
+      await assert.rejects(()=>val('SELECT public.hu031_consultar_pedidos() r'),falla('42501'));
+      await login(0);
+    });
+    await t.test('HU-031: el wrapper de evidencia mantiene validación por identidad sin USAGE privado',async()=>{
+      const pedido=await crear(datos());
+      const ruta=`pedidos/${pedido.pedido.codped}/${randomUUID()}.pdf`;
+      await login(2);
+      assert.equal(await val<boolean>('SELECT public.hu031_acceso_evidencia($1,true) r',[ruta]),true);
+      await login(3);
+      assert.equal(await val<boolean>('SELECT public.hu031_acceso_evidencia($1,true) r',[ruta]),false);
+      assert.equal(await val<boolean>("SELECT has_schema_privilege('authenticated','hu031_privado','USAGE') r"),false);
+      await login(0);
     });
     await t.test('vendedor no puede crear a nombre de otro responsable',async()=>{
       await login(2);await assert.rejects(()=>crear({...datos(),codusuResponsable:4}),falla('PT403'));
@@ -59,6 +120,8 @@ test('HU-031: persistencia, catálogo, permisos e idempotencia sin inventario fi
       await login(2);await assert.rejects(()=>val('SELECT public.hu031_consultar_pedidos($1) r',[propio.pedido.codped]),falla('PT404'));
       const lista=await val('SELECT public.hu031_consultar_pedidos() r');assert.ok(lista.items.every((x:any)=>x.responsable.codusu==='3'));
       await login(1);assert.equal((await val('SELECT public.hu031_consultar_pedidos($1) r',[propio.pedido.codped])).codped,propio.pedido.codped);
+      assert.ok((await val('SELECT public.hu031_consultar_pedidos() r')).items.some((x:any)=>x.codped===propio.pedido.codped));
+      await login(0);assert.ok((await val('SELECT public.hu031_consultar_pedidos() r')).items.some((x:any)=>x.codped===propio.pedido.codped));
     });
     await t.test('referencias inválidas y campos inyectados no crean un pedido',async()=>{
       await login(0);
@@ -132,20 +195,37 @@ test('HU-031: persistencia, catálogo, permisos e idempotencia sin inventario fi
     await t.test('RLS y privilegios impiden modificar tablas o invocar como anónimo',async()=>{
       await assert.rejects(()=>db.query('SELECT * FROM public.pedidocliente'),falla('42501'));
       await assert.rejects(()=>db.query("INSERT INTO public.pedidocliente DEFAULT VALUES"),falla('42501'));
-      await db.exec('RESET ROLE;SET ROLE anon');await assert.rejects(()=>val('SELECT public.hu031_formulario() r'),falla('42501'));
+      await db.exec('RESET ROLE;SET ROLE anon');
+      await assert.rejects(()=>val('SELECT public.hu031_formulario() r'),falla('42501'));
+      await assert.rejects(()=>val('SELECT public.hu031_consultar_pedidos() r'),falla('42501'));
       await login(0);
     });
     await t.test('usuario desactivado pierde permiso también dentro de RPC',async()=>{
       await db.exec('RESET ROLE; UPDATE usuario SET estusu=false WHERE codusu=4');await login(3);
       await assert.rejects(()=>val('SELECT public.hu031_consultar_pedidos() r'),falla('42501'));
+      await assert.rejects(()=>val('SELECT public.hu031_formulario() r'),falla('42501'));
       await db.exec('RESET ROLE; UPDATE usuario SET estusu=true WHERE codusu=4');await login(0);
+    });
+    await t.test('rol inactivo o no comercial también es rechazado por ambas RPC',async()=>{
+      await db.exec('RESET ROLE; UPDATE rol SET estrol=false WHERE codrol=3');await login(2);
+      await assert.rejects(()=>val('SELECT public.hu031_formulario() r'),falla('42501'));
+      await assert.rejects(()=>val('SELECT public.hu031_consultar_pedidos() r'),falla('42501'));
+      await db.exec('RESET ROLE; UPDATE rol SET estrol=true WHERE codrol=3');
+      const auxiliar=await own(()=>val<number>("INSERT INTO rol(nomrol,estrol) VALUES('Auxiliar QA',true) RETURNING codrol::int r"));
+      await own(()=>db.query('UPDATE usuario SET codrol=$1 WHERE codusu=3',[auxiliar]));await login(2);
+      await assert.rejects(()=>val('SELECT public.hu031_formulario() r'),falla('42501'));
+      await assert.rejects(()=>val('SELECT public.hu031_consultar_pedidos() r'),falla('42501'));
+      await own(()=>db.query('UPDATE usuario SET codrol=3 WHERE codusu=3'));
+      await own(()=>db.query('DELETE FROM rol WHERE codrol=$1',[auxiliar]));
+      await login(0);
     });
     await t.test('reaplicar migración conserva pedidos, RLS y firmas privadas',async()=>{
       await db.exec('RESET ROLE');const antes=await val('SELECT count(*)::int r FROM public.pedidocliente');
       await db.exec(readFileSync(`supabase/migrations/${MIGRACION_PEDIDO}`,'utf8'));
       await db.exec(readFileSync('supabase/migrations/20261120031744_hu031_adelantos_y_continuidad.sql','utf8'));
+      await db.exec(readFileSync('supabase/migrations/202612090001_hu031_rpc_frontera_segura.sql','utf8'));
       assert.equal(await val('SELECT count(*)::int r FROM public.pedidocliente'),antes);
-      assert.equal(await val("SELECT count(*)::int r FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'hu031%' AND (p.prosecdef OR has_function_privilege('anon',p.oid,'EXECUTE'))"),0);
+      assert.equal(await val("SELECT count(*)::int r FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'hu031%' AND has_function_privilege('anon',p.oid,'EXECUTE')"),0);
       await login(0);
     });
   } finally {await db.close();}
