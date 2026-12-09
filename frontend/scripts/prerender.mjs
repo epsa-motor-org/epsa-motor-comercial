@@ -12,11 +12,20 @@ if (indexable && (!apiUrl || new URL(apiUrl).origin !== "https://epsamotor.com.p
 async function consultar(path) {
   const url = new URL(path, apiUrl);
   if (url.protocol !== "https:") throw new Error("La API pública para SEO debe usar HTTPS.");
-  const respuesta = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!respuesta.ok) throw new Error(`${path}: HTTP ${respuesta.status}`);
-  const { ok, data } = await respuesta.json();
-  if (ok !== true || !Array.isArray(data)) throw new Error(`${path}: respuesta de catálogo no válida`);
-  return data;
+  let ultimoError;
+  for (let intento = 1; intento <= 3; intento += 1) {
+    try {
+      const respuesta = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!respuesta.ok) throw new Error(`${path}: HTTP ${respuesta.status}`);
+      const { ok, data } = await respuesta.json();
+      if (ok !== true || !Array.isArray(data)) throw new Error(`${path}: respuesta de catálogo no válida`);
+      return data;
+    } catch (err) {
+      ultimoError = err;
+      if (intento < 3) await new Promise((r) => setTimeout(r, 2000 * intento));
+    }
+  }
+  throw ultimoError;
 }
 
 async function cargarCatalogo() {
