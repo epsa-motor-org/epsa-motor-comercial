@@ -136,6 +136,19 @@ test('HU-032 HTTP: consulta devuelve 200 y usa exclusivamente la RPC HU-032', as
   assert.deepEqual(llamadas, [{ name: 'hu032_consultar_entrega', token: 'admin', args: { p_codven: '50' } }]);
 }));
 
+test('HU-032 HTTP: GET entrega expone metadatos seguros sin hash ni ruta privada', async () => entorno(async base => {
+  const result = await response(fetch(url(base), { headers: { Authorization: 'Bearer admin' } }));
+  assert.equal(result.status, 200);
+  const serialized = JSON.stringify(result.body.data);
+  assert.deepEqual((result.body.data as { entrega: { guiaAdjunta: Record<string, unknown> } }).entrega.guiaAdjunta,
+    { nombre: 'guia.pdf', mime: 'application/pdf', tamanoBytes: 120 });
+  assert.doesNotMatch(serialized, /sha256|rutaguia|ventas\/\d+\/entregas/);
+}, name => name === 'hu032_consultar_entrega' ? {
+  data: { codven: '50', coduni: '10', codcli: '20', estadoVenta: 'Registrada', estado: 'Entregada',
+    entrega: { ...resultadoEntrega.entrega, guiaAdjunta: { nombre: 'guia.pdf', mime: 'application/pdf', tamanoBytes: 120 } },
+    condicionesFaltantes: [] }, error: null
+} : null));
+
 test('HU-032 HTTP: falta de sesión, usuario inactivo y vendedor sin responsabilidad se rechazan', async () => entorno(async (base, llamadas) => {
   assert.equal((await response(fetch(url(base), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(solicitud) }))).status, 401);
   assert.equal((await response(fetch(url(base), { method: 'POST', headers: headers('inactive'), body: JSON.stringify(solicitud) }))).status, 403);

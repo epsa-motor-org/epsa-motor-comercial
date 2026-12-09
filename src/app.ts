@@ -23,8 +23,10 @@ import { crearRutasSeparacionApoyo } from './routes/separacion.apoyo.routes';
 import { crearRutasTechoVenta, crearRutasVenta } from './routes/venta.routes';
 import type { FabricaClienteIntegracion } from './middleware/integracion.hmac';
 import { crearRutasPedido } from './routes/pedido.routes';
+import { crearRutasHistorialUnidad } from './routes/historial.unidad.routes';
+import type { FabricaClienteStorageGuia } from './services/entrega.service';
 
-export function crearApp(fabrica?: FabricaCliente, fabricaPublica?: FabricaClientePublico, fabricaIntegracion?: FabricaClienteIntegracion) {
+export function crearApp(fabrica?: FabricaCliente, fabricaPublica?: FabricaClientePublico, fabricaIntegracion?: FabricaClienteIntegracion, storageGuia?: FabricaClienteStorageGuia) {
   const app = express();
 
   app.use(cors());
@@ -33,7 +35,7 @@ export function crearApp(fabrica?: FabricaCliente, fabricaPublica?: FabricaClien
   app.use('/api/sedes', crearRutasSede(fabricaPublica));
   app.use('/api/techos', crearRutasTechoPublico(fabricaPublica));
   app.use('/api/leads', crearRutasLead(fabrica));
-  app.use('/api/ventas', crearRutasTechoVenta(fabrica));
+  app.use('/api/ventas', crearRutasTechoVenta(fabrica, storageGuia));
   app.use('/api/pedidos', crearRutasPedido(fabrica));
   app.use('/api/inventario', crearRutasInventario(fabrica));
   app.use('/api/compras-pendientes', crearRutasComprasPendientes(fabrica));
@@ -83,6 +85,11 @@ export function crearApp(fabrica?: FabricaCliente, fabricaPublica?: FabricaClien
   app.use(
     '/api/unidades',
     crearRutasVenta(fabrica)
+  );
+
+  app.use(
+    '/api/unidades',
+    crearRutasHistorialUnidad(fabrica)
   );
 
   app.use(
