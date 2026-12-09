@@ -12,6 +12,8 @@ export function responderErrorEntrega(res: Response, error: unknown) {
     PT696: [409, 'La venta o unidad no cumple las condiciones actuales para registrar la entrega'],
     PT697: [403, 'Solo el responsable comercial vigente puede confirmar esta entrega'],
     PT698: [409, 'Idempotency-Key ya fue usada con otra solicitud de entrega'],
+    PT699: [409, 'La guía de entrega está en conflicto o requiere conciliación'],
+    PT710: [404, 'La entrega no tiene una guía adjunta'],
     PT700: [409, 'La operación ya tiene una entrega efectiva y no puede corregirse'],
     '23505': [409, 'La venta o unidad ya tiene una entrega efectiva'],
     '23503': [409, 'La relación de venta o unidad cambió durante la operación'],

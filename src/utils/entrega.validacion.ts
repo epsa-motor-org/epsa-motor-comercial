@@ -1,6 +1,8 @@
 import { ErrorHttp } from './errores';
 import { validarIdCompra } from './compra.validacion';
 import type { ModalidadEntrega, RegistrarEntregaInput } from '../types/entrega.types';
+import { TIPO_EVIDENCIA, verificarBytesEvidencia } from './separacion.apoyo.validacion';
+import type { ArchivoGuiaEntrega } from '../types/entrega.types';
 
 const CAMPOS_ENTREGA = [
   'coduni', 'codcli', 'modalidad', 'fecha', 'receptor', 'observacion',
@@ -57,7 +59,7 @@ export function obtenerClaveIdempotenciaEntrega(rawHeaders: readonly string[]): 
   return claveIdempotencia(valores[0]);
 }
 
-export function validarRegistrarEntrega(codven: unknown, body: unknown, clave: unknown): RegistrarEntregaInput {
+export function validarRegistrarEntrega(codven: unknown, body: unknown, clave: unknown, archivo?: ArchivoGuiaEntrega): RegistrarEntregaInput {
   const datos = objeto(body);
   if (datos.modalidad !== 'Armada' && datos.modalidad !== 'Embalada')
     throw new ErrorHttp(400, 'modalidad debe ser Armada o Embalada');
@@ -67,10 +69,16 @@ export function validarRegistrarEntrega(codven: unknown, body: unknown, clave: u
   const observacion = texto(datos.observacion, 'observacion', 1000);
   const observacionDocumentos = texto(datos.observacionDocumentos, 'observacionDocumentos', 1000);
   const referenciaGuia = texto(datos.referenciaGuia, 'referenciaGuia', 250);
-  if (datos.documentosPendientes && (!observacionDocumentos || !referenciaGuia))
-    throw new ErrorHttp(400, 'Si tarjeta o placa quedan pendientes, registra observación y referencia de guía');
+  if (datos.documentosPendientes && (!observacionDocumentos || (!referenciaGuia && !archivo)))
+    throw new ErrorHttp(400, 'Si tarjeta o placa quedan pendientes, registra observación y referencia o adjunta una guía');
   if (!datos.documentosPendientes && observacionDocumentos)
     throw new ErrorHttp(400, 'observacionDocumentos requiere marcar documentosPendientes');
+  if (archivo) {
+    const formato = verificarBytesEvidencia(archivo.buffer);
+    const detectado = TIPO_EVIDENCIA[formato].contentType;
+    if (archivo.mimetype !== detectado)
+      throw new ErrorHttp(400, 'El tipo declarado no coincide con el contenido real de la guía');
+  }
   return {
     p_codven: validarIdCompra(codven, 'codven'),
     p_coduni: validarIdCompra(datos.coduni, 'coduni'),
