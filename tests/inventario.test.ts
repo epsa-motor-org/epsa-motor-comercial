@@ -79,7 +79,7 @@ test('HU-001 API: los tres roles permitidos reciben la consulta central autentic
   assert.ok(consultasExtras.every(llamada => llamada.parametros === undefined));
   assert.ok(consultasPrincipales.every(llamada => JSON.stringify(llamada.parametros) === JSON.stringify({
     p_codubi: null, p_codmod: null, p_estado: null, p_color: null,
-    p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0
+    p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0
   })));
 }));
 
@@ -95,25 +95,27 @@ test('HU-001 API: todos los filtros se combinan y mapean a la RPC', async () => 
   assert.equal(respuesta.status, 200);
   assert.deepEqual(llamadas[0].parametros, {
     p_codubi: '2', p_codmod: '4', p_estado: 'Disponible', p_color: 'Azul',
-    p_codtte: '5', p_codepr: '6', p_limite: 50, p_offset: 0
+    p_codtte: '5', p_codepr: '6', p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0
   });
 }));
 
 test('HU-001 API: permite filtrar por cada campo admitido', async () => entorno(async (request, llamadas) => {
-  for (const filtro of ['codubi=2', 'codmod=4', 'estado=Disponible', 'color=Azul', 'codtte=5', 'codepr=6'])
+  for (const filtro of ['codubi=2', 'codmod=4', 'estado=Disponible', 'color=Azul', 'codtte=5', 'codepr=6', 'nummotuni= motor-21 ', 'chauni=CHASIS-21'])
     assert.equal((await request(`/api/inventario?${filtro}`)).status, 200);
   const consultasPrincipales = llamadas.filter(llamada => llamada.nombre === 'hu001_consultar_inventario');
   const consultasExtras = llamadas.filter(llamada => llamada.nombre === 'ux_inventario_extras');
-  assert.equal(consultasPrincipales.length, 6);
-  assert.equal(consultasExtras.length, 6);
+  assert.equal(consultasPrincipales.length, 8);
+  assert.equal(consultasExtras.length, 8);
   assert.ok(consultasExtras.every(llamada => llamada.parametros === undefined));
   assert.deepEqual(consultasPrincipales.map(llamada => llamada.parametros), [
-    { p_codubi: '2', p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
-    { p_codubi: null, p_codmod: '4', p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
-    { p_codubi: null, p_codmod: null, p_estado: 'Disponible', p_color: null, p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
-    { p_codubi: null, p_codmod: null, p_estado: null, p_color: 'Azul', p_codtte: null, p_codepr: null, p_limite: 50, p_offset: 0 },
-    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: '5', p_codepr: null, p_limite: 50, p_offset: 0 },
-    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: '6', p_limite: 50, p_offset: 0 }
+    { p_codubi: '2', p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: '4', p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: 'Disponible', p_color: null, p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: 'Azul', p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: '5', p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: '6', p_nummotuni: null, p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_nummotuni: 'motor-21', p_chauni: null, p_limite: 50, p_offset: 0 },
+    { p_codubi: null, p_codmod: null, p_estado: null, p_color: null, p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: 'CHASIS-21', p_limite: 50, p_offset: 0 }
   ]);
 }));
 
@@ -127,7 +129,7 @@ test('HU-001 API: la paginación respeta limite y offset', async () => entorno(a
   assert.equal((await request('/api/inventario?limite=25&offset=50')).status, 200);
   assert.deepEqual(llamadas[0].parametros, {
     p_codubi: null, p_codmod: null, p_estado: null, p_color: null,
-    p_codtte: null, p_codepr: null, p_limite: 25, p_offset: 50
+    p_codtte: null, p_codepr: null, p_nummotuni: null, p_chauni: null, p_limite: 25, p_offset: 50
   });
 }));
 
@@ -136,6 +138,7 @@ test('HU-001 API: rechaza IDs, filtros y paginación inválidos sin invocar la R
     '/api/inventario?codubi=0', '/api/inventario?codmod=-1', '/api/inventario?codtte=1.5',
     '/api/inventario?codepr=9223372036854775808', '/api/inventario?codubi=1&codubi=2',
     '/api/inventario?color=%20', '/api/inventario?estado=Disponible&extra=1',
+    '/api/inventario?nummotuni=%20', '/api/inventario?chauni=' + 'x'.repeat(101),
     '/api/inventario?limite=0', '/api/inventario?limite=101', '/api/inventario?limite=1.5',
     '/api/inventario?offset=-1', '/api/inventario?offset=2147483648'
   ];
