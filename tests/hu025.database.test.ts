@@ -25,7 +25,9 @@ const errorNegocio = (codigo: string, status: number) => (e: unknown): boolean =
   try {
     const cuerpo = JSON.parse(error.message ?? '{}') as { code?: string };
     const detalle = JSON.parse(error.detail ?? '{}') as { status?: number };
-    return cuerpo.code === codigo && detalle.status === status;
+    return cuerpo.code === codigo && typeof cuerpo.message === 'string'
+      && Object.hasOwn(cuerpo, 'details') && Object.hasOwn(cuerpo, 'hint')
+      && detalle.status === status;
   } catch { return false; }
 };
 
@@ -129,6 +131,25 @@ test('HU-025 PostgreSQL: metas mensuales, ventas Lima, permisos y atribución co
     await db.exec(leer('supabase/migrations/202612060001_ux_venta_editable_pagos_documentos.sql'));
     await db.exec(leer('supabase/migrations/202612060002_bitacora_actividad_gerente.sql'));
     await db.exec(leer('supabase/migrations/202612060003_hu025_metas_mensuales.sql'));
+    await t.test('La prueba contractual detecta el helper original sin headers antes de la migration correctiva', async () => {
+      let capturado: ErrorSQL | undefined;
+      await assert.rejects(
+        () => db.query('SELECT public.hu025_error_http($1,$2)', ['PT759', 'Mensaje de prueba']),
+        (error: unknown) => {
+          capturado = error as ErrorSQL;
+          return capturado.code === 'PGRST';
+        }
+      );
+      assert.ok(capturado);
+      const detalle = JSON.parse(capturado.detail ?? '{}') as { status?: number };
+      assert.deepEqual(detalle, { status: 403 });
+      assert.throws(
+        () => assert.deepEqual(detalle, { status: 403, headers: {} }),
+        (error: unknown) => (error as Error).name === 'AssertionError',
+        'la misma aserción de contrato usada abajo falla con la migration original'
+      );
+    });
+    await db.exec(leer('supabase/migrations/202612100001_hu025_error_http_postgrest.sql'));
     await login(0);
 
     const sedeExistente = await propietario(() => escalar<{ codsed: string; codubi: string }>(
@@ -174,6 +195,47 @@ test('HU-025 PostgreSQL: metas mensuales, ventas Lima, permisos y atribución co
         (e: unknown) => (e as ErrorSQL).code === '42501');
     });
 
+    await t.test('Errores HU-025: MESSAGE y DETAIL son JSON válidos con status/mensaje esperados', async () => {
+      const casos = [
+        ['PT755', 422], ['PT756', 404], ['PT757', 422], ['PT758', 409],
+        ['PT759', 403], ['PT760', 400], ['PT761', 401], ['XX000', 500]
+      ] as const;
+      for (const [codigo, status] of casos) {
+        let capturado: ErrorSQL | undefined;
+        await assert.rejects(
+          () => propietario(() => db.query('SELECT public.hu025_error_http($1,$2)', [codigo, 'Mensaje "JSON" de prueba'])),
+          (error: unknown) => {
+            capturado = error as ErrorSQL;
+            return capturado.code === 'PGRST';
+          }, codigo
+        );
+        assert.ok(capturado);
+        const cuerpo = JSON.parse(capturado.message ?? '{}') as { code?: string; message?: string; details?: unknown; hint?: unknown };
+        const detalle = JSON.parse(capturado.detail ?? '{}') as { status?: number; headers?: Record<string, unknown> };
+        assert.deepEqual(cuerpo, {
+          code: codigo,
+          message: status === 500 ? 'Error interno al procesar Metas' : 'Mensaje "JSON" de prueba',
+          details: null,
+          hint: null
+        });
+        assert.deepEqual(detalle, { status, headers: {} });
+        assert.doesNotMatch(capturado.message ?? '', /PGRST121/);
+      }
+      const seguridad = await propietario(() => escalar<{ owner: string; securityDefiner: boolean; anon: boolean; authenticated: boolean; def: string }>(
+        `SELECT pg_catalog.jsonb_build_object(
+          'owner', pg_catalog.pg_get_userbyid(p.proowner), 'securityDefiner', p.prosecdef,
+          'anon', pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE'),
+          'authenticated', pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE'),
+          'def', pg_catalog.pg_get_functiondef(p.oid)
+        ) r FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.hu025_error_http(text,text)'::regprocedure`));
+      assert.equal(seguridad.owner, 'postgres');
+      assert.equal(seguridad.securityDefiner, true);
+      assert.equal(seguridad.anon, false);
+      assert.equal(seguridad.authenticated, false);
+      assert.match(seguridad.def, /SET search_path TO ''/);
+    });
+
     await t.test('CRUD: Gerente y Administradora crean; fecha se normaliza; sede+mes es única', async () => {
       await login(0);
       const primera = await crearMeta(sede1.codsed, fechas.medio, 10);
@@ -201,6 +263,23 @@ test('HU-025 PostgreSQL: metas mensuales, ventas Lima, permisos y atribución co
       assert.equal(await propietario(() => escalar<number>('SELECT pg_catalog.count(*)::int r FROM public.venta')), antes);
     });
 
+    await t.test('Tres altas simultáneas sede/mes: una persiste y las dos colisiones son PT758/409', async () => {
+      const mes = fechas.siguienteMedio;
+      await login(0);
+      const resultados = await Promise.allSettled([
+        crearMeta(sedeMetaCeroVentas.codsed, mes, 11),
+        crearMeta(sedeMetaCeroVentas.codsed, mes, 12),
+        crearMeta(sedeMetaCeroVentas.codsed, mes, 13)
+      ]);
+      assert.equal(resultados.filter(r => r.status === 'fulfilled').length, 1);
+      const rechazados = resultados.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+      assert.equal(rechazados.length, 2);
+      for (const rechazo of rechazados) assert.equal(errorNegocio('PT758', 409)(rechazo.reason), true);
+      assert.equal(await propietario(() => escalar<number>(
+        'SELECT pg_catalog.count(*)::int r FROM public.metamensual WHERE codsed=$1 AND mes=pg_catalog.date_trunc(\'month\',$2::date)::date',
+        [sedeMetaCeroVentas.codsed, mes])), 1);
+    });
+
     await t.test('Rango y validaciones de alta/edición', async () => {
       await login(0);
       const maximo = await crearMeta(sedeSinMetaVacia.codsed, fechas.siguiente, 500);
@@ -210,10 +289,12 @@ test('HU-025 PostgreSQL: metas mensuales, ventas Lima, permisos y atribución co
       await esperarError(() => crearMeta(sede1.codsed, fechas.siguienteMedio, -1), 'PT755', 422);
       await esperarError(() => crearMeta(sede1.codsed, fechas.siguienteMedio, null), 'PT755', 422);
       await assert.rejects(() => db.query('SELECT public.hu025_crear_meta($1::bigint,$2::date,$3::integer)',
-        [sede1.codsed, fechas.anterior, '1.5']));
+        [sede1.codsed, fechas.anterior, '1.5']), (e: unknown) => (e as ErrorSQL).code === '22P02');
       assert.equal(await propietario(() => escalar<number>(
         'SELECT pg_catalog.count(*)::int r FROM public.metamensual WHERE codsed=$1 AND mes=$2::date',
         [sede1.codsed, fechas.anterior])), 0, 'el decimal no debe persistirse');
+      await assert.rejects(() => db.query('SELECT public.hu025_consultar_metas($1::date,NULL)', ['mes-invalido']),
+        (e: unknown) => (e as ErrorSQL).code === '22007' || (e as ErrorSQL).code === '22008');
       await esperarError(() => crearMeta(sede1.codsed, fechas.mes, null), 'PT755', 422);
       await esperarError(() => crearMeta('999999', fechas.mes, 1), 'PT756', 404);
       await esperarError(() => crearMeta(sede1.codsed, null, 1), 'PT760', 400);
