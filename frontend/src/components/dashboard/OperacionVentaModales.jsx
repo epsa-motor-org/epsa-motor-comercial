@@ -100,7 +100,7 @@ export function ModalAgregarPagoVenta({ venta, unidad, onClose, onGuardado }) {
               inputMode="decimal"
               autoComplete="off"
               value={monto}
-              onChange={(e) => setMonto(S.filtrarMonto(e.target.value, 6, monto))}
+              onChange={(e) => { setMonto(S.filtrarMonto(e.target.value, 6, monto)); setError(""); }}
             />
           </Campo>
           <Campo etiqueta="Fecha del pago *">
@@ -121,7 +121,7 @@ export function ModalAgregarPagoVenta({ venta, unidad, onClose, onGuardado }) {
               <button
                 key={m}
                 type="button"
-                onClick={() => setMedio(m)}
+                onClick={() => { setMedio(m); setError(""); }}
                 className={`rounded-xl border px-2.5 py-2 text-[12px] font-semibold transition ${
                   medio === m
                     ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
