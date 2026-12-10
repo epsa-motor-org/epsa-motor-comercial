@@ -17,6 +17,8 @@ export const COMPRADOR = "comprador";
 export const MOTO = "moto";
 export const AMBOS = "ambos";
 export const INTERCAMBIO = "intercambio";
+// HU-017 (QA 09/12, CP-017-13): corregir solo el interesado vinculado, sin cambiar comprador ni moto (codleaNuevo)
+export const INTERESADO = "interesado";
 
 // ---------------------------------------------------------------------------------------------
 // API
@@ -134,7 +136,7 @@ export function errorCorreccion(er) {
   // HU-032: con la entrega registrada no hay corrección ordinaria (PT700)
   if (/entrega efectiva/i.test(msg)) return { texto: "Esta venta ya tiene la entrega registrada: no se corrige el comprador ni la moto. Si hay que revertirla, se cancela la venta con la decisión del gerente.", bloquear: true };
   if (/cambi[oó] desde la consulta|relaci[oó]n cambi/i.test(msg)) return { texto: "Otra persona cambió esta venta mientras la revisabas. Se volvió a leer: revisa los datos y confirma de nuevo.", recargar: true };
-  if (/no cambia/i.test(msg)) return { texto: "La corrección no cambia nada: elige otro comprador u otra moto." };
+  if (/no cambia/i.test(msg)) return { texto: "La corrección no cambia nada: elige otro comprador, otra moto u otro interesado." };
   if (/idempotency/i.test(msg)) return { texto: "Este intento ya se usó con otros datos. Vuelve a confirmar para enviarlo como un intento nuevo.", nuevaClave: true };
   if (/precio base/i.test(msg)) return { texto: "La moto elegida es de otro modelo con otro precio de lista: no corresponde al precio pactado en esta venta. Elige otra moto.", motos: true };
   if (/techo instalado/i.test(msg)) return { texto: "La moto elegida tiene un techo instalado distinto de lo acordado en la venta. Elige otra moto.", motos: true };

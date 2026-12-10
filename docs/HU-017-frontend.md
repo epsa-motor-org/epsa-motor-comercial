@@ -41,3 +41,10 @@ Pantallas conectadas al contrato de `docs/HU-017.md`. Sin cambios de base de dat
 ## Pruebas
 - `tests/hu017.frontend.test.ts`: 7 pruebas de reglas.
 - Pantalla con la API Express real y una base local con todas las migrations del repo (datos PRUEBA QA): etapa con motivo y autor, PT734, color por catálogo, color anterior, venta desde Seguimiento con precarga, cambio de preferencia, contado sin pagos, PT627, tope de efectivo en pantalla y en la base (PT741), Depósito de Gerencia, pago posterior desde la ficha, pedidos con interesado, color y adelantos, registro de interesado con color del catálogo, etapa y color desde Leads, y corrección con vínculo (mantener, cambiar, quitar, PT740) y cambio de preferencia.
+
+## Ajustes por las pruebas de QA (09/12)
+- Corregir venta tiene la opción «Solo el interesado»: quita el vínculo o vincula a otro interesado sin cambiar comprador ni moto (CP-017-13). Antes, quitar el vínculo pedía cambiar el comprador.
+- La búsqueda de interesados al corregir incluye a los que ya tienen una venta (Venta concretada); si el interesado ya es cliente, se toman sus datos de cliente. En «Solo el interesado», uno que ya es de otro comprador se muestra pero no se puede elegir.
+- «Registrar pago»: el mensaje de error se borra al corregir el monto o cambiar el medio (antes quedaba hasta volver a guardar).
+- El error al cargar colores (CP-017-17) y los bloqueos de Pedidos (CP-017-14 y CP-017-18) eran de permisos en la base; los corrigió el PR #157 de Michelle.
+
