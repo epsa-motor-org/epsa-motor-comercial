@@ -173,7 +173,8 @@ async function rpc(nombre, cuerpo = {}, { reintento = true, publica = false } = 
       throw errorFaltaSql();
     }
     if (r.status === 401) throw new ApiError(401, "Tu sesión venció. Vuelve a iniciar sesión.");
-    throw new ApiError(r.status, j?.message || "No se pudo completar la operación.");
+    // Se conserva el cuerpo del error: la función de próximo contacto envía su código (PT750…PT754) para dar una guía precisa
+    throw new ApiError(r.status, j?.message || "No se pudo completar la operación.", j);
   }
   return j;
 }
@@ -219,6 +220,15 @@ export const ultimasActualizacionesApi = () => rpc("hu015_ultimas_actualizacione
 export const historialLeadApi = (codlea) => rpc("hu015_historial_lead", { p_codlea: Number(codlea) });
 // Ventas a clientes con quien concretó cada una (el vendedor recibe solo las suyas)
 export const ventasListarApi = () => rpc("ventas_listar");
+
+// HU-018 · Programar o reprogramar el próximo contacto: un día de Lima (YYYY-MM-DD) con la versión que se vio (docs/HU-018.md)
+export const programarProximoContactoApi = ({ codlea, fecha, version }) => rpc("hu018_programar_proximo_contacto", {
+  p_codlea: Number(codlea), p_fecha: fecha, p_version_esperada: Number(version),
+});
+// HU-019 · Bandeja de pendientes: filas, clasificación, orden y conteos los calcula la base (docs/HU-019.md)
+export const seguimientosPendientesApi = (responsable = null) => rpc("hu019_seguimientos_pendientes", {
+  p_codusu_responsable: responsable ? Number(responsable) : null,
+});
 
 // HU-030 · Facturas recibidas (importación de Michelle + funciones del panel en supabase-sprint2-mejoras.sql)
 export const BUCKET_FACTURAS = "facturas-compra";
