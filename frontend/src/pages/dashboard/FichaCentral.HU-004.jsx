@@ -1,5 +1,5 @@
 // HU-004 · Ficha de la unidad (base central) · HU-001, HU-003, HU-005, HU-006, HU-021, HU-022, HU-033
-// Vista limpia por pestañas: Resumen y fotos · Preparación y techo · Movimientos · Operación
+// Vista limpia por pestañas: Resumen y fotos · Preparación y techo · Movimientos · Operación · Documentos · Historial (HU-020)
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Link } from "../../components/dashboard/LinkPanel";
@@ -25,6 +25,7 @@ import { SEPARACION, VENTA } from "../../servicios/cancelacionCentral";
 import { CorreccionesUnidadCard, CorregirVentaModal } from "../../components/dashboard/CorregirCentral";
 import { FotosUnidadPanel } from "../../components/dashboard/FotosUnidad";
 import DocumentosUnidadPanel from "../../components/dashboard/DocumentosUnidadPanel";
+import HistorialUnidad from "../../components/dashboard/HistorialUnidad";
 
 const limpiar = (t) => String(t || "").trim().replace(/\s+/g, " ");
 
@@ -130,6 +131,7 @@ function FichaCentral({ id }) {
     { id: "movimientos", label: "Movimientos" },
     { id: "operacion", label: "Operación", badge: tieneOperacion ? u.comercial : null },
     { id: "documentos", label: "Documentos", badge: nDocsTotal ? String(nDocsTotal) : null },
+    { id: "historial", label: "Historial" },
   ];
 
   return (
@@ -291,6 +293,9 @@ function FichaCentral({ id }) {
       </div>
 
       {/* Tab 5: Documentos (contratos, comprobantes de pago, boletas, tarjeta/placa, actas) */}
+      {/* HU-020: cronología completa de la moto */}
+      {tab === "historial" && <HistorialUnidad coduni={u.coduni} />}
+
       {tab === "documentos" && (
         <DocumentosUnidadPanel
           unidad={u}

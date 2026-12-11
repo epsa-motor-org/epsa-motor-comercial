@@ -7,6 +7,8 @@ export interface ConsultaInventarioInput {
   p_color: string | null;
   p_codtte: string | null;
   p_codepr: string | null;
+  p_nummotuni: string | null;
+  p_chauni: string | null;
   p_limite: number;
   p_offset: number;
 }

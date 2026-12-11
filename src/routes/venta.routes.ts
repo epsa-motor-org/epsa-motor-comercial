@@ -13,7 +13,9 @@ import {
   consultarHistorialCorreccionVenta, corregirRelacionVenta, intercambiarRelacionVentas,
   previsualizarCorreccionVenta, previsualizarIntercambioVentas
 } from '../controllers/venta.correccion.controller';
-import { consultarEntrega, registrarEntrega } from '../controllers/entrega.controller';
+import { consultarEntrega, crearControladorRegistrarEntrega, crearControladorUrlGuiaEntrega } from '../controllers/entrega.controller';
+import { recibirGuiaEntrega } from '../middleware/entrega.guia';
+import type { FabricaClienteStorageGuia } from '../services/entrega.service';
 import { registrarRetorno } from '../controllers/retorno.controller';
 
 const ROLES_VENTA = ['Gerente', 'Administradora', 'Vendedor'] as const;
@@ -26,7 +28,7 @@ export function crearRutasVenta(fabrica?: FabricaCliente) {
   return router;
 }
 
-export function crearRutasTechoVenta(fabrica?: FabricaCliente) {
+export function crearRutasTechoVenta(fabrica?: FabricaCliente, storageGuia?: FabricaClienteStorageGuia) {
   const router = Router();
   const ROLES_CORRECCION = ['Gerente', 'Administradora'] as const;
   router.get('/', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarVentas);
@@ -43,8 +45,9 @@ export function crearRutasTechoVenta(fabrica?: FabricaCliente) {
   router.put('/:codven/comprobante', autenticar(fabrica), exigirRoles(...ROLES_VENTA), guardarComprobanteVenta);
   router.post('/:codven/pagos', autenticar(fabrica), exigirRoles(...ROLES_VENTA), agregarPagoVenta);
   router.patch('/:codven', autenticar(fabrica), exigirRoles(...ROLES_VENTA), editarVentaPendiente);
+  router.get('/:codven/entrega/guia/url', autenticar(fabrica), exigirRoles(...ROLES_VENTA), crearControladorUrlGuiaEntrega(storageGuia));
   router.get('/:codven/entrega', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarEntrega);
-  router.post('/:codven/entrega', autenticar(fabrica), exigirRoles(...ROLES_VENTA), registrarEntrega);
+  router.post('/:codven/entrega', autenticar(fabrica), exigirRoles(...ROLES_VENTA), recibirGuiaEntrega, crearControladorRegistrarEntrega(storageGuia));
   router.post('/:codven/retorno', autenticar(fabrica), exigirRoles('Gerente'), registrarRetorno);
   router.post('/:codven/cancelacion', autenticar(fabrica), exigirRoles(...ROLES_VENTA), cancelarVenta);
   router.get('/:codven/cancelacion', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarCancelacionVenta);

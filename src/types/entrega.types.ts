@@ -28,6 +28,25 @@ export interface RegistrarEntregaInput {
   p_idempotencia: string;
 }
 
+export interface ArchivoGuiaEntrega {
+  buffer: Buffer;
+  originalname: string;
+  mimetype: string;
+  size: number;
+}
+
+export interface ReservaGuiaEntrega {
+  codres: string;
+  ruta: string;
+  estado: 'Reservada' | 'Subida' | 'Consumida';
+}
+
+export interface GuiaAdjuntaEntrega {
+  nombre: string;
+  mime: string;
+  tamanoBytes: number;
+}
+
 export interface SedeEntrega {
   codsed: string;
   nombre: string;
@@ -48,6 +67,7 @@ export interface EntregaRegistrada {
   documentosPendientes: boolean;
   observacionDocumentos: string | null;
   referenciaGuia: string | null;
+  guiaAdjunta?: GuiaAdjuntaEntrega | null;
   decisionTecho: { decision: 'Sin techo' | 'Con techo'; codtte: string | null };
   estado: 'Entregada';
   registradoEn: string;
