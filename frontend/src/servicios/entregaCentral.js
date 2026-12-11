@@ -9,11 +9,21 @@ import { listarUbicaciones, pedir } from "../lib/api";
 import * as S from "./separacionCentral";
 import * as V from "./ventaCentral";
 import { VENTA, cancelacionDeApi } from "./cancelacionCentral";
+import { errorArchivoGuia } from "../lib/historial";
 
 export const entregaDeVentaApi = (codven) => pedir(`/api/ventas/${codven}/entrega`).then((r) => r.data ?? null);
-// 201 nueva; 200 si era el mismo envío y ya estaba registrada
-export const registrarEntregaApi = (codven, cuerpo, clave) =>
-  pedir(`/api/ventas/${codven}/entrega`, { metodo: "POST", cuerpo, headers: { "Idempotency-Key": clave } });
+// 201 nueva; 200 si era el mismo envío y ya estaba registrada. Con guía adjunta (HU-020 / CP-032-07) se envía como
+// formulario: «datos» con el mismo JSON y el archivo en «guia»; sin archivo sigue el envío JSON de siempre.
+export function registrarEntregaApi(codven, cuerpo, clave, guia = null) {
+  const headers = { "Idempotency-Key": clave };
+  if (!guia) return pedir(`/api/ventas/${codven}/entrega`, { metodo: "POST", cuerpo, headers });
+  const formulario = new FormData();
+  formulario.append("datos", JSON.stringify(cuerpo));
+  formulario.append("guia", guia, guia.name);
+  return pedir(`/api/ventas/${codven}/entrega`, { metodo: "POST", formulario, headers });
+}
+// Firma del archivo para la clave de intento: el mismo archivo con los mismos datos no se registra dos veces
+export const firmaGuia = (a) => (a ? [a.name, a.size, a.type, a.lastModified] : null);
 
 export const ENTREGADA = "Entregada";
 export const LISTA = "Lista para entrega";
@@ -145,8 +155,11 @@ export function erroresEntrega(f, { hoy, fechaVenta = "" } = {}) {
   else if (!/\p{L}{2,}/u.test(receptor)) e.receptor = "Escribe el nombre de quien recibió la moto.";
   if (f.documentosPendientes) {
     if (!limpio(f.observacionDocumentos)) e.observacionDocumentos = "Indica qué documentos quedan pendientes (por ejemplo, tarjeta y placa).";
-    if (!limpio(f.referenciaGuia)) e.referenciaGuia = "Registra la referencia de la guía de remisión.";
+    // HU-020 (CP-032-07): basta la referencia escrita o el archivo de la guía; también se pueden registrar ambos
+    if (!limpio(f.referenciaGuia) && !f.guia) e.referenciaGuia = "Escribe la referencia de la guía de remisión o adjunta el archivo.";
   }
+  const eArchivo = errorArchivoGuia(f.guia);
+  if (eArchivo) e.guia = eArchivo;
   if (limpio(f.observacionDocumentos).length > MAX_OBSERVACION) e.observacionDocumentos = `Máximo ${MAX_OBSERVACION} caracteres.`;
   if (limpio(f.referenciaGuia).length > MAX_GUIA) e.referenciaGuia = `Máximo ${MAX_GUIA} caracteres.`;
   if (limpio(f.observacion).length > MAX_OBSERVACION) e.observacion = `Máximo ${MAX_OBSERVACION} caracteres.`;
@@ -163,7 +176,8 @@ export function cuerpoEntrega(f, venta, estado) {
     receptor: limpio(f.receptor),
     documentosPendientes: pendientes,
     ...(limpio(f.observacion) ? { observacion: limpio(f.observacion) } : {}),
-    ...(pendientes ? { observacionDocumentos: limpio(f.observacionDocumentos), referenciaGuia: limpio(f.referenciaGuia) } : {}),
+    ...(pendientes ? { observacionDocumentos: limpio(f.observacionDocumentos) } : {}),
+    ...(limpio(f.referenciaGuia) ? { referenciaGuia: limpio(f.referenciaGuia) } : {}),
   };
 }
 
@@ -174,6 +188,10 @@ export function textoErrorEntrega(e) {
   if (/ya tiene una entrega/i.test(m) || e?.detalle?.data?.entregaExistente) return "Esta moto ya tiene una entrega registrada. No se registró otra.";
   if (/condiciones actuales/i.test(m)) return "La moto ya no cumple las condiciones para entregarse (cambió la venta, la ubicación, el traslado, el armado o el techo). No se registró la entrega: revisa lo que falta.";
   if (/Idempotency/i.test(m)) return "Este intento ya se usó con otros datos. Vuelve a abrir la ventana y registra de nuevo.";
+  // Guía adjunta (HU-020): tamaño, formato o un envío anterior de la misma entrega que quedó a medias
+  if (e?.status === 413) return "La guía no puede pasar de 5 MB. No se registró la entrega.";
+  if (/gu[ií]a/i.test(m) && e?.status === 400) return `${m}. No se registró la entrega.`;
+  if (e?.detalle?.code === "PT699" || /conciliaci[oó]n/i.test(m)) return "Hay un envío anterior de esta entrega con su guía que todavía se está procesando. Espera un momento y actualiza la ficha antes de volver a intentarlo.";
   if (/cambió|modificando/i.test(m)) return `${m}. No se registró la entrega.`;
   return m || "No se pudo registrar la entrega.";
 }

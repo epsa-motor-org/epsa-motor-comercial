@@ -16,6 +16,8 @@ import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { Aviso, Campo, Card, Modal, useToast } from "../ui";
 import { fechaCompleta } from "./Central";
+import { BotonGuia } from "./GuiaEntrega";
+import { MAX_BYTES_GUIA, TIPOS_GUIA } from "../../lib/historial";
 
 const TONOS = {
   verde: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300",
@@ -74,7 +76,11 @@ export function EntregaVenta({ venta, unidad, consulta, puedeEditar = true, comp
           <Dato k="Entregada" data="fecha">{`${fechaLarga(ent.fecha)}, en ${ent.sedeEfectiva?.nombre || ent.sedeAcordada?.nombre || "la sede acordada"}`}</Dato>
           <Dato k="Modalidad" data="modalidad">{ent.modalidad === "Embalada" ? "Embalada: la moto se entregó en su embalaje; la entrega no acredita el armado." : "Armada"}</Dato>
           <Dato k="Recibió" data="receptor">{ent.receptor}</Dato>
-          <Dato k="Documentos" data="documentos">{ent.documentosPendientes ? <>{`Pendientes: ${ent.observacionDocumentos || "sin detalle"}`}<span className="block text-[12px] font-normal text-slate-500">{`Guía de remisión: ${ent.referenciaGuia || "sin referencia"}. No se marca tarjeta ni placa como entregadas.`}</span></> : "Sin documentos pendientes registrados"}</Dato>
+          <Dato k="Documentos" data="documentos">{ent.documentosPendientes ? <>{`Pendientes: ${ent.observacionDocumentos || "sin detalle"}`}<span className="block text-[12px] font-normal text-slate-500">No se marca tarjeta ni placa como entregadas.</span></> : "Sin documentos pendientes registrados"}</Dato>
+          <Dato k="Guía de remisión" data="guia">
+            <span data-guia-entrega={ent.guiaAdjunta ? "adjunta" : ent.referenciaGuia ? "referencia" : "sin-guia"}>{ent.referenciaGuia || "Sin referencia escrita"}{!ent.guiaAdjunta && <span className="font-normal text-slate-500"> · sin archivo adjunto</span>}</span>
+            {ent.guiaAdjunta && <BotonGuia codven={venta.codven} nombre={ent.guiaAdjunta.nombre} className="mt-1 block" />}
+          </Dato>
           {ent.observacion && <Dato k="Observación" data="observacion">{ent.observacion}</Dato>}
           <Dato k="Registrada por" data="autor">{`${ent.registradoPor?.nombre || "Sin dato"}${ent.registradoEn ? `, el ${fechaLarga(V.fechaLima(ent.registradoEn))}` : ""}`}</Dato>
           <p className="mt-2 text-[12px] text-slate-500">La entrega queda registrada y no se modifica. No cambia la venta, los pagos ni el saldo{venta.modalidad === "Crédito" ? " (la venta a crédito conserva su saldo y no supone la transferencia de propiedad)" : ""}.</p>
@@ -295,7 +301,8 @@ export function RegistrarRetornoModal({ venta, unidad, entrega, onClose, onHecho
   );
 }
 
-const VACIO = { fecha: "", receptor: "", documentosPendientes: false, observacionDocumentos: "", referenciaGuia: "", observacion: "" };
+const VACIO = { fecha: "", receptor: "", documentosPendientes: false, observacionDocumentos: "", referenciaGuia: "", guia: null, observacion: "" };
+const pesoGuia = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export function RegistrarEntregaModal({ venta, unidad, estado, onClose, onHecho, onCambio }) {
   const toast = useToast();
@@ -321,7 +328,8 @@ export function RegistrarEntregaModal({ venta, unidad, estado, onClose, onHecho,
     const cuerpo = E.cuerpoEntrega(f, venta, estado);
     setEnviando("Registrando la entrega…"); setError("");
     try {
-      const r = await E.registrarEntregaApi(venta.codven, cuerpo, clave(JSON.stringify(cuerpo)));
+      if (f.guia) setEnviando("Subiendo la guía y registrando la entrega…");
+      const r = await E.registrarEntregaApi(venta.codven, cuerpo, clave(JSON.stringify([cuerpo, E.firmaGuia(f.guia)])), f.guia);
       const ent = r.data?.entrega || r.data?.entregaExistente;
       setHecho({ ...ent, reutilizada: r.status === 200 || r.data?.reutilizada === true });
       toast(r.status === 200 ? "La entrega ya estaba registrada" : "Entrega registrada");
@@ -348,7 +356,8 @@ export function RegistrarEntregaModal({ venta, unidad, estado, onClose, onHecho,
             <Dato k="Fecha">{`${fechaLarga(hecho.fecha)}, en ${hecho.sedeEfectiva?.nombre || estado?.sedeAcordada?.nombre || ""}`}</Dato>
             <Dato k="Modalidad">{hecho.modalidad}</Dato>
             <Dato k="Recibió">{hecho.receptor}</Dato>
-            <Dato k="Documentos">{hecho.documentosPendientes ? `Pendientes: ${hecho.observacionDocumentos}. Guía: ${hecho.referenciaGuia}` : "Sin documentos pendientes"}</Dato>
+            <Dato k="Documentos">{hecho.documentosPendientes ? `Pendientes: ${hecho.observacionDocumentos}` : "Sin documentos pendientes"}</Dato>
+            <Dato k="Guía de remisión"><span data-guia-guardada={hecho.guiaAdjunta ? "adjunta" : hecho.referenciaGuia ? "referencia" : "sin-guia"}>{[hecho.referenciaGuia, hecho.guiaAdjunta ? `archivo ${hecho.guiaAdjunta.nombre}` : ""].filter(Boolean).join(" · ") || "No se registró"}</span></Dato>
           </dl>
         </div>
       </Modal>
@@ -382,18 +391,34 @@ export function RegistrarEntregaModal({ venta, unidad, estado, onClose, onHecho,
         </div>
         <label className="flex items-start gap-2.5 text-[13.5px]">
           <input id="ent-docs" type="checkbox" className="mt-0.5 h-4 w-4 accent-marino-700" checked={f.documentosPendientes} onChange={(e) => cambiar("documentosPendientes", e.target.checked)} />
-          <span>Quedan documentos pendientes (tarjeta, placa u otros). <span className="text-slate-500">Se registra la guía de remisión; no se marcan como entregados.</span></span>
+          <span>Quedan documentos pendientes (tarjeta, placa u otros). <span className="text-slate-500">No se marcan como entregados.</span></span>
         </label>
         {f.documentosPendientes && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo etiqueta="Documentos pendientes" error={ver("observacionDocumentos")}>
-              <textarea id="ent-docs-obs" className="field-input" rows={2} maxLength={E.MAX_OBSERVACION + 20} value={f.observacionDocumentos} onChange={(e) => cambiar("observacionDocumentos", e.target.value)} placeholder="Por ejemplo: tarjeta y placa en trámite" />
-            </Campo>
-            <Campo etiqueta="Guía de remisión" error={ver("referenciaGuia")} ayuda="Serie y número de la guía.">
-              <input id="ent-guia" className="field-input" maxLength={E.MAX_GUIA + 10} value={f.referenciaGuia} onChange={(e) => cambiar("referenciaGuia", e.target.value)} placeholder="GR-F001-000123" />
-            </Campo>
-          </div>
+          <Campo etiqueta="Documentos pendientes" error={ver("observacionDocumentos")}>
+            <textarea id="ent-docs-obs" className="field-input" rows={2} maxLength={E.MAX_OBSERVACION + 20} value={f.observacionDocumentos} onChange={(e) => cambiar("observacionDocumentos", e.target.value)} placeholder="Por ejemplo: tarjeta y placa en trámite" />
+          </Campo>
         )}
+        {/* HU-020 (CP-032-07): la guía se registra con su referencia escrita, con el archivo o con ambos. Es obligatoria
+            (una de las dos) solo si quedan documentos pendientes. */}
+        <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10" data-guia-remision>
+          <legend className="px-1 text-[13px] font-semibold text-marino dark:text-white">Guía de remisión{f.documentosPendientes ? " *" : " (opcional)"}</legend>
+          <Campo etiqueta="Referencia" error={ver("referenciaGuia")} ayuda="Serie y número de la guía.">
+            <input id="ent-guia" className="field-input" maxLength={E.MAX_GUIA + 10} value={f.referenciaGuia} onChange={(e) => cambiar("referenciaGuia", e.target.value)} placeholder="GR-F001-000123" />
+          </Campo>
+          <div>
+            <span className="field-label">Archivo de la guía</span>
+            {f.guia ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-[13px] dark:border-white/10" data-guia-elegida={f.guia.name}>
+                <span className="min-w-0 truncate font-semibold text-marino dark:text-white">{f.guia.name} <span className="font-normal text-slate-500">· {pesoGuia(f.guia.size)}</span></span>
+                <button type="button" className="shrink-0 text-[12.5px] font-semibold text-acento hover:underline" onClick={() => cambiar("guia", null)} data-quitar-guia>Quitar</button>
+              </div>
+            ) : (
+              <input id="ent-guia-archivo" type="file" accept={TIPOS_GUIA.join(",")} className="block w-full text-[13px] text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-[12.5px] file:font-semibold file:text-marino dark:text-slate-300 dark:file:bg-white/10 dark:file:text-white"
+                onChange={(e) => { const a = e.target.files?.[0] || null; e.target.value = ""; cambiar("guia", a); }} />
+            )}
+            <p className={`mt-1 text-[12px] ${err.guia ? "font-medium text-acento" : "text-slate-500"}`} data-error-guia-archivo={err.guia ? "si" : ""}>{err.guia || `PDF, JPG, PNG o WebP, hasta ${Math.round(MAX_BYTES_GUIA / 1048576)} MB.`}</p>
+          </div>
+        </fieldset>
         <Campo etiqueta="Observación (opcional)" error={ver("observacion")}>
           <textarea id="ent-obs" className="field-input" rows={2} maxLength={E.MAX_OBSERVACION + 20} value={f.observacion} onChange={(e) => cambiar("observacion", e.target.value)} />
         </Campo>
