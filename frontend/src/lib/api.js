@@ -230,6 +230,12 @@ export const seguimientosPendientesApi = (responsable = null) => rpc("hu019_segu
   p_codusu_responsable: responsable ? Number(responsable) : null,
 });
 
+// HU-025: metas mensuales por sede (solo Gerente y Administradora; la base lo valida)
+export const metasConsultarApi = (mes, codsed = null) => rpc("hu025_consultar_metas", { p_mes: mes, p_codsed: codsed ? Number(codsed) : null });
+export const metaCrearApi = ({ codsed, mes, meta }) => rpc("hu025_crear_meta", { p_codsed: Number(codsed), p_mes: mes, p_meta: Number(meta) });
+export const metaEditarApi = ({ codmet, meta }) => rpc("hu025_editar_meta", { p_codmet: Number(codmet), p_meta: Number(meta) });
+export const metaEliminarApi = (codmet) => rpc("hu025_eliminar_meta", { p_codmet: Number(codmet) });
+
 // HU-030 · Facturas recibidas (importación de Michelle + funciones del panel en supabase-sprint2-mejoras.sql)
 export const BUCKET_FACTURAS = "facturas-compra";
 export const listarEquivalenciasImportacionApi = (ruc) => rpc("listar_equivalencias_importacion", { p_ruc_emisor: ruc });
