@@ -161,6 +161,18 @@ test('HU-005 API: efectivo válido no requiere referencia ni voucher', async () 
   assert.ok(llamadas.some(llamada => llamada.nombre === 'hu005_guardar_techo_separacion'));
 }));
 
+test('HU-005 API: Depósito admite contrato bancarizado y medios desconocidos se rechazan', async () => entorno(async (request, llamadas) => {
+  const depósito = await request({ ...requestValido, medioPago: 'Depósito', referencia: 'OP-DEPOSITO-005',
+    rutaEvidencia: 'separaciones/12/deposito.pdf', codusuConfirmador: 1 }, 'vendedor');
+  assert.equal(depósito.status, 201);
+  assert.equal((llamadas[0]!.parametros as Record<string, unknown>).p_metpagsep, 'Depósito');
+  assert.equal((llamadas[0]!.parametros as Record<string, unknown>).p_refsep, 'OP-DEPOSITO-005');
+  assert.equal((llamadas[0]!.parametros as Record<string, unknown>).p_codusu_confirmador, '1');
+  const llamadasAntes = llamadas.length;
+  assert.equal((await request({ ...requestValido, medioPago: 'Yape' }, 'vendedor')).status, 422);
+  assert.equal(llamadas.length, llamadasAntes);
+}));
+
 test('HU-005 API: mismo Idempotency-Key devuelve HTTP 201 y luego HTTP 200 con el mismo código', async () => {
   await entorno(async request => {
     const primera = await request();
@@ -378,6 +390,16 @@ test('HU-005 API: errores de concurrencia comercial se traducen a 409', async ()
   }
 });
 
+test('HU-005 API: PT741 transportado por PostgREST se traduce a 422 sin exponer el mensaje interno',async()=>{
+  await entorno(async request=>{
+    const r=await request();
+    assert.equal(r.status,422);
+    assert.equal(r.body.message,'El efectivo acumulado de la operación no puede superar S/ 2,000.00');
+    assert.ok(!JSON.stringify(r.body).includes('detalle SQL privado'));
+  },()=>({data:null,error:{code:'PGRST',message:JSON.stringify({code:'PT741',message:'detalle SQL privado'}),
+    details:JSON.stringify({status:422}),hint:'secreto'}}));
+});
+
 test('HU-005 API: ingreso, observación, responsable y responsable suplantado conservan errores esperados', async () => {
   const casos: Array<[unknown, string, number]> = [
     [{ ...requestValido, ingresoConfirmado: false }, 'PT427', 422],
@@ -463,7 +485,7 @@ for (const [code, status] of [
     if (code === 'PT438') assert.equal(respuesta.body.message,
       'La elección de techo no es compatible con el techo instalado en esta unidad');
     const mensajes: Record<string, string> = {
-      PT434: 'La captura de la transferencia no está guardada o no corresponde a esta moto',
+      PT434: 'La evidencia bancarizada no está guardada o no corresponde a esta moto',
       PT435: 'El adelanto no puede superar el precio de lista de la moto',
       PT436: 'La moto no tiene precio de lista registrado; regístralo en Modelos antes de separar',
       PT437: 'La fecha del adelanto no puede ser de hace más de 30 días',

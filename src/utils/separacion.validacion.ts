@@ -3,6 +3,7 @@ import { validarIdCompra } from './compra.validacion';
 import type {
   CrearSeparacionInput, DecisionTechoSeparacion, GuardarTechoSeparacionInput
 } from '../types/separacion.types';
+import type { MedioPagoOperacion } from '../types/medio-pago.types';
 
 const CAMPOS_PERMITIDOS = [
   'codcli', 'codusuResponsable', 'codusuConfirmador', 'monto', 'fechaPago', 'medioPago',
@@ -10,6 +11,7 @@ const CAMPOS_PERMITIDOS = [
 ] as const;
 
 const DECISIONES_TECHO: readonly DecisionTechoSeparacion[] = ['Por definir', 'Sin techo', 'Con techo'];
+const MEDIOS_PAGO: readonly MedioPagoOperacion[] = ['Efectivo', 'Transferencia', 'Depósito'];
 
 function validarObjeto(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body))
@@ -91,6 +93,9 @@ export function validarCrearSeparacion(
     throw new ErrorHttp(422, 'El adelanto mínimo para separar es S/ 100.00');
   if (typeof datos.medioPago !== 'string' || !datos.medioPago.trim())
     throw new ErrorHttp(400, 'medioPago es obligatorio y debe ser texto');
+  const medioPago = datos.medioPago.trim();
+  if (!MEDIOS_PAGO.includes(medioPago as MedioPagoOperacion))
+    throw new ErrorHttp(422, 'El medio de pago debe ser Efectivo, Transferencia o Depósito');
   if (typeof datos.ingresoConfirmado !== 'boolean')
     throw new ErrorHttp(400, 'ingresoConfirmado debe ser booleano');
   const codusuConfirmador = datos.codusuConfirmador === undefined
@@ -105,7 +110,7 @@ export function validarCrearSeparacion(
     p_codusu_confirmador: codusuConfirmador,
     p_monadesep: datos.monto,
     p_fecpagsep: validarFecha(datos.fechaPago),
-    p_metpagsep: datos.medioPago.trim(),
+    p_metpagsep: medioPago as MedioPagoOperacion,
     p_refsep: validarTextoOpcional(datos.referencia, 'referencia'),
     p_rutavouchersep: validarTextoOpcional(datos.rutaEvidencia, 'rutaEvidencia'),
     p_obssep: validarTextoOpcional(datos.observacion, 'observacion'),

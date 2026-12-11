@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { proveedoresTechoApi } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
+import * as H from "../../lib/hu017";
 import { pesoLegible } from "../../lib/archivos";
 import { fechaLarga } from "../../lib/validar";
 import { sinRespuesta, useConsultaCentral, useIntento } from "../../servicios/central";
@@ -81,7 +82,7 @@ export function Opcion({ nombre, valor, actual, onElegir, titulo, texto, deshabi
 }
 
 // Buscar un interesado (lead) por nombre o celular para completar los datos del comprador (OBS-S3-011)
-export function BuscarInteresado({ onElegir, disabled = false, id = "buscar-interesado" }) {
+export function BuscarInteresado({ onElegir, disabled = false, id = "buscar-interesado", ayuda = "" }) {
   const [texto, setTexto] = useState("");
   const [res, setRes] = useState(null); const [cargando, setCargando] = useState(false); const [error, setError] = useState("");
   const turno = useRef(0);
@@ -103,7 +104,7 @@ export function BuscarInteresado({ onElegir, disabled = false, id = "buscar-inte
     <div className="rounded-xl border border-dashed border-slate-200 p-3 dark:border-white/10" data-buscar-interesado>
       <label className="field-label" htmlFor={id}>¿Ya es un interesado registrado? (opcional)</label>
       <input id={id} type="search" className="field-input" placeholder="Busca por nombre o celular" maxLength={100} value={texto} autoComplete="off" disabled={disabled} onChange={(e) => setTexto(e.target.value)} />
-      <p className="mt-1 text-[12px] text-slate-400">{corto ? "Escribe al menos 2 letras o 3 dígitos del celular." : "Elige al interesado para completar sus datos. Revisa que nombres y apellidos queden bien separados."}</p>
+      <p className="mt-1 text-[12px] text-slate-400">{corto ? "Escribe al menos 2 letras o 3 dígitos del celular." : ayuda || "Elige al interesado para completar sus datos. Revisa que nombres y apellidos queden bien separados."}</p>
       {cargando && <p className="mt-1 text-[12.5px] text-slate-500" data-buscando>Buscando…</p>}
       {error && <p className="mt-1 text-[12.5px] font-medium text-acento" data-error-busqueda>{error}</p>}
       {res && !cargando && (res.length ? (
@@ -158,7 +159,8 @@ export default function SepararMotoCentral({ unidad, onClose, onHecho, onConflic
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { cargar(); }, [cargar]);
 
-  const transferencia = a.medio === "Transferencia";
+  // Transferencia o Depósito (HU-017): evidencia, número de operación y gerente que confirmó
+  const transferencia = H.esBancarizado(a.medio);
   const efectivo = a.medio === "Efectivo";
   const gerente = form?.gerentes.find((g) => g.codusu === a.confirmador);
   const nombreDe = (codusu) => form?.responsables.find((r) => r.codusu === codusu)?.nombre || form?.gerentes.find((g) => g.codusu === codusu)?.nombre || "";
@@ -189,6 +191,8 @@ export default function SepararMotoCentral({ unidad, onClose, onHecho, onConflic
     Object.assign(e, Object.fromEntries(Object.entries(S.erroresComprador(nuevo)).map(([k, v]) => [`c_${k}`, v])));
     const eMonto = S.errorMonto(a.monto, precio);
     if (eMonto) e.monto = eMonto;
+    // Bancarización (HU-017, escenario 18): el efectivo de la separación no pasa de S/ 2,000.00
+    else if (efectivo && H.superaTope(S.leerMonto(a.monto))) e.monto = "En efectivo se reciben hasta S/ 2,000.00. Registra este adelanto por transferencia o depósito.";
     const eFecha = S.errorFechaAdelanto(a.fecha);
     if (eFecha) e.fecha = eFecha;
     if (!a.medio) e.medio = "Elige cómo se pagó el adelanto.";
@@ -316,7 +320,7 @@ export default function SepararMotoCentral({ unidad, onClose, onHecho, onConflic
     const filas = [
       ["Comprador", S.textoComprador(hecho.comprador)],
       ["Adelanto", `${S.soles(hecho.monto)} en ${String(hecho.medioPago).toLowerCase()}${hecho.referencia ? `, operación ${hecho.referencia}` : ""}, del ${fechaLarga(hecho.fechaPago)}`],
-      [hecho.medioPago === "Transferencia" ? "Ingreso confirmado por" : "Recibido por", nombreDe(String(hecho.confirmadoPor))],
+      [H.esBancarizado(hecho.medioPago) ? "Ingreso confirmado por" : "Recibido por", nombreDe(String(hecho.confirmadoPor))],
       ["Techo", textoTecho],
       ["Responsable", nombreDe(String(hecho.codusuResponsable))],
       ["Registrada", `${fechaCompleta(hecho.fechaRegistro)}, por ${nombreDe(String(hecho.codusuAutor))}`],
@@ -413,15 +417,16 @@ export default function SepararMotoCentral({ unidad, onClose, onHecho, onConflic
               {precio === null && <Aviso tipo="aviso"><span data-sin-precio>{S.SIN_PRECIO}</span></Aviso>}
               <fieldset>
                 <legend className="field-label">¿Cómo se pagó?</legend>
-                <div className="grid gap-2 sm:grid-cols-2" data-medio-pago>
+                <div className="grid gap-2 sm:grid-cols-3" data-medio-pago>
                   <Opcion nombre="sep-medio" valor="Transferencia" actual={a.medio} onElegir={(v) => cambiarA("medio", v)} titulo="Transferencia" texto="Con la captura y el gerente que confirmó que el dinero ingresó." />
-                  <Opcion nombre="sep-medio" valor="Efectivo" actual={a.medio} onElegir={(v) => cambiarA("medio", v)} titulo="Efectivo" texto="Recibido en mano. Se anota cómo se recibió; no pide captura." />
+                  <Opcion nombre="sep-medio" valor="Depósito" actual={a.medio} onElegir={(v) => cambiarA("medio", v)} titulo="Depósito" texto="En la cuenta de la empresa, con su voucher y el gerente que confirmó." />
+                  <Opcion nombre="sep-medio" valor="Efectivo" actual={a.medio} onElegir={(v) => cambiarA("medio", v)} titulo="Efectivo" texto="Recibido en mano, hasta S/ 2,000.00. No pide captura." />
                 </div>
                 {ver("medio") && <p className="mt-1 text-[12px] font-medium text-acento">{ver("medio")}</p>}
               </fieldset>
 
               {transferencia && (
-                <div className="space-y-3" data-detalle-medio="Transferencia">
+                <div className="space-y-3" data-detalle-medio={a.medio}>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Campo etiqueta="N° de operación" error={ver("referencia")}><input id="sep-referencia" className="field-input cifra" value={a.referencia} autoComplete="off" placeholder="Ej. 00123456" onChange={(e) => cambiarA("referencia", S.filtrarReferencia(e.target.value))} /></Campo>
                     <Campo etiqueta="Gerente que confirmó el ingreso" error={ver("confirmador")}>
@@ -431,7 +436,7 @@ export default function SepararMotoCentral({ unidad, onClose, onHecho, onConflic
                       </select>
                     </Campo>
                   </div>
-                  <Campo etiqueta="Captura de la transferencia" error={ver("archivo")} ayuda="Imagen JPG, PNG o WEBP, o PDF, de hasta 5 MB. Se guarda como evidencia; por sí sola no confirma el pago.">
+                  <Campo etiqueta={a.medio === "Depósito" ? "Voucher del depósito" : "Captura de la transferencia"} error={ver("archivo")} ayuda="Imagen JPG, PNG o WEBP, o PDF, de hasta 5 MB. Se guarda como evidencia; por sí sola no confirma el pago.">
                     {a.archivo
                       ? <VistaCaptura archivo={a.archivo} guardada={captura?.firma === CAPTURA_DE(a.archivo)} onQuitar={() => { cambiarA("archivo", null); if (archivoRef.current) archivoRef.current.value = ""; }} />
                       : <input id="sep-captura" ref={archivoRef} type="file" accept={S.TIPOS_CAPTURA.join(",")} className="field-input" onChange={(e) => { const f = e.target.files?.[0] || null; cambiarA("archivo", f); if (f) setErr((p) => ({ ...p, archivo: S.errorCaptura(f) || undefined })); }} />}
@@ -560,7 +565,7 @@ export function SeparacionActivaCard({ unidad, puedeTecho = true, onCambio, onVe
   const filas = s ? [
     ["Comprador", S.textoComprador(s.comprador) || "Sin dato"],
     ["Adelanto", `${S.soles(s.monto)} en ${String(s.medioPago).toLowerCase()}${s.referencia ? `, operación ${s.referencia}` : ""}${s.fechaPago ? `, del ${fechaLarga(s.fechaPago)}` : ""}`],
-    [s.medioPago === "Adelanto de pedido" ? "Vinculado por" : s.medioPago === "Transferencia" ? "Ingreso confirmado por" : "Recibido por", s.confirmador ? `${s.confirmador.nombre}${s.fechaConfirmacion ? `, ${fechaCompleta(s.fechaConfirmacion)}` : ""}` : "Sin constancia"],
+    [s.medioPago === "Adelanto de pedido" ? "Vinculado por" : H.esBancarizado(s.medioPago) ? "Ingreso confirmado por" : "Recibido por", s.confirmador ? `${s.confirmador.nombre}${s.fechaConfirmacion ? `, ${fechaCompleta(s.fechaConfirmacion)}` : ""}` : "Sin constancia"],
     ...(s.medioPago === "Adelanto de pedido" ? [["Origen del dinero", "Recibos originales en Pedidos sin unidad. Vincular el pedido no genera otro cobro."]] : []),
     ["Responsable", s.responsable?.nombre || "Sin responsable"],
     ["Registrada", `${fechaCompleta(s.fechaRegistro)}${s.autor ? `, por ${s.autor.nombre}` : ""}`],

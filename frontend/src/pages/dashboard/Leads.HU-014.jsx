@@ -8,11 +8,12 @@ import { Aviso, btnMini, btnMiniPeligro, Campo, Card, Modal, PageHeader, Stat, T
 import { RankingBarras } from "../../components/charts";
 import { esCelular, esNombre, hoyLocal, limpiarTexto, MSJ, soloDigitos, soloLetras } from "../../lib/validar";
 import { MODO_REAL, WHATSAPP_NUMERO } from "../../lib/config";
-import { listarCanalesWhatsapp, listarUsuariosSupabase, registrarLeadApi } from "../../lib/api";
+import { guardarColorLeadApi, listarCanalesWhatsapp, listarUsuariosSupabase, registrarLeadApi } from "../../lib/api";
+import * as H from "../../lib/hu017";
 import { mensajeError } from "../../lib/errores";
 import { EstadoConexion } from "../../components/dashboard/Sprint2";
 import LeadsCentral from "../../components/dashboard/LeadsCentral";
-import { inventarioApi } from "../../servicios/central";
+import { formularioPedidoApi } from "../../servicios/pedidoCentral";
 
 const TONO = { Nuevo: "bg-sky-100 text-sky-700", "En seguimiento": "bg-amber-100 text-amber-700", Cotizado: "bg-violet-100 text-violet-700", "Cerrado ganado": "bg-emerald-100 text-emerald-700", Perdido: "bg-slate-200 text-slate-600" };
 const VACIO = { contacto: "", telefono: "", canal: "", modelo: "", color: "", sede: "Comas", responsable: "", codusu: "", proximo: "", estado: "Nuevo", nota: "", primerContacto: true, otraOportunidad: false };
@@ -78,25 +79,23 @@ export default function Leads() {
   const codsedDe = (nombre) => sedes.find((s) => s.nombre === nombre)?.codsed || null;
   const nuevoReal = MODO_REAL && !modal?.lead;
 
-  // Color de interés (DEF-LDS-001): los colores activos del modelo y los que hay en el inventario central para ese
-  // modelo (sin contar las vendidas), entre los cinco que acepta la API. Si el inventario no responde, los del modelo.
-  const [coloresInventario, setColoresInventario] = useState({});
+  // Color de interés. Base central (HU-017, EMT-191): colores activos del catálogo del modelo (colormodelo) o «Por
+  // definir». El registro (POST /api/leads) no recibe colores del catálogo, así que se guarda justo después con
+  // hu017_guardar_color_lead. Sin conexión (demo) se mantiene la lista anterior.
+  const [catalogo, setCatalogo] = useState({ form: null, error: false });
   const abiertoNuevo = Boolean(modal) && nuevoReal;
   useEffect(() => {
-    if (!abiertoNuevo) return undefined;
+    if (!abiertoNuevo || catalogo.form) return undefined;
     let vivo = true;
-    inventarioApi().then(({ unidades }) => {
-      if (!vivo) return;
-      const m = {};
-      unidades.filter((u) => u.comercial !== "Vendida").forEach((u) => { (m[String(u.codmod)] ||= new Set()).add(colorLead(u.coluni)); });
-      setColoresInventario(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, [...v].filter(Boolean)])));
-    }).catch(() => {});
+    formularioPedidoApi().then((d) => { if (vivo) setCatalogo({ form: d || { modelos: [] }, error: false }); })
+      .catch(() => { if (vivo) setCatalogo({ form: null, error: true }); });
     return () => { vivo = false; };
-  }, [abiertoNuevo]);
+  }, [abiertoNuevo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const coloresCatalogo = (m) => (m?.codmodApi ? H.coloresDe(catalogo.form, m.codmodApi) : []);
   const coloresDe = (m) => {
     if (!m) return [];
-    const hay = new Set([...(m.colores || []), ...(nuevoReal ? coloresInventario[String(m.codmodApi || "")] || [] : [])].map(colorLead));
-    const extra = nuevoReal ? [] : (m.colores || []).filter((c) => !COLORES_LEAD.includes(c));
+    const hay = new Set((m.colores || []).map(colorLead));
+    const extra = (m.colores || []).filter((c) => !COLORES_LEAD.includes(c));
     return [...COLORES_LEAD.filter((c) => hay.has(c)), ...extra];
   };
 
@@ -179,9 +178,11 @@ export default function Leads() {
     const modelo = modelosLead.find((m) => m.id === datos.modelo);
     const resp = responsablesApi.find((r) => r.codusu === datos.codusu);
     const { canlea, orilea } = canalApi(datos.canal);
-    const collea = COLORES_LEAD.find((c) => c.toLowerCase() === String(datos.color || "").toLowerCase()) || null;
+    // HU-017: el color elegido (catálogo o «Por definir») se guarda después del registro
+    const colorElegido = H.datosColor(datos.color);
+    const nombreColor = datos.color === H.VALOR_POR_DEFINIR ? H.POR_DEFINIR : coloresCatalogo(modelo).find((c) => String(c.codcmo) === datos.color)?.nombre || "";
     const previo = dupApi?.codlea || duplicado?.codlea;
-    const nota = [datos.nota, datos.color && !collea ? `Color de interés: ${datos.color}.` : "",
+    const nota = [datos.nota,
       otra && (dupApi || duplicado) ? `Otra oportunidad del mismo cliente${previo ? ` (lead #${previo})` : ""}.` : ""].filter(Boolean).join(" ");
     const codsed = codsedDe(datos.sede);
     setEnviando(true);
@@ -189,14 +190,19 @@ export default function Leads() {
       const r = await registrarLeadApi({
         nomlea: datos.contacto, tellea: datos.telefono, codmod: modelo.codmodApi, canlea, orilea,
         ...(codsed ? { codsed } : {}), ...(canlea === "WhatsApp" ? { codcwa: canalWa } : {}),
-        collea, codusu: datos.codusu, estlea: "Nuevo", fecprosle: instanteContacto(proximo), obslea: nota || null, nueva_oportunidad: otra,
+        collea: null, codusu: datos.codusu, estlea: "Nuevo", fecprosle: instanteContacto(proximo), obslea: nota || null, nueva_oportunidad: otra,
       });
       const codlea = r.data?.codlea;
+      let avisoColor = "";
+      if (colorElegido && codlea) {
+        try { await guardarColorLeadApi({ codlea, ...colorElegido }); }
+        catch (er) { avisoColor = ` El color no se guardó (${mensajeError(er)}): elígelo con «Cambiar color».`; }
+      }
       const nombre = resp?.nombre || datos.responsable;
       const id = leads.reduce((m, l) => Math.max(m, Number(l.id) || 0), 0) + 1;
       // Queda anotado en este equipo para mostrarlo mientras la lista completa no esté disponible
-      agregar("leads", { id, ...datos, nota, responsable: nombre, codlea, estado: "Nuevo", fecha: hoy, registrado: new Date().toISOString(), nombreModelo: nombreModelo(datos.modelo) }, `Lead #${codlea} registrado: ${datos.contacto}`);
-      toast(`Lead #${codlea} registrado. Primer contacto: ${proximo === hoy ? "hoy" : proximo}`);
+      agregar("leads", { id, ...datos, color: nombreColor, nota, responsable: nombre, codlea, estado: "Nuevo", fecha: hoy, registrado: new Date().toISOString(), nombreModelo: nombreModelo(datos.modelo) }, `Lead #${codlea} registrado: ${datos.contacto}`);
+      toast(`Lead #${codlea} registrado. Primer contacto: ${proximo === hoy ? "hoy" : proximo}` + avisoColor);
       setModal(null); setToken((t) => t + 1);
     } catch (e) {
       const msg = mensajeError(e);
@@ -379,7 +385,15 @@ export default function Leads() {
               </select>
             : <select id="lead-responsable" className="field-input" value={form.responsable} onChange={set("responsable")}>{[...new Set([SIN, ...vendedores.map((v) => v.nombre), ...(form.responsable ? [form.responsable] : [])])].map((n) => <option key={n}>{n}</option>)}</select>}</Campo>
           {modal?.lead && <Campo etiqueta="Estado"><select className="field-input" value={form.estado} onChange={set("estado")}>{ESTADOS_LEAD.map((c) => <option key={c}>{c}</option>)}</select></Campo>}
-          <Campo etiqueta="Color de interés"><select id="lead-color" className="field-input" value={form.color} onChange={set("color")} disabled={!modeloForm}><option value="">{modeloForm ? "Cualquiera" : "Elige primero el modelo"}</option>{coloresDe(modeloForm).map((c) => <option key={c}>{c}</option>)}</select></Campo>
+          {nuevoReal ? (
+            <Campo etiqueta="Color de interés" ayuda={!modeloForm ? undefined : catalogo.error ? "No se pudo cargar el catálogo de colores: podrás elegirlo luego con «Cambiar color»." : "Colores del catálogo de este modelo."}>
+              <select id="lead-color" className="field-input" value={form.color} onChange={set("color")} disabled={!modeloForm || !catalogo.form} data-colores={coloresCatalogo(modeloForm).length}>
+                <option value="">{!modeloForm ? "Elige primero el modelo" : catalogo.form || catalogo.error ? "Sin registrar" : "Cargando colores…"}</option>
+                {modeloForm && catalogo.form && <option value={H.VALOR_POR_DEFINIR}>{H.POR_DEFINIR}</option>}
+                {coloresCatalogo(modeloForm).map((c) => <option key={c.codcmo} value={String(c.codcmo)}>{c.nombre}</option>)}
+              </select>
+            </Campo>
+          ) : <Campo etiqueta="Color de interés"><select id="lead-color" className="field-input" value={form.color} onChange={set("color")} disabled={!modeloForm}><option value="">{modeloForm ? "Cualquiera" : "Elige primero el modelo"}</option>{coloresDe(modeloForm).map((c) => <option key={c}>{c}</option>)}</select></Campo>}
           {nuevoReal && <Campo etiqueta="Primer contacto" error={err.proximo}><input id="lead-proximo" type="date" className="field-input" min={hoy} value={form.proximo} onChange={set("proximo")} /></Campo>}
           <Campo etiqueta="Notas" error={err.nota} className="sm:col-span-2"><textarea className="field-input" rows={2} maxLength={520} value={form.nota} onChange={set("nota")} placeholder="Qué preguntó, cuándo prefiere que lo llamen…" /></Campo>
           {!modal?.lead && !MODO_REAL && (

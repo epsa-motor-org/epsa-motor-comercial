@@ -225,7 +225,7 @@ test('HU-005 apoyo: la separación con una captura inexistente o de otra moto re
     })
   });
   assert.equal(r.status, 422);
-  assert.equal(r.body.message, 'La captura de la transferencia no está guardada o no corresponde a esta moto');
+  assert.equal(r.body.message, 'La evidencia bancarizada no está guardada o no corresponde a esta moto');
 }, () => errorRPC('PT434', 'La captura no está guardada o no corresponde a esta moto')));
 
 test('HU-005 apoyo: consulta la separación activa de una moto para los tres roles', async () => entorno(async (base, llamadas) => {

@@ -7,15 +7,17 @@
 // HU-019: la bandeja la entrega la base (hu019_seguimientos_pendientes): pendientes por urgencia en el día de Lima
 // (vencidos, para hoy, sin fecha y próximos), con sus conteos y el filtro por responsable. Se completa con
 // seguimiento_listar para la etapa, el color y la pestaña Cerrados. Semáforo rojo/ámbar/verde (lib/seguimiento.js).
+// HU-017: «Venta concretada» ya no es un avance: abre el registro de la venta (HU-006) con el interesado elegido, y la
+// venta lo deja como venta concretada. «Etapa» cambia la etapa con motivo al cerrar o reabrir, y «Color» guarda el color
+// de interés desde el catálogo del modelo (EtapaLead.jsx).
 // HU-018: el próximo contacto es un día de Lima. Se programa o reprograma con «Programar»/«Reprogramar» en la fila
 // (hu018_programar_proximo_contacto, con versión) o al registrar un avance. En el avance, la fecha vacía mantiene el
 // compromiso; al cerrar, la base lo quita (lib/proximo.js y ProximoContacto.jsx).
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useApp } from "../../store/appStore.jsx";
 import { seguimientoListarApi, seguimientoRegistrarApi, seguimientosPendientesApi, ventasListarApi } from "../../lib/api";
-import { DETALLE_MAX, TIPOS_AVANCE, TIPO_INICIAL, avanceGuardadoEn, datosAvance, errorDetalle, interesadoDesactualizado, largo, largoDetalle } from "../../lib/avances";
+import { DETALLE_MAX, TIPOS_AVANCE, TIPO_INICIAL, avanceGuardadoEn, datosAvance, errorDetalle, interesadoDesactualizado, largoDetalle } from "../../lib/avances";
 import { mensajeError } from "../../lib/errores";
 import { hoyLocal as hoyLima, limpiarTexto } from "../../lib/validar";
 import { ESTADOS_VISUALES, VISTAS, contar, conteosDesdeResumen, diaProximo, enVista, esAbierto, estadoVisual, ordenarComoBandeja, ordenarPorActividad, situacion, unirConDetalle } from "../../lib/seguimiento";
@@ -25,6 +27,9 @@ import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./H
 import { Pestanas, Pill } from "./Sprint2";
 import { AvisoConexion, BarraActualizacion, capital, sinApi } from "./Central";
 import SeccionPendiente from "./SeccionPendiente";
+import { ModalColorLead, ModalEtapaLead } from "./EtapaLead";
+import { VenderDesdeLead } from "./VentasCentral";
+import * as H from "../../lib/hu017";
 import { compromisoDe, errorProximo, instanteDeDia, mensajeProximo, proximoDesactualizado, textoCompromiso, textoDia } from "../../lib/proximo";
 import { ModalProximoContacto } from "./ProximoContacto";
 
@@ -37,7 +42,6 @@ export { ESTADOS_VISUALES, estadoVisual, situacion };
 const ETAPAS = ["Nuevo", "Contactado", "En seguimiento", "Convertido", "Cerrado"];
 // Acción principal de cada fila (HU-019: una acción directa por fila; las demás quedan como secundarias)
 const btnPrincipal = "inline-flex items-center gap-1.5 rounded-lg bg-marino-700 px-2.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-marino-800 dark:bg-white dark:text-marino dark:hover:bg-slate-100";
-const PAGOS = ["Contado", "Financiamiento", "Crédito directo"];
 const celular9 = (t) => String(t || "").replace(/\D/g, "").slice(-9);
 
 // Lista de interesados y su historial (vendedor: los suyos; gerencia: todos)
@@ -66,6 +70,7 @@ export function respaldoActualizacion(l) {
 export default function SeguimientoCentral() {
   const { puede } = useAuth();
   const gestiona = puede("leads.asignar");
+  const vende = puede("separaciones.registrar");
   const { state, pathname } = useLocation();
   const nav = useNavigate();
   const consulta = useSeguimiento();
@@ -82,6 +87,8 @@ export default function SeguimientoCentral() {
   const [registrar, setRegistrar] = useState(null); // { lead, modo: "avance" | "venta" }
   const [programarDe, setProgramarDe] = useState("");
   const [historial, setHistorial] = useState(null);
+  // HU-017: se guarda el código y se busca en la lista vigente, así el cambio de etapa usa siempre la versión actual
+  const [etapaDe, setEtapaDe] = useState(""); const [colorDe, setColorDe] = useState("");
   const todos = useMemo(() => consulta.data || [], [consulta.data]);
   // El día de referencia es el de la base (Lima); mientras llega, el de Lima calculado aquí
   const hoy = bandeja.data?.fechaReferencia || hoyLima();
@@ -171,8 +178,9 @@ export default function SeguimientoCentral() {
             <span>Interesado</span><span>Próximo contacto</span><span>Última actualización</span><span>Estado</span><span className="text-right">Acciones</span>
           </div>
           <ul className="divide-y divide-slate-100 dark:divide-white/10" data-lista-seguimiento>
-            {lista.map((l) => <FilaInteresado key={l.codlea} l={l} hoy={hoy} gestiona={gestiona} act={porLead.get(String(l.codlea))}
-              onRegistrar={(modo) => setRegistrar({ lead: l, modo })} onHistorial={() => setHistorial(l)} onProgramar={() => setProgramarDe(String(l.codlea))} />)}
+            {lista.map((l) => <FilaInteresado key={l.codlea} l={l} hoy={hoy} gestiona={gestiona} vende={vende} act={porLead.get(String(l.codlea))}
+              onRegistrar={(modo) => setRegistrar({ lead: l, modo })} onHistorial={() => setHistorial(l)} onProgramar={() => setProgramarDe(String(l.codlea))}
+              onEtapa={() => setEtapaDe(String(l.codlea))} onColor={() => setColorDe(String(l.codlea))} />)}
           </ul>
         </Card>
       )}
@@ -180,6 +188,8 @@ export default function SeguimientoCentral() {
       <ModalContacto lead={registrar?.lead} venta={registrar?.modo === "venta"} onClose={() => setRegistrar(null)} onHecho={refrescar} />
       <ModalProximoContacto lead={programarDe ? (pendientes.find((x) => String(x.codlea) === programarDe) || todos.find((x) => String(x.codlea) === programarDe)) : null} nombreDe={nombreDe} onClose={() => setProgramarDe("")} onHecho={refrescar} />
       <ModalHistorialLead lead={historial} respaldo={historial?.historial || []} onClose={() => setHistorial(null)} />
+      <ModalEtapaLead lead={etapaDe ? todos.find((x) => String(x.codlea) === etapaDe) : null} onClose={() => setEtapaDe("")} onHecho={refrescar} />
+      <ModalColorLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) : null} onClose={() => setColorDe("")} onHecho={() => consulta.refrescar(true)} />
     </div>
   );
 }
@@ -188,7 +198,7 @@ export default function SeguimientoCentral() {
 // Fila de un interesado: datos, próximo contacto, última actualización, estado y acciones
 // ---------------------------------------------------------------------------------------------
 const COLUMNAS = "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,0.8fr)_auto]";
-function FilaInteresado({ l, hoy, gestiona, act, onRegistrar, onHistorial, onProgramar }) {
+function FilaInteresado({ l, hoy, gestiona, vende, act, onRegistrar, onHistorial, onProgramar, onEtapa, onColor }) {
   const s = situacion(l, hoy);
   const e = estadoVisual(l, hoy);
   const cel = celular9(l.tellea);
@@ -196,7 +206,8 @@ function FilaInteresado({ l, hoy, gestiona, act, onRegistrar, onHistorial, onPro
     <li className={`grid gap-3 px-5 py-4 lg:items-center lg:gap-4 ${COLUMNAS}`} data-seguimiento={l.codlea} data-estado-visual={e.texto} data-situacion={s}>
       <div className="min-w-0">
         <p className="truncate font-bold text-marino dark:text-white">{l.nomlea}</p>
-        <p className="text-[12.5px] text-slate-500">{l.tellea || "Sin celular"}{l.nommod && ` · ${l.nommod}`}{l.collea && ` · ${capital(l.collea)}`}</p>
+        <p className="text-[12.5px] text-slate-500">{l.tellea || "Sin celular"}{l.nommod && ` · ${l.nommod}`}{(l.colorPreferencia || l.collea) && <span data-color-lead={l.colorPreferencia?.estado || ""}>{` · ${capital(H.textoColor(l.colorPreferencia, l.collea))}`}{H.esHistorico(l.colorPreferencia) && " (anterior)"}</span>}
+          {l.codmod && <button type="button" className="ml-1.5 text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={onColor} data-cambiar-color>Cambiar color</button>}</p>
         {gestiona && <p className="text-[12px] text-slate-400">{l.responsable ? `A cargo de ${l.responsable.nombre}` : "Sin responsable: asígnalo en Leads"}</p>}
       </div>
       <div className="text-[13px]">
@@ -210,10 +221,11 @@ function FilaInteresado({ l, hoy, gestiona, act, onRegistrar, onHistorial, onPro
         <span className="text-[12px] text-slate-400 lg:hidden">Última actualización</span>
         <UltimaActualizacion act={act} respaldo={respaldoActualizacion(l)} onAbrir={onHistorial} />
       </div>
-      <div><Pill tono={e.tono}>{e.texto}</Pill>{esAbierto(l) && <span className="mt-1 block text-[12px] text-slate-400" data-etapa>{ETIQUETA_ESTADO[l.estlea]}</span>}</div>
+      <div><Pill tono={e.tono}>{e.texto}</Pill>{esAbierto(l) && <span className="mt-1 block text-[12px] text-slate-400" data-etapa>{ETIQUETA_ESTADO[l.estlea]}</span>}
+        <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={onEtapa} data-cambiar-etapa>Cambiar etapa</button></div>
       <div className="flex flex-wrap gap-1.5 lg:justify-end">
         <button className={btnPrincipal} onClick={() => onRegistrar("avance")} data-registrar-contacto data-registrar-avance>Registrar avance</button>
-        {ABIERTO(l) && <button className={btnMini} onClick={() => onRegistrar("venta")} data-venta-concretada>Venta concretada</button>}
+        {ABIERTO(l) && vende && <button className={btnMini} onClick={() => onRegistrar("venta")} data-venta-concretada>Venta concretada</button>}
         {cel.length === 9 && <a className={btnMini} target="_blank" rel="noopener noreferrer" href={`https://wa.me/51${cel}?text=${encodeURIComponent(`Hola ${l.nomlea.split(" ")[0]}, te saluda EPSA Motor.`)}`}>WhatsApp</a>}
         {cel.length === 9 && <a className={btnMini} href={`tel:+51${cel}`}>Llamar</a>}
       </div>
@@ -224,12 +236,11 @@ function FilaInteresado({ l, hoy, gestiona, act, onRegistrar, onHistorial, onPro
 // ---------------------------------------------------------------------------------------------
 // HU-016 · Registrar un avance comercial. Se usa en Seguimiento y en Leads.
 // El autor y la fecha y hora los pone la base con la sesión; el vendedor solo registra en sus interesados.
+// HU-017: la venta concretada ya no es un avance (la base lo rechaza). Con venta=true se abre el registro de la venta
+// con el interesado elegido; un interesado con venta vigente no cambia de etapa desde aquí.
 // ---------------------------------------------------------------------------------------------
 export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const toast = useToast();
-  const nav = useNavigate();
-  const { publicos = [] } = useApp();
-  const precio = publicos.find((m) => String(m.codmodApi) === String(lead?.codmod))?.precioDesde;
   const [f, setF] = useState({});
   const [err, setErr] = useState({});
   const [enviando, setEnviando] = useState(false);
@@ -238,10 +249,11 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const [abiertoPara, setAbiertoPara] = useState("");
   if (abiertoPara !== clave) {
     setAbiertoPara(clave);
-    setF({ tipo: venta ? "Venta" : TIPO_INICIAL, detalle: "", estado: venta ? "Convertido" : "", fecha: "", pago: PAGOS[0], monto: precio ? String(precio) : "" });
+    setF({ tipo: TIPO_INICIAL, detalle: "", estado: "", fecha: "" });
     setErr({}); setEnviando(false);
   }
   if (!lead) return null;
+  if (venta) return <VenderDesdeLead lead={lead} onClose={onClose} onHecho={onHecho} />;
   const hoy = hoyLima();
   const convertido = lead.estlea === "Convertido";
   const cierra = ["Convertido", "Cerrado"].includes(f.estado || lead.estlea);
@@ -249,21 +261,17 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const compromiso = compromisoDe(lead, hoy);
   const set = (k, v) => { setF((p) => ({ ...p, [k]: v, ...(k === "estado" && v === "Cerrado" ? { fecha: "" } : {}) })); setErr((x) => ({ ...x, [k]: undefined, general: undefined })); };
 
-  const detalleVenta = () => ["Venta concretada", f.pago, f.monto ? `S/ ${Number(f.monto).toLocaleString("es-PE", { minimumFractionDigits: 2 })}` : "", limpiarTexto(f.detalle)].filter(Boolean).join(" · ");
-
   function validar() {
     const x = {};
-    const errDet = errorDetalle(f.detalle, { opcional: venta });
+    const errDet = errorDetalle(f.detalle);
     if (errDet) x.detalle = errDet;
-    else if (venta && largo(detalleVenta()) > DETALLE_MAX) x.detalle = `Acórtalo: el detalle admite hasta ${DETALLE_MAX - (largo(detalleVenta()) - largoDetalle(f.detalle))} caracteres en una venta.`;
-    if (venta && f.monto && !(Number(f.monto) > 0 && Number(f.monto) < 1000000)) x.monto = "Escribe un monto válido o déjalo vacío.";
     const eF = errorProximo({ fecha: f.fecha, cierra, hoy });
     if (eF) x.fecha = eF;
     setErr(x); return Object.keys(x).length === 0;
   }
 
   function listo(datos) {
-    toast(venta ? `Venta concretada con ${lead.nomlea}` : datos.proximo ? `Avance guardado. Próximo contacto: ${textoDia(f.fecha)}` : "Avance guardado");
+    toast(datos.proximo ? `Avance guardado. Próximo contacto: ${textoDia(f.fecha)}` : "Avance guardado");
     onHecho?.(); onClose();
   }
 
@@ -271,7 +279,7 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
     e.preventDefault();
     if (enviando || !validar()) return;
     // El próximo contacto es un día de Lima: se envía su mediodía y la base guarda ese día (HU-018)
-    const datos = datosAvance({ codlea: lead.codlea, tipo: f.tipo, detalle: venta ? detalleVenta() : f.detalle, estado: f.estado || null,
+    const datos = datosAvance({ codlea: lead.codlea, tipo: f.tipo, detalle: f.detalle, estado: f.estado || null,
       proximo: f.fecha && !cierra ? instanteDeDia(f.fecha) : null });
     const desde = Date.now();
     setEnviando(true);
@@ -282,23 +290,17 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
       // Sin respuesta del servidor: antes de permitir otro intento se revisa si el avance ya quedó guardado
       if (sinRespuesta(er) && await seguimientoListarApi().then((l) => avanceGuardadoEn(l, { ...datos, desde })).catch(() => false)) return listo(datos);
       // El interesado ya no está a cargo de esta cuenta, ya no existe, su etapa o su fecha cambió: se actualiza y se avisa
-      if (interesadoDesactualizado(er) || proximoDesactualizado(er)) onHecho?.();
+      if (interesadoDesactualizado(er) || H.etapaDesactualizada(er) || proximoDesactualizado(er)) onHecho?.();
       const mFecha = mensajeProximo(er);
-      setErr(mFecha && /PT750/.test(er?.detalle?.code || "") ? { fecha: mFecha } : { general: mFecha || mensajeError(er) }); setEnviando(false);
+      setErr(mFecha && /PT750/.test(er?.detalle?.code || "") ? { fecha: mFecha } : { general: H.mensajeEtapa(er) || mFecha || mensajeError(er) }); setEnviando(false);
     }
   }
 
   return (
-    <Modal abierto onClose={onClose} titulo={venta ? `Venta concretada · ${lead.nomlea}` : `Registrar avance · ${lead.nomlea}`} ancho="max-w-lg"
-      confirmarGuardar={venta ? { titulo: "¿Registrar la venta?", texto: `${lead.nomlea} quedará como «Venta concretada»${lead.nommod ? ` por el ${lead.nommod}` : ""}.`, boton: "Registrar venta", validar } : false}
-      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button form="f-contacto" className="btn btn-primary !py-2" disabled={enviando}>{enviando ? "Guardando…" : venta ? "Registrar venta" : "Guardar avance"}</button></>}>
+    <Modal abierto onClose={onClose} titulo={`Registrar avance · ${lead.nomlea}`} ancho="max-w-lg"
+      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button form="f-contacto" className="btn btn-primary !py-2" disabled={enviando}>{enviando ? "Guardando…" : "Guardar avance"}</button></>}>
       <form id="f-contacto" onSubmit={guardar} className="grid gap-4 sm:grid-cols-2" noValidate data-modal-contacto data-modal-avance>
         <p className="text-[13px] text-slate-500 sm:col-span-2">{[lead.tellea, lead.nommod].filter(Boolean).join(" · ")}{lead.tellea || lead.nommod ? " · " : ""}Estado actual: <b>{ETIQUETA_ESTADO[lead.estlea] || lead.estlea}</b></p>
-        {venta ? <>
-          <Campo etiqueta="Forma de pago"><select id="ct-pago" className="field-input" value={f.pago} onChange={(e) => set("pago", e.target.value)}>{PAGOS.map((p) => <option key={p}>{p}</option>)}</select></Campo>
-          <Campo etiqueta="Monto de la venta (S/)" error={err.monto} ayuda={precio ? "Precio del modelo en la web; cámbialo si acordaron otro." : "Escribe el monto acordado."}><input id="ct-monto" className="field-input" inputMode="decimal" value={f.monto} onChange={(e) => set("monto", e.target.value.replace(/[^\d.]/g, "").slice(0, 10))} placeholder="Ej: 17899" /></Campo>
-          <Campo etiqueta="Detalle (opcional)" className="sm:col-span-2" error={err.detalle}><textarea id="ct-detalle" rows={3} maxLength={DETALLE_MAX + 100} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: recoge la moto el sábado en la sede Comas" /></Campo>
-        </> : <>
         <Campo etiqueta="Tipo de avance"><select id="ct-tipo" className="field-input" value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{TIPOS_AVANCE.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}</select></Campo>
         <Campo etiqueta="Estado del interesado" ayuda={convertido ? "Tiene una venta vigente: su etapa la mantiene la venta." : undefined}><select id="ct-estado" className="field-input" value={f.estado} disabled={convertido} onChange={(e) => set("estado", e.target.value)}>
           <option value="">{lead.estlea === "Nuevo" ? "Contactado (primer contacto)" : "Sin cambios"}</option>
@@ -307,9 +309,8 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
         <Campo etiqueta="¿Qué pasó?" className="sm:col-span-2" error={err.detalle} ayuda={`${largoDetalle(f.detalle)}/${DETALLE_MAX}${f.estado === "Cerrado" ? ". Queda como motivo del cierre." : ""}`}><textarea id="ct-detalle" rows={3} maxLength={DETALLE_MAX + 100} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: le envié la cotización, decide el fin de semana" /></Campo>
         {compromiso && !cierra && <p className={`text-[13px] sm:col-span-2 ${compromiso.vencido ? "font-semibold text-red-700 dark:text-red-300" : "text-slate-600 dark:text-slate-300"}`} data-compromiso={compromiso.vencido ? "vencido" : "vigente"}>{textoCompromiso(compromiso)}</p>}
         <Campo etiqueta="Próximo contacto (opcional)" className="sm:col-span-2" error={err.fecha} ayuda={cierra ? "Al cerrar se quita el próximo contacto." : compromiso ? "Déjalo vacío para mantener el actual." : "Déjalo vacío si no hace falta."}><input id="ct-fecha" type="date" min={hoy} className="field-input" value={f.fecha} disabled={cierra} onChange={(e) => set("fecha", e.target.value)} /></Campo>
-        </>}
         {err.general && <div className="sm:col-span-2"><Aviso tipo="error"><span data-error-avance>{err.general}</span></Aviso></div>}
-        {venta && <p className="text-[12.5px] text-slate-400 sm:col-span-2">La venta queda en el historial del interesado y en Ventas a clientes. <button type="button" className="font-semibold underline" onClick={() => { onClose(); nav("/admin/ventas"); }}>Ver ventas</button></p>}
+        <p className="text-[12.5px] text-slate-400 sm:col-span-2">Si compró, usa «Venta concretada»: se registra la venta y el interesado queda como venta concretada.</p>
       </form>
     </Modal>
   );
