@@ -23,6 +23,12 @@ interface VentaSQL {
 }
 
 const leer = (ruta: string) => readFileSync(ruta, 'utf8');
+const fechaHoyLima = () => {
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('en', {
+    timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date()).map(parte => [parte.type, parte.value]));
+  return `${partes.year}-${partes.month}-${partes.day}`;
+};
 const UUIDS = [1, 2, 3, 4, 5, 6].map(n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`);
 const migracionesPrevias = [
   '202610030001_hu026_ubicaciones.sql',
@@ -51,6 +57,7 @@ const migracionesPrevias = [
 test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguridad', async t => {
   const db = new PGlite();
   let usuarioActual = 1;
+  let fixtureSaldoHU020: { coduni: string; codven: string } | null = null;
   const login = async (numero = usuarioActual) => {
     usuarioActual = numero;
     await db.exec(`RESET ROLE; SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${UUIDS[numero - 1]}',false)`);
@@ -62,6 +69,16 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
   const servicioInterno = async <T>(fn: () => Promise<T>): Promise<T> => {
     await db.exec("RESET ROLE; SET ROLE service_role; SELECT set_config('request.jwt.claim.role','service_role',false)");
     try { return await fn(); } finally { await login(usuarioActual); }
+  };
+  const conClaimsGuia = async <T>(rolAntiguo: string, claims: string, fn: () => Promise<T>): Promise<T> => {
+    await db.exec('RESET ROLE; SET ROLE service_role');
+    await db.query("SELECT set_config('request.jwt.claim.role',$1,false),set_config('request.jwt.claims',$2,false)",
+      [rolAntiguo, claims]);
+    try { return await fn(); } finally {
+      await db.exec('RESET ROLE');
+      await db.query("SELECT set_config('request.jwt.claim.role','',false),set_config('request.jwt.claims','',false)");
+      await login(usuarioActual);
+    }
   };
   const escalar = async <T>(sql: string, params: unknown[] = []): Promise<T> =>
     (await db.query<Valor<T>>(sql, params)).rows[0]!.r;
@@ -86,6 +103,13 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     return mensaje?.code === codigo && mensaje.details === null && mensaje.hint === null
       && detalle?.status === status
       && (status !== 500 || mensaje.message === mensaje500);
+  };
+  const errorHttpGuia = (codigo: string, status: number) => (e: unknown) => {
+    const valor = e as ErrorSQL;
+    const mensaje = valor.code === 'PGRST' ? jsonError(valor.message) : null;
+    const detalle = jsonError(valor.detail);
+    return mensaje?.code === codigo && mensaje.details === null && mensaje.hint === null
+      && detalle?.status === status && JSON.stringify(detalle.headers) === '{}';
   };
   const claveNueva = () => randomUUID();
   const ventaParams = (coduni: string, opciones: Partial<{
@@ -138,11 +162,11 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
       'SELECT public.hu006_guardar_comprobante_venta($1,$2,$3::date) r', [codven, referencia, fecha]);
   const crearSeparacion = async (
     coduni: string, codcli = 1, decision: 'Por definir' | 'Sin techo' | 'Con techo' = 'Por definir',
-    codtte: number | null = null, monto = 200
+    codtte: number | null = null, monto = 200, fecha = fechaHoyLima()
   ) => {
     const separacion = await escalar<{ codsep: string }>(
       'SELECT public.hu005_crear_separacion($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) r',
-      [coduni, codcli, 3, null, monto, '2026-11-09', 'Efectivo', null, null, 'Recepción en caja', true, claveNueva(), decision, codtte]);
+      [coduni, codcli, 3, null, monto, fecha, 'Efectivo', null, null, 'Recepción en caja', true, claveNueva(), decision, codtte]);
     if (decision !== 'Por definir')
       await escalar('SELECT public.hu005_guardar_techo_separacion($1,$2,$3) r', [separacion.codsep, decision, codtte]);
     return separacion.codsep;
@@ -420,7 +444,53 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
       VALUES (1,'Torito 250 4V GLP','Modelo HU-030 fixture','QA',10000)`);
     await db.exec(leer('supabase/migrations/202610240001_hu030_modelo_documental.sql'));
     await db.exec(leer('supabase/migrations/202612080001_hu032_guia_adjunto.sql'));
+    await conClaimsGuia('', '{"role":"service_role"}', async () => {
+      const llamadas = [
+        ['SELECT public.hu032_reservar_guia_entrega($1,$2,$3::uuid,$4::jsonb,$5,$6,$7,$8) r',
+          [1, 1, claveNueva(), '{}', hashGuia(), 'guia.pdf', 'application/pdf', 100]],
+        ['SELECT public.hu032_marcar_guia_subida($1,$2) r', [1, hashGuia()]],
+        ['SELECT public.hu032_iniciar_limpieza_guia($1) r', [1]],
+        ['SELECT public.hu032_confirmar_limpieza_guia($1) r', [1]]
+      ] as const;
+      for (const [sql, params] of llamadas)
+        await assert.rejects(escalar(sql, [...params]), error('42501'),
+          'la versión anterior rechaza el claim JSON moderno aun bajo service_role');
+    });
+    await db.exec('RESET ROLE');
     await db.exec(leer('supabase/migrations/202612080002_hu020_historial_unidad.sql'));
+    const precioModelo = await propietario(() => escalar<number>('SELECT premod r FROM public.modelo WHERE codmod=1'));
+    await propietario(() => db.query('UPDATE public.modelo SET premod=17600 WHERE codmod=1'));
+    const unidadSaldo = await crearUnidadHU021();
+    const fechaSaldo = fechaHoyLima();
+    await login(3);
+    await crearSeparacion(unidadSaldo, 1, 'Por definir', null, 2000, fechaSaldo);
+    const ventaSaldo = await crearVenta(unidadSaldo, { fecha: fechaSaldo, techo: null, clave: claveNueva() });
+    await propietario(() => db.query('UPDATE public.modelo SET premod=$1 WHERE codmod=1', [precioModelo]));
+    const saldoAnterior = await escalar<{ items: Array<{ tipo: string; detalle: Record<string, unknown> }> }>(
+      'SELECT public.hu020_consultar_historial($1::bigint,NULL,100,0) r', [unidadSaldo]);
+    const ventaAnterior = saldoAnterior.items.find(item => item.tipo === 'VENTA_REGISTRADA'
+      && item.detalle.codven === ventaSaldo.codven);
+    assert.ok(ventaAnterior, 'el historial original debe incluir la venta sintética antes del fix');
+    assert.equal(ventaAnterior.detalle.saldo, 17600,
+      'reproduce la fórmula anterior: no descontaba el adelanto de separación');
+    fixtureSaldoHU020 = { coduni: unidadSaldo, codven: ventaSaldo.codven };
+    await assert.rejects(escalar('SELECT public.hu032_consultar_guia_venta(999999999) r'), error('PT695'));
+    await assert.rejects(escalar('SELECT public.hu032_consultar_guia_venta($1::bigint) r', [ventaSaldo.codven]),
+      error('PT710'), 'la migration anterior todavía emitía PT710 directo');
+    await propietario(() => db.exec(leer('supabase/migrations/202612100002_hu020_saldo_adelanto.sql')));
+    await propietario(() => db.exec(leer('supabase/migrations/202612100003_hu032_guia_error_http.sql')));
+    await propietario(() => db.exec(leer('supabase/migrations/202612100004_hu032_claims_guia.sql')));
+    await assert.rejects(escalar('SELECT public.hu032_consultar_guia_venta(999999999) r'),
+      errorHttpGuia('PT695', 404));
+    await assert.rejects(escalar('SELECT public.hu032_consultar_guia_venta($1::bigint) r', [ventaSaldo.codven]),
+      errorHttpGuia('PT710', 404));
+    const saldoCorregido = await escalar<{ items: Array<{ tipo: string; detalle: Record<string, unknown> }> }>(
+      'SELECT public.hu020_consultar_historial($1::bigint,NULL,100,0) r', [unidadSaldo]);
+    const ventaCorregida = saldoCorregido.items.find(item => item.tipo === 'VENTA_REGISTRADA'
+      && item.detalle.codven === ventaSaldo.codven);
+    assert.ok(ventaCorregida);
+    assert.equal(ventaCorregida.detalle.saldo, 15600,
+      'la migration incremental debe hacer coincidir el saldo con HU-006 sin cambiar datos');
   } catch (error) {
     await db.exec('ROLLBACK');
     throw new Error(`HU-032 migration failed: ${(error as Error).message} ${JSON.stringify(error)}`);
@@ -3020,6 +3090,120 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     await assert.rejects(escalar('SELECT public.hu020_consultar_historial($1::bigint,NULL,101,0) r', [unidad]), error('PT400'));
   });
 
+  await t.test('HU-020: saldo vigente resta adelanto confirmado y pagos una sola vez', async () => {
+    const saldoEvento = async (coduni: string, codven: string) => {
+      const historial = await escalar<{ items: Array<{ tipo: string; detalle: Record<string, unknown> }> }>(
+        'SELECT public.hu020_consultar_historial($1::bigint,NULL,100,0) r', [coduni]);
+      const evento = historial.items.find(item => item.tipo === 'VENTA_REGISTRADA'
+        && item.detalle.codven === codven);
+      assert.ok(evento, `falta el evento de venta ${codven}`);
+      return evento.detalle;
+    };
+
+    assert.ok(fixtureSaldoHU020, 'la regresión exacta 17,600 - 2,000 debe existir desde el baseline anterior');
+    assert.equal((await saldoEvento(fixtureSaldoHU020.coduni, fixtureSaldoHU020.codven)).saldo, 15600,
+      'la separación convertida aporta el adelanto una sola vez');
+
+    const fecha = fechaHoyLima();
+    const unidadDirecta = await crearUnidadHU021();
+    await login(3);
+    const ventaDirecta = await crearVenta(unidadDirecta, { fecha, clave: claveNueva() });
+    assert.equal((await saldoEvento(unidadDirecta, ventaDirecta.codven)).saldo, ventaDirecta.importe,
+      'venta directa sin adelanto ni pagos conserva saldo igual al importe');
+
+    const unidadCredito = await crearUnidadHU021();
+    await login(3);
+    await crearSeparacion(unidadCredito, 1, 'Por definir', null, 2000, fecha);
+    const ventaCredito = await crearVenta(unidadCredito, { fecha, techo: null, clave: claveNueva() });
+    assert.equal((await saldoEvento(unidadCredito, ventaCredito.codven)).saldo, 8000,
+      'el crédito con adelanto y saldo pendiente conserva saldo positivo');
+
+    const precioOriginal = await propietario(() => escalar<number>('SELECT premod r FROM public.modelo WHERE codmod=1'));
+    await propietario(() => db.query('UPDATE public.modelo SET premod=17600 WHERE codmod=1'));
+    const conPagoUnidad = await crearUnidadHU021();
+    const pagoUnidad = await crearUnidadHU021();
+    try {
+      const prepararTransferencia = async (coduni: string, monto: number, referencia: string) => {
+        const ruta = `ventas/${coduni}/hu020-${randomUUID()}.pdf`;
+        await asegurarEvidenciaVenta(coduni, ruta);
+        return [{ monto, fecha, medioPago: 'Transferencia', referencia, rutaEvidencia: ruta,
+          observacion: 'Transferencia sintética confirmada', ingresoConfirmado: true, codusuConfirmador: 1 }];
+      };
+
+      await login(3);
+      await crearSeparacion(conPagoUnidad, 1, 'Por definir', null, 2000, fecha);
+      const ventaConPago = await crearVenta(conPagoUnidad, { fecha, techo: null,
+        pagos: await prepararTransferencia(conPagoUnidad, 500, 'HU020-PAGO-500'), clave: claveNueva() });
+      assert.equal((await saldoEvento(conPagoUnidad, ventaConPago.codven)).saldo, 15100,
+        '17,600 - 2,000 de adelanto - 500 pagado = 15,100');
+
+      await login(3);
+      await crearSeparacion(pagoUnidad, 1, 'Por definir', null, 2000, fecha);
+      const ventaSaldoCero = await crearVenta(pagoUnidad, { fecha, techo: null,
+        pagos: await prepararTransferencia(pagoUnidad, 15600, 'HU020-PAGO-15600'), clave: claveNueva() });
+      assert.equal((await saldoEvento(pagoUnidad, ventaSaldoCero.codven)).saldo, 0,
+        'el adelanto y el pago bancarizado cubren exactamente el total');
+    } finally {
+      await propietario(() => db.query('UPDATE public.modelo SET premod=$1 WHERE codmod=1', [precioOriginal]));
+    }
+
+    const unidadPedido = await crearUnidadHU021();
+    const fechaPedido = fecha;
+    const pedido = await propietario(() => escalar<string>(
+      `INSERT INTO public.pedidocliente(codcli,codmod,codusu,codusuresp,codsedatencion,codsedentregaprevista,
+        decisiontecho,preciobase,adicionaltecho,estadoped,codunipropuesta,idempotencia,payloadinicial)
+       VALUES (1,1,1,3,1,2,'Sin techo',10000,0,'Vinculado',$1,$2,'{}'::jsonb)
+       RETURNING codped::text r`, [unidadPedido, claveNueva()]));
+    await propietario(() => db.query(`INSERT INTO public.pagopedidocliente(
+      codped,monto,fecha,medio,referencia,rutaevidencia,observacion,codusu,codusuconfirmador,clave)
+      VALUES ($1,2000,$2,'Efectivo',NULL,NULL,'Adelanto recibido por pedido',3,3,$3::uuid)`,
+    [pedido, fechaPedido, claveNueva()]));
+    const sepPedido = await propietario(() => escalar<string>(
+      `INSERT INTO public.separacion(coduni,codcli,codusu,codusuresp,monadesep,fecpagsep,metpagsep,refsep,obssep,
+        ingconfsep,codusuconfsep,fecconfsep,idempotenciasep,estsep,dectechosep,codpedorigen)
+       VALUES ($1,1,3,3,2000,$2,'Adelanto de pedido',$3,'Proyección del adelanto original',true,3,
+        pg_catalog.clock_timestamp(),$4::uuid,'Activa','Sin techo',$5)
+       RETURNING codsep::text r`, [unidadPedido, fechaPedido, `Pedido ${pedido}`, claveNueva(), pedido]));
+    await propietario(() => db.query("UPDATE public.unidad SET estcomuni='Separada' WHERE coduni=$1", [unidadPedido]));
+    await login(3);
+    const ventaPedido = await crearVenta(unidadPedido, { fecha, techo: null, clave: claveNueva() });
+    const proyeccionPedido = await propietario(() => escalar<{ recibosPedido: number; pagosVenta: number; codsep: string }>(
+      `SELECT jsonb_build_object('recibosPedido',(SELECT count(*)::int FROM public.pagopedidocliente WHERE codped=$2),
+        'pagosVenta',(SELECT count(*)::int FROM public.pagoventa WHERE codven=$1),'codsep',codsep::text) r
+       FROM public.venta WHERE codven=$1`, [ventaPedido.codven, pedido]));
+    assert.deepEqual(proyeccionPedido, { recibosPedido: 1, pagosVenta: 0, codsep: sepPedido });
+    assert.equal(ventaPedido.totalRecibido, 2000, 'el recibo del pedido se proyecta en la separación sin duplicar pagoventa');
+    assert.equal((await saldoEvento(unidadPedido, ventaPedido.codven)).saldo, 8000);
+
+    const unidadCorreccionA = await crearUnidadHU021();
+    const unidadCorreccionB = await crearUnidadHU021();
+    await login(3);
+    await crearSeparacion(unidadCorreccionA, 1, 'Por definir', null, 2000, fecha);
+    const ventaCorregida = await crearVenta(unidadCorreccionA, { fecha, techo: null, clave: claveNueva() });
+    await login(1);
+    const version = await propietario(() => escalar<number>(
+      'SELECT hu022_versionrelacion r FROM public.venta WHERE codven=$1', [ventaCorregida.codven]));
+    await corregirVentaHU022(ventaCorregida.codven, null, unidadCorreccionB, version);
+    assert.equal((await saldoEvento(unidadCorreccionA, ventaCorregida.codven)).saldo, 8000,
+      'la corrección HU-022 conserva el adelanto vinculado al codsep de esa venta');
+    const historialDestino = await escalar<{ items: Array<{ tipo: string }> }>(
+      'SELECT public.hu020_consultar_historial($1::bigint,NULL,100,0) r', [unidadCorreccionB]);
+    assert.equal(historialDestino.items.some(item => item.tipo === 'VENTA_REGISTRADA'), false,
+      'la corrección no atribuye retroactivamente la venta o su adelanto a la unidad destino');
+
+    const unidadCancelada = await crearUnidadHU021();
+    await login(3);
+    await crearSeparacion(unidadCancelada, 1, 'Por definir', null, 2000, fecha);
+    const ventaCancelada = await crearVenta(unidadCancelada, { fecha, techo: null, clave: claveNueva() });
+    await login(1);
+    await cancelarVentaHU021(ventaCancelada.codven, 'Cancelación sintética HU-020',
+      'Adelanto conservado para conciliación; no hubo reembolso');
+    const eventoCancelado = await saldoEvento(unidadCancelada, ventaCancelada.codven);
+    assert.equal(eventoCancelado.estado, 'Cancelada');
+    assert.equal(eventoCancelado.saldo, 8000,
+      'la cancelación conserva el evento y el saldo informativo sin alterar los datos financieros');
+  });
+
   await t.test('HU-032: reserva de guía idempotente, privada, vinculada y consumida con la entrega', async () => {
     const unidad = await crearUnidadHU021();
     await login(1);
@@ -3090,6 +3274,159 @@ test('HU-006 PostgreSQL: venta, pagos, conversión, techo, idempotencia y seguri
     await assert.rejects(registrarEntregaConGuia(datosPayloadGuia(otraVenta.codven, otraUnidad), reserva.codres), error('PT699'));
     assert.equal(await propietario(() => escalar<number>(
       'SELECT count(*)::int r FROM public.hu032_entrega WHERE codven=$1', [otraVenta.codven])), 0);
+  });
+
+  await t.test('HU-032: códigos SQL de consulta de guía y permisos de reserva por actor', async () => {
+    const unidadConsulta = await crearUnidadHU021();
+    await login(1);
+    const ventaConsulta = await crearVentaConAcuerdoEntrega(unidadConsulta, 'Embalada');
+    await prepararUnidadEntrega(unidadConsulta, { codubi: '2' });
+    const consultarGuia = (codven: string) => escalar<{ ruta: string }>(
+      'SELECT public.hu032_consultar_guia_venta($1::bigint) r', [codven]);
+
+    await login(1);
+    await assert.rejects(consultarGuia('999999999'), errorHttpGuia('PT695', 404), 'venta inexistente debe conservar PT695');
+    await assert.rejects(consultarGuia(ventaConsulta.codven), errorHttpGuia('PT710', 404),
+      'venta existente sin adjunto debe conservar PT710');
+    await login(2);
+    await assert.rejects(consultarGuia(ventaConsulta.codven), errorHttpGuia('PT710', 404));
+    await login(3);
+    await assert.rejects(consultarGuia(ventaConsulta.codven), errorHttpGuia('PT710', 404),
+      'el vendedor responsable puede consultar; todavía no hay adjunto');
+    await login(6);
+    await assert.rejects(consultarGuia(ventaConsulta.codven), errorHttpGuia('PT697', 403),
+      'un vendedor ajeno al responsable vigente recibe PT697');
+
+    const payload = datosPayloadGuia(ventaConsulta.codven, unidadConsulta);
+    const sha = hashGuia('guia consultable HU-032');
+    const reserva = await reservarGuia('1', payload, sha);
+    await marcarGuiaSubida(reserva.codres, sha);
+    await login(1);
+    const entrega = await registrarEntregaConGuia(payload, reserva.codres);
+    assert.equal(entrega.estado, 'Entregada');
+    for (const actor of [1, 2, 3]) {
+      await login(actor);
+      assert.deepEqual(await consultarGuia(ventaConsulta.codven), { ruta: reserva.ruta },
+        `rol ${actor} autorizado debe recuperar ruta privada solo dentro de la RPC`);
+    }
+
+    for (const actor of [1, 2, 3]) {
+      const unidad = await crearUnidadHU021();
+      await login(1);
+      const venta = await crearVentaConAcuerdoEntrega(unidad, 'Embalada');
+      await prepararUnidadEntrega(unidad, { codubi: '2' });
+      const resultado = await reservarGuia(String(actor), datosPayloadGuia(venta.codven, unidad), hashGuia(`actor-${actor}`));
+      assert.equal(resultado.estado, 'Reservada', `Gerente/Administradora/Vendedor responsable ${actor} puede reservar`);
+    }
+
+    const unidadNoAutorizada = await crearUnidadHU021();
+    await login(1);
+    const ventaNoAutorizada = await crearVentaConAcuerdoEntrega(unidadNoAutorizada, 'Embalada');
+    await assert.rejects(reservarGuia('4', datosPayloadGuia(ventaNoAutorizada.codven, unidadNoAutorizada), hashGuia('rol-auxiliar')),
+      error('42501'), 'un rol activo distinto de los tres autorizados sigue bloqueado');
+    await assert.rejects(reservarGuia('6', datosPayloadGuia(ventaNoAutorizada.codven, unidadNoAutorizada), hashGuia('vendedor-ajeno')),
+      error('PT697'), 'un vendedor distinto del responsable vigente sigue bloqueado');
+    await db.exec("RESET ROLE; SET ROLE service_role; SELECT set_config('request.jwt.claim.role','',false)");
+    try {
+      await assert.rejects(escalar(
+        'SELECT public.hu032_reservar_guia_entrega($1,$2,$3::uuid,$4::jsonb,$5,$6,$7,$8) r',
+        ['1', ventaNoAutorizada.codven, claveNueva(), '{}', hashGuia('sin-claim'), 'guia.pdf', 'application/pdf', 100]),
+      error('42501'), 'service_role sin claim explícito es rechazado antes de crear la reserva');
+    } finally { await login(1); }
+    assert.equal(await propietario(() => escalar<number>(
+      'SELECT count(*)::int r FROM public.hu032_guia_reserva WHERE codven=$1', [ventaNoAutorizada.codven])), 0);
+  });
+
+  await t.test('HU-032: las cuatro RPC privadas aceptan claims modernos y antiguos sin ampliar EXECUTE', async () => {
+    const firmas = [
+      'public.hu032_reservar_guia_entrega(bigint,bigint,uuid,jsonb,text,text,text,integer)',
+      'public.hu032_marcar_guia_subida(bigint,text)',
+      'public.hu032_iniciar_limpieza_guia(bigint)',
+      'public.hu032_confirmar_limpieza_guia(bigint)'
+    ];
+    const llamadas = () => [
+      ['SELECT public.hu032_reservar_guia_entrega($1,$2,$3::uuid,$4::jsonb,$5,$6,$7,$8) r',
+        [1, 1, claveNueva(), '{}', hashGuia(), 'guia.pdf', 'application/pdf', 100]],
+      ['SELECT public.hu032_marcar_guia_subida($1,$2) r', [1, hashGuia()]],
+      ['SELECT public.hu032_iniciar_limpieza_guia($1) r', [1]],
+      ['SELECT public.hu032_confirmar_limpieza_guia($1) r', [1]]
+    ] as const;
+    for (const firma of firmas) {
+      const acceso = await propietario(() => escalar<{ anon: boolean; authenticated: boolean; serviceRole: boolean;
+        definer: boolean; searchPath: string; owner: string; usaHelper: boolean }>(
+        `SELECT pg_catalog.jsonb_build_object(
+          'anon',pg_catalog.has_function_privilege('anon',$1,'EXECUTE'),
+          'authenticated',pg_catalog.has_function_privilege('authenticated',$1,'EXECUTE'),
+          'serviceRole',pg_catalog.has_function_privilege('service_role',$1,'EXECUTE'),
+          'definer',p.prosecdef,'searchPath',pg_catalog.array_to_string(p.proconfig,','),
+          'owner',pg_catalog.pg_get_userbyid(p.proowner),
+          'usaHelper',pg_catalog.strpos(pg_catalog.pg_get_functiondef(p.oid),'NOT public.hu032_rol_servicio_guia()')>0
+        ) r FROM pg_catalog.pg_proc p WHERE p.oid=pg_catalog.to_regprocedure($1)`, [firma]));
+      assert.deepEqual(acceso, { anon: false, authenticated: false, serviceRole: true,
+        definer: true, searchPath: 'search_path=""', owner: 'postgres', usaHelper: true }, firma);
+    }
+    for (const rol of ['anon', 'authenticated']) {
+      await db.exec(`RESET ROLE; SET ROLE ${rol}`);
+      try {
+        for (const [sql, params] of llamadas())
+          await assert.rejects(escalar(sql, [...params]), error('42501'), `${rol} no ejecuta RPC privada`);
+      } finally { await login(1); }
+    }
+    const rechazarContexto = async (antiguo: string, moderno: string, motivo: string) => {
+      await conClaimsGuia(antiguo, moderno, async () => {
+        for (const [sql, params] of llamadas())
+          await assert.rejects(escalar(sql, [...params]), error('42501'), motivo);
+      });
+    };
+    for (const [antiguo, moderno] of [
+      ['', ''], ['', '{"role":"authenticated"}'], ['service_role', '{}'], ['', 'null'], ['', '{rol inválido}']
+    ]) {
+      await rechazarContexto(antiguo, moderno, 'claim ausente, incorrecto o malformado');
+    }
+    await rechazarContexto('service_role', '{"role":"authenticated"}',
+      'claim antiguo service_role contradice al JSON authenticated');
+    await rechazarContexto('authenticated', '{"role":"service_role"}',
+      'JSON service_role contradice al claim antiguo authenticated');
+    const ciclo = async (antiguo: string, moderno: string) => {
+      const unidad = await crearUnidadHU021();
+      await login(1);
+      const venta = await crearVentaConAcuerdoEntrega(unidad, 'Embalada');
+      const sha = hashGuia(`claims-${antiguo}-${moderno}`);
+      const args = [1, venta.codven, claveNueva(), JSON.stringify({ coduni: unidad, codcli: '1' }),
+        sha, 'guia.pdf', 'application/pdf', 100];
+      const resultado = await conClaimsGuia(antiguo, moderno, async () => {
+        const reserva = await escalar<{ codres: string; estado: string }>(
+          'SELECT public.hu032_reservar_guia_entrega($1,$2,$3::uuid,$4::jsonb,$5,$6,$7,$8) r', args);
+        const subida = await escalar<{ estado: string }>('SELECT public.hu032_marcar_guia_subida($1,$2) r',
+          [reserva.codres, sha]);
+        const limpieza = await escalar<{ eliminar: boolean }>('SELECT public.hu032_iniciar_limpieza_guia($1) r',
+          [reserva.codres]);
+        const confirmacion = await escalar<{ cancelada: boolean }>(
+          'SELECT public.hu032_confirmar_limpieza_guia($1) r', [reserva.codres]);
+        return { reserva, subida, limpieza, confirmacion };
+      });
+      assert.equal(resultado.reserva.estado, 'Reservada');
+      assert.equal(resultado.subida.estado, 'Subida');
+      assert.equal(resultado.limpieza.eliminar, true);
+      assert.equal(resultado.confirmacion.cancelada, true);
+      return venta.codven;
+    };
+    await ciclo('', '{"role":"service_role"}');
+    await ciclo('service_role', '');
+    const unidadAjena = await crearUnidadHU021();
+    await login(1);
+    const ventaAjena = await crearVentaConAcuerdoEntrega(unidadAjena, 'Embalada');
+    for (const [actor, codigo] of [[4, '42501'], [6, 'PT697']] as const) {
+      await conClaimsGuia('', '{"role":"service_role"}', async () => {
+        await assert.rejects(escalar(
+          'SELECT public.hu032_reservar_guia_entrega($1,$2,$3::uuid,$4::jsonb,$5,$6,$7,$8) r',
+          [actor, ventaAjena.codven, claveNueva(), JSON.stringify({ coduni: unidadAjena, codcli: '1' }),
+            hashGuia(`actor-${actor}`), 'guia.pdf', 'application/pdf', 100]),
+        error(codigo));
+      });
+    }
+    assert.equal(await propietario(() => escalar<number>(
+      'SELECT count(*)::int r FROM public.hu032_guia_reserva WHERE codven=$1', [ventaAjena.codven])), 0);
   });
 
   await t.test('HU-032 HU-021: reventa con retorno A y guía multipart de B conserva dos entregas de la misma unidad', async () => {

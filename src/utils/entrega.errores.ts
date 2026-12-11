@@ -1,6 +1,7 @@
 import type { Response } from 'express';
 import { ErrorHttp } from './errores';
 import type { ErrorEntregaBD } from '../types/entrega.types';
+import { codigoErrorPostgrest } from './postgrest.error';
 
 export function responderErrorEntrega(res: Response, error: unknown) {
   if (error instanceof ErrorHttp)
@@ -22,7 +23,7 @@ export function responderErrorEntrega(res: Response, error: unknown) {
     '40P01': [409, 'Otra operación está modificando la venta o unidad; inténtalo de nuevo'],
     PGRST202: [503, 'El servicio de entregas no está disponible; vuelve a intentarlo más tarde']
   };
-  const [status, message] = errores[(error as ErrorEntregaBD | null)?.code ?? '']
+  const [status, message] = errores[codigoErrorPostgrest(error as ErrorEntregaBD | null)]
     ?? [500, 'Error interno al procesar la entrega'];
   return res.status(status).json({ ok: false, message });
 }
