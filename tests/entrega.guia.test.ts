@@ -12,6 +12,9 @@ interface ErrorRPC { code?: string; message?: string }
 interface RpcCall { nombre: string; args: unknown; token: string; interno: boolean }
 interface StorageCall { operacion: string; bucket: string; ruta: string; tamano?: number; mime?: string; ttl?: number; interno: boolean }
 interface Respuesta { status: number; body: { ok?: boolean; message?: string; data?: Record<string, unknown> } }
+const errorTransportado = (code: string): ErrorRPC => ({
+  code: 'PGRST', message: JSON.stringify({ code, message: 'Mensaje interno SQL', details: null, hint: null })
+});
 type RpcResolver = (nombre: string, args: unknown, token: string, interno: boolean) => { data: unknown; error: ErrorRPC | null } | null;
 
 const KEY = 'ff032000-0000-4000-8000-000000000001';
@@ -129,6 +132,18 @@ test('HU-032 guía HTTP: acepta PDF, JPEG, PNG y WEBP con bytes reales y MIME co
   assert.equal(rpc.filter(call=>call.nombre==='hu032_registrar_entrega').length,4);
 }));
 
+test('HU-032 guía HTTP: reserva usa el actor autenticado para Gerente, Administradora y Vendedor', async () => entorno(async (base,rpc,storage) => {
+  for (const [token,codusu] of [['gerente','1'],['admin','2'],['vendedor','3']] as const) {
+    const response = await post(base,multipart(bodyBase,pdf(),'application/pdf'),token,randomUUID());
+    assert.equal(response.status,201,token);
+    assert.equal(response.body.ok,true,token);
+  }
+  const reservas=rpc.filter(call=>call.nombre==='hu032_reservar_guia_entrega');
+  assert.deepEqual(reservas.map(call=>(call.args as {p_codusu:string}).p_codusu),['1','2','3']);
+  assert.ok(reservas.every(call=>call.interno), 'la reserva usa el cliente privilegiado interno');
+  assert.equal(storage.filter(call=>call.operacion==='upload').length,3);
+}));
+
 test('HU-032 guía HTTP: acepta exactamente 5,242,880 bytes y devuelve 413 para 5,242,881', async () => entorno(async (base,rpc,storage) => {
   const aceptado = await post(base,multipart(bodyBase,pdf(5_242_880),'application/pdf'));
   assert.equal(aceptado.status,201);
@@ -232,14 +247,28 @@ test('HU-032 guía HTTP: no sesión ni perfil inactivo llegan a reserva/upload; 
 test('HU-032 guía HTTP: vendedor no responsable e inexistente sin archivo responden controlados', async () => entorno(async (base,rpc,storage) => {
   const denied=await fetch(`${base}/api/ventas/50/entrega/guia/url`,{headers:{Authorization:'Bearer vendedor'}});
   assert.equal(denied.status,403);
+  assert.equal(denied.headers.get('content-type')?.includes('application/json'),true);
+  const deniedBody=await denied.json() as {message:string};
+  assert.equal(deniedBody.message,'Solo el responsable comercial vigente puede confirmar esta entrega');
   const withoutFile=await fetch(`${base}/api/ventas/50/entrega/guia/url`,{headers:{Authorization:'Bearer gerente'}});
   assert.equal(withoutFile.status,404);
+  assert.equal((await withoutFile.json() as {message:string}).message,'La entrega no tiene una guía adjunta');
   const missingSale=await fetch(`${base}/api/ventas/999/entrega/guia/url`,{headers:{Authorization:'Bearer gerente'}});
   assert.equal(missingSale.status,404);
+  assert.equal((await missingSale.json() as {message:string}).message,'No se encontró la venta solicitada');
   assert.equal(storage.filter(call=>call.operacion==='signed').length,0);
   assert.ok(rpc.some(call=>call.nombre==='hu032_consultar_guia_venta'));
 },{resolver:(nombre,args,token)=>nombre==='hu032_consultar_guia_venta'
-  ? {data:null,error:{code:token==='vendedor'?'PT697':(args as {p_codven:string}).p_codven==='999'?'PT695':'PT710'}} : null}));
+  ? {data:null,error:errorTransportado(token==='vendedor'?'PT697':
+    (args as {p_codven:string}).p_codven==='999'?'PT695':'PT710')} : null}));
+
+test('HU-032 guía HTTP: código transportado desconocido mantiene 500 genérico', async () => entorno(async base => {
+  const response=await fetch(`${base}/api/ventas/50/entrega/guia/url`,
+    {headers:{Authorization:'Bearer gerente'}});
+  assert.equal(response.status,500);
+  assert.deepEqual(await response.json(), {ok:false,message:'Error interno al procesar la entrega'});
+}, {resolver:nombre=>nombre==='hu032_consultar_guia_venta'
+  ? {data:null,error:errorTransportado('PT799')} : null}));
 
 test('HU-032 guía HTTP: signed URL falla de forma controlada y perfil inactivo no la solicita', async () => entorno(async (base,rpc,storage) => {
   const inactivo=await fetch(`${base}/api/ventas/50/entrega/guia/url`,{headers:{Authorization:'Bearer inactivo'}});
