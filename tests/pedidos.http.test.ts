@@ -8,14 +8,14 @@ const uuid='00000000-0000-0000-0000-000000000001';
 const key='7c7d1e1e-cc5a-42c4-8a25-2c9269c4b731';
 type RpcCall={name:string;params:unknown};
 
-async function entorno(caso:(base:string,calls:RpcCall[])=>Promise<void>,codigo:string|null){
+async function entorno(caso:(base:string,calls:RpcCall[])=>Promise<void>,codigo:string|null,respuestas:Record<string,unknown>={}){
   const calls:RpcCall[]=[];
   const fabrica=(token:string)=>({
     auth:{getUser:async()=>({data:{user:{id:uuid}},error:null})},
     rpc:async(name:string,params?:unknown)=>{
       if(name==='hu007_usuario_actual')return{data:{codusu:'1',uuidusu:uuid,rol:'Gerente'},error:null};
       calls.push({name,params});
-      if(codigo===null)return{data:{pedido:{},reutilizada:false},error:null};
+      if(codigo===null)return{data:Object.hasOwn(respuestas,name)?respuestas[name]:{pedido:{},reutilizada:false},error:null};
       return {data:null,error:{code:'PGRST',message:JSON.stringify({code:codigo,message:'detalle SQL privado',details:null,hint:null}),
         details:JSON.stringify({status:codigo==='PT742'?422:422,headers:{}}),hint:'secreto'}};
     }
@@ -25,6 +25,39 @@ async function entorno(caso:(base:string,calls:RpcCall[])=>Promise<void>,codigo:
   const base=`http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try{await caso(base,calls);}finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 }
+
+test('HU-031/HU-017 HTTP: GET de pedidos llama la RPC consolidada y devuelve la lista',async()=>{
+  const listado={items:[{codped:'9',estado:'Pendiente de unidad'}],total:1,limite:25,offset:0};
+  await entorno(async(base,calls)=>{
+    const r=await fetch(`${base}/api/pedidos?q=QA&limite=25&offset=0`,{headers:{Authorization:'Bearer qa'}});
+    const body=await r.json() as {ok:boolean;data:unknown};
+    assert.equal(r.status,200);assert.equal(body.ok,true);assert.deepEqual(body.data,listado);
+    assert.equal(calls.length,1);assert.equal(calls[0]!.name,'hu031_consultar_pedidos');
+    assert.deepEqual(calls[0]!.params,{p_codped:null,p_limite:25,p_offset:0,p_buscar:'QA'});
+  },null,{hu031_consultar_pedidos:listado});
+});
+
+test('HU-031/HU-017 HTTP: GET del formulario devuelve catálogo de modelos y colores',async()=>{
+  const formulario={usuarioActual:{codusu:'1',rol:'Gerente'},modelos:[{codmod:'1',colores:[{codcmo:'2',nombre:'Rojo'}]}],sedes:[]};
+  await entorno(async(base,calls)=>{
+    const r=await fetch(`${base}/api/pedidos/formulario`,{headers:{Authorization:'Bearer qa'}});
+    const body=await r.json() as {ok:boolean;data:unknown};
+    assert.equal(r.status,200);assert.equal(body.ok,true);assert.deepEqual(body.data,formulario);
+    assert.equal(calls.length,1);assert.equal(calls[0]!.name,'hu031_formulario');
+  },null,{hu031_formulario:formulario});
+});
+
+test('HU-031/HU-017 HTTP: ambos GET mapean 42501 a 403 sin filtrar el error SQL',async()=>{
+  for(const [ruta,rpc] of [['/api/pedidos','hu031_consultar_pedidos'],['/api/pedidos/formulario','hu031_formulario']] as const){
+    await entorno(async(base,calls)=>{
+      const r=await fetch(`${base}${ruta}`,{headers:{Authorization:'Bearer qa'}});
+      const body=await r.json() as {ok:boolean;message:string};
+      assert.equal(r.status,403);assert.equal(body.message,'No tienes permiso para acceder a este pedido');
+      assert.ok(!JSON.stringify(body).includes('detalle SQL privado'));
+      assert.equal(calls.length,1);assert.equal(calls[0]!.name,rpc);
+    },'42501');
+  }
+});
 
 test('HU-031/HU-017 HTTP: pedido acepta lead y color estructurado; PostgREST PT742 responde 422 sanitizado',async()=>{
   await entorno(async(base,calls)=>{
