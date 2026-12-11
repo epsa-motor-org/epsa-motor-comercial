@@ -89,7 +89,7 @@ test('HU-006 HTTP: registra venta directa con el rol autenticado y llama una RPC
   assert.equal((r.body.data as typeof venta).codven, '50');
   assert.deepEqual(llamadas, [{
     nombre: 'hu006_crear_venta_http', token: 'vendedor', parametros: {
-      p_coduni: '10', p_codcli: '20', p_codusuresp: '3', p_codsedatencion: '2',
+      p_coduni: '10', p_codcli: '20', p_codlea: null, p_codusuresp: '3', p_codsedatencion: '2',
       p_fecven: '2026-11-09', p_modcomven: 'Crédito', p_adicionalacordado: null,
       p_descuento: 0, p_motivodescuento: null, p_codusuautorizadesc: null, p_conftelefonicadesc: false,
       p_codsedentregaprevista: '3', p_pagos: [], p_techo: { decision: 'Por definir' },
@@ -106,7 +106,7 @@ test('HU-006 HTTP: Con techo envía solo el adicional acordado, nunca un total i
   }));
   assert.equal(r.status, 201);
   assert.deepEqual((llamadas[0]!.parametros as Record<string, unknown>), {
-    p_coduni: '10', p_codcli: '20', p_codusuresp: '3', p_codsedatencion: '2',
+    p_coduni: '10', p_codcli: '20', p_codlea: null, p_codusuresp: '3', p_codsedatencion: '2',
     p_fecven: '2026-11-09', p_modcomven: 'Crédito', p_adicionalacordado: 3250,
     p_descuento: 0, p_motivodescuento: null, p_codusuautorizadesc: null, p_conftelefonicadesc: false,
     p_codsedentregaprevista: '3', p_pagos: [], p_techo: { decision: 'Con techo', codtte: 4 },
@@ -124,7 +124,7 @@ test('HU-006 HTTP: descuento autorizado se envía a PostgreSQL con operador de s
   }));
   assert.equal(r.status, 201);
   assert.deepEqual((llamadas[0]!.parametros as Record<string, unknown>), {
-    p_coduni: '10', p_codcli: '20', p_codusuresp: '3', p_codsedatencion: '2',
+    p_coduni: '10', p_codcli: '20', p_codlea: null, p_codusuresp: '3', p_codsedatencion: '2',
     p_fecven: '2026-11-09', p_modcomven: 'Crédito', p_adicionalacordado: null,
     p_descuento: 125.5, p_motivodescuento: 'Descuento por campaña', p_codusuautorizadesc: '1',
     p_conftelefonicadesc: true, p_codsedentregaprevista: '3', p_pagos: [],
@@ -134,6 +134,18 @@ test('HU-006 HTTP: descuento autorizado se envía a PostgreSQL con operador de s
   assert.equal((llamadas[0]!.parametros as Record<string, unknown>).p_codusuresp, '3',
     'el operador autenticado sigue siendo el responsable real de la solicitud');
 }));
+
+test('HU-017/HU-006 HTTP: el vínculo opcional codlea se envía explícitamente a PostgreSQL', async () => entorno(async (base, llamadas) => {
+  const r = await respuesta(fetch(`${base}/api/unidades/10/ventas`, {
+    method: 'POST', headers: { Authorization: 'Bearer vendedor', 'Content-Type': 'application/json', 'Idempotency-Key': KEY },
+    body: JSON.stringify({ ...requestValido, codlea: 42 })
+  }));
+  assert.equal(r.status, 201);
+  assert.equal((llamadas[0]!.parametros as Record<string, unknown>).p_codlea, '42');
+  assert.equal(llamadas.length, 1);
+}, nombre => nombre === 'hu006_crear_venta_http'
+  ? { data: { ...venta, lead: { codlea: '42', etapa: 'Convertido' } }, error: null }
+  : null));
 
 test('HU-006 HTTP: replay devuelve 200 y la conversión puede heredar techo sin mandarlo', async () => {
   let creaciones = 0;
@@ -190,6 +202,8 @@ test('HU-006 HTTP: valida payload, techo, comprobante e Idempotency-Key antes de
     method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: JSON.stringify(body)
   }));
   assert.equal((await enviar({ ...requestValido, codusuAutor: 3 })).status, 400);
+  assert.equal((await enviar({ ...requestValido, codlea: 0 })).status, 400);
+  assert.equal((await enviar({ ...requestValido, codlea: 1.5 })).status, 400);
   assert.equal((await enviar({ ...requestValido, importe: 1.001 })).status, 400);
   assert.equal((await enviar({ ...requestValido, adicionalTechoAcordado: 1.001 })).status, 400);
   assert.equal((await enviar({ ...requestValido, adicionalTechoAcordado: 100000000 })).status, 400);
@@ -219,6 +233,24 @@ test('HU-006 HTTP: transferencia exige gerente, referencia, evidencia y confirma
   assert.equal((await enviar({ monto: 100, fecha: '2026-11-09', medioPago: 'Efectivo', ingresoConfirmado: true,
     observacion: null })).status, 422);
   assert.equal(llamadas.length, 0);
+}));
+
+test('HU-006 HTTP: Depósito usa las validaciones bancarizadas y se envía intacto a PostgreSQL', async () => entorno(async (base, llamadas) => {
+  const headers = { Authorization: 'Bearer vendedor', 'Content-Type': 'application/json', 'Idempotency-Key': KEY };
+  const enviar = (pago: unknown) => respuesta(fetch(`${base}/api/unidades/10/ventas`, {
+    method: 'POST', headers, body: JSON.stringify({ ...requestValido, pagos: [pago] })
+  }));
+  assert.equal((await enviar({ monto: 100, fecha: '2026-11-09', medioPago: 'Depósito', ingresoConfirmado: true,
+    referencia: null, rutaEvidencia: null, codusuConfirmador: 1 })).status, 422);
+  assert.equal(llamadas.length, 0);
+  const ok = await enviar({ monto: 100, fecha: '2026-11-09', medioPago: 'Depósito', ingresoConfirmado: true,
+    referencia: 'OP-DEP-006', rutaEvidencia: 'ventas/10/deposito.pdf', codusuConfirmador: 1 });
+  assert.equal(ok.status, 201);
+  const pagos = (llamadas[0]!.parametros as { p_pagos: Array<Record<string, unknown>> }).p_pagos;
+  assert.deepEqual(pagos[0], { monto: 100, fecha: '2026-11-09', medioPago: 'Depósito', referencia: 'OP-DEP-006',
+    rutaEvidencia: 'ventas/10/deposito.pdf', observacion: null, ingresoConfirmado: true, codusuConfirmador: 1 });
+  assert.equal((await enviar({ monto: 100, fecha: '2026-11-09', medioPago: 'Cheque', ingresoConfirmado: true })).status, 422);
+  assert.equal(llamadas.length, 1);
 }));
 
 test('HU-006 HTTP: evidencia de venta se guarda en bucket y prefijo separados de HU-005', async () => entorno(async (base, _llamadas, cargas) => {
@@ -316,7 +348,7 @@ test('HU-006 HTTP: valida el comprobante posterior y mapea conflicto sin filtrar
 test('HU-006 HTTP: mapea errores de negocio y contrato sin filtrar detalles internos', async () => {
   const casos: Array<[string, number]> = [
     ['PT604', 409], ['PT605', 409], ['PT611', 409], ['PT612', 422], ['PT613', 409],
-    ['PT624', 422], ['PT625', 422], ['PT626', 403],
+    ['PT624', 422], ['PT625', 422], ['PT626', 403], ['PT627', 409],
     ['PT615', 422], ['PT617', 422], ['PT618', 409], ['PT620', 422], ['PT621', 422], ['PT622', 400],
     ['23505', 409], ['40001', 409], ['40P01', 409],
     ['22P02', 400], ['22003', 422], ['PGRST202', 503], ['XX000', 500]
@@ -333,6 +365,21 @@ test('HU-006 HTTP: mapea errores de negocio y contrato sin filtrar detalles inte
     : null);
 }
 );
+
+test('HU-006 API: PT741 de PostgREST se traduce a 422 sanitizado',async()=>{
+  await entorno(async base=>{
+    const r=await respuesta(fetch(`${base}/api/unidades/10/ventas`,{
+      method:'POST',headers:{Authorization:'Bearer vendedor','Content-Type':'application/json','Idempotency-Key':KEY},
+      body:JSON.stringify(requestValido)
+    }));
+    assert.equal(r.status,422);
+    assert.equal(r.body.message,'El efectivo acumulado de la operación no puede superar S/ 2,000.00');
+    assert.ok(!JSON.stringify(r.body).includes('detalle SQL privado'));
+  },nombre=>nombre==='hu006_crear_venta_http'?{
+    data:null,error:{code:'PGRST',message:JSON.stringify({code:'PT741',message:'detalle SQL privado'}),
+      details:JSON.stringify({status:422}),hint:'secreto'}
+  }:null);
+});
 
 test('HU-006 HTTP: GET /api/ventas lista ventas reales para los tres roles y normaliza búsqueda/paginación', async () => {
   const lista = { items: [], total: 0, limite: 20, offset: 5 };

@@ -8,7 +8,10 @@ export const MIGRACIONES_PEDIDO = [
   ...Array.from(readFileSync('scripts/qa-hu006-postgrest.ts','utf8').matchAll(/'([0-9]{12,14}_[^']+\.sql)'/g), m => m[1]!)
     .filter(n => n !== 'supabase/migrations/20261117072549_hu006_errores_http_controlados.sql'),
   '202611150003_hu032_entrega_moto_vendida.sql','20261117072549_hu006_errores_http_controlados.sql',
-  '202611190001_hu021_retorno_fisico.sql',MIGRACION_PEDIDO,'20261120031744_hu031_adelantos_y_continuidad.sql'
+  '202611190001_hu021_retorno_fisico.sql',MIGRACION_PEDIDO,'20261120031744_hu031_adelantos_y_continuidad.sql',
+  '202610090001_hu014_registro_lead_manual.sql','202610100001_hu014_modelo_publicado.sql','202611270001_hu016_avance_comercial.sql',
+  '202612040001_hu017_etapas_venta_color.sql','202612040002_hu017_cancelacion_correccion.sql',
+  '202612040003_hu017_pedido_efectivo.sql'
 ];
 export const SQL_IDENTIDAD_PEDIDO = `CREATE SCHEMA auth; CREATE SCHEMA storage;
   CREATE TABLE auth.users(id uuid PRIMARY KEY);
@@ -31,6 +34,7 @@ export const SQL_DATOS_PEDIDO = `INSERT INTO auth.users(id) VALUES ${IDENTIDADES
     ('${IDENTIDADES_PEDIDO[3]}',3,'PRUEBA QA CODEX','Vendedor Dos','vendedor2@example.test');
   INSERT INTO tipomotocar(nomtmo) VALUES ('EPSA-TEST');
   INSERT INTO modelo(codtmo,nommod,desmod,carmod,premod) VALUES (1,'EPSA-TEST','PRUEBA QA CODEX','PRUEBA QA CODEX',18335);
+  INSERT INTO colormodelo(codmod,nomcmo,estcmo) VALUES (1,'Rojo',true),(1,'Azul',true);
   INSERT INTO cliente(nomcli,apepatcli,telcli) VALUES ('PRUEBA QA CODEX','Comprador','987654323');
   INSERT INTO ubicacion(nomubi,tipubi) VALUES ('Comas EPSA-TEST','Sede');
   INSERT INTO sede(codubi) SELECT codubi FROM ubicacion WHERE nomubi='Comas EPSA-TEST';`;

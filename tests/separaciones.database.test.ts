@@ -120,7 +120,7 @@ test('HU-005 PostgreSQL: separación confirmada, idempotencia, concurrencia y se
   }
   async function asegurarEvidencia(coduni: string, medio: string, evidencia: string | null) {
     const ruta = evidencia?.trim();
-    if (medio !== 'Transferencia' || !ruta || !ruta.startsWith(`separaciones/${coduni}/`) || ruta.includes('\n')) return;
+    if (!['Transferencia', 'Depósito'].includes(medio) || !ruta || !ruta.startsWith(`separaciones/${coduni}/`) || ruta.includes('\n')) return;
     await db.query(
       "INSERT INTO storage.objects(bucket_id,name,owner) VALUES ('separaciones-evidencia',$1,auth.uid()) ON CONFLICT (bucket_id,name) DO NOTHING",
       [ruta]

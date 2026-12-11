@@ -1,12 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CrearVentaResultado } from '../types/venta.types';
+import type { MedioPagoSeparacion } from '../types/medio-pago.types';
 
 // Venta registrada de una moto, para su ficha (HU-006). null si la moto no tiene venta.
 export interface VentaDeUnidad extends Omit<CrearVentaResultado, 'reutilizada'> {
   comprador: Record<string, unknown> | null;
   techoNombre: string | null;
   adelantoSeparacion: {
-    codsep: string; monto: number; fechaPago: string; medioPago: string;
+    codsep: string; monto: number; fechaPago: string; medioPago: MedioPagoSeparacion;
     referencia: string | null; ingresoConfirmado: boolean; fechaRegistro: string;
   } | null;
 }

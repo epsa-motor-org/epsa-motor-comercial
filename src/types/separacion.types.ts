@@ -1,3 +1,5 @@
+import type { MedioPagoOperacion, MedioPagoSeparacion } from './medio-pago.types';
+
 export type DecisionTechoSeparacion = 'Por definir' | 'Sin techo' | 'Con techo';
 
 export type TechoSeparacionRequest =
@@ -10,7 +12,7 @@ export interface CrearSeparacionRequest {
   codusuConfirmador?: number;
   monto: number;
   fechaPago: string;
-  medioPago: string;
+  medioPago: MedioPagoOperacion;
   referencia?: string | null;
   rutaEvidencia?: string | null;
   observacion?: string | null;
@@ -25,7 +27,7 @@ export interface CrearSeparacionInput {
   p_codusu_confirmador: string | null;
   p_monadesep: number;
   p_fecpagsep: string;
-  p_metpagsep: string;
+  p_metpagsep: MedioPagoOperacion;
   p_refsep: string | null;
   p_rutavouchersep: string | null;
   p_obssep: string | null;
@@ -43,7 +45,7 @@ export interface CrearSeparacionResultado {
   codusuResponsable: string;
   monto: number;
   fechaPago: string;
-  medioPago: string;
+  medioPago: MedioPagoSeparacion;
   referencia: string | null;
   rutaEvidencia: string | null;
   observacion: string | null;
