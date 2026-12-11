@@ -11,7 +11,7 @@ export const MIGRACIONES_PEDIDO = [
   '202611190001_hu021_retorno_fisico.sql',MIGRACION_PEDIDO,'20261120031744_hu031_adelantos_y_continuidad.sql',
   '202610090001_hu014_registro_lead_manual.sql','202610100001_hu014_modelo_publicado.sql','202610220001_hu015_asignacion_leads.sql','202610310001_hu015_responsable_sin_http_407.sql','202611270001_hu016_avance_comercial.sql',
   '202612040001_hu017_etapas_venta_color.sql','202612040002_hu017_cancelacion_correccion.sql',
-  '202612040003_hu017_pedido_efectivo.sql','202612040004_hu018_proximo_contacto.sql',
+  '202612040003_hu017_pedido_efectivo.sql',
   '202612090001_hu031_rpc_frontera_segura.sql'
 ];
 export const SQL_IDENTIDAD_PEDIDO = `CREATE SCHEMA auth; CREATE SCHEMA storage;

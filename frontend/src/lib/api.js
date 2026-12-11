@@ -173,7 +173,7 @@ async function rpc(nombre, cuerpo = {}, { reintento = true, publica = false } = 
       throw errorFaltaSql();
     }
     if (r.status === 401) throw new ApiError(401, "Tu sesión venció. Vuelve a iniciar sesión.");
-    // Se conserva el cuerpo del error: la función de próximo contacto envía su código (PT750…PT754) para dar una guía precisa
+    // Se conserva el cuerpo del error: las funciones de HU-017 y HU-018 envían su código (PT730…PT754) para dar una guía precisa
     throw new ApiError(r.status, j?.message || "No se pudo completar la operación.", j);
   }
   return j;
@@ -221,6 +221,14 @@ export const historialLeadApi = (codlea) => rpc("hu015_historial_lead", { p_codl
 // Ventas a clientes con quien concretó cada una (el vendedor recibe solo las suyas)
 export const ventasListarApi = () => rpc("ventas_listar");
 
+// HU-017 · Etapa del interesado y color de su preferencia (docs/HU-017.md). La venta concretada no se marca aquí:
+// solo la registra una venta vinculada (HU-006) y se reconcilia al cancelar o corregir.
+export const cambiarEtapaLeadApi = ({ codlea, etapa, motivo, version }) => rpc("hu017_cambiar_etapa", {
+  p_codlea: Number(codlea), p_estnue: etapa, p_motivo: motivo || null, p_version_esperada: Number(version),
+});
+export const guardarColorLeadApi = ({ codlea, codcmo, porDefinir }) => rpc("hu017_guardar_color_lead", {
+  p_codlea: Number(codlea), p_codcmo: codcmo ? Number(codcmo) : null, p_por_definir: porDefinir === true,
+});
 // HU-018 · Programar o reprogramar el próximo contacto: un día de Lima (YYYY-MM-DD) con la versión que se vio (docs/HU-018.md)
 export const programarProximoContactoApi = ({ codlea, fecha, version }) => rpc("hu018_programar_proximo_contacto", {
   p_codlea: Number(codlea), p_fecha: fecha, p_version_esperada: Number(version),

@@ -4,6 +4,8 @@ import { inventarioApi } from "../../servicios/central";
 import * as S from "../../servicios/separacionCentral";
 import * as P from "../../servicios/pedidoCentral";
 import { mensajeError } from "../../lib/errores";
+import * as H from "../../lib/hu017";
+import { SelectorColor } from "./ColorCatalogo";
 
 const TITULOS = { adelanto: "Registrar adelanto del pedido", acuerdo: "Actualizar acuerdo comercial", proponer: "Proponer unidad real", continuar: "Continuar pedido", cancelar: "Cancelar pedido" };
 export default function AccionPedido({ pedido: p, accion, onClose, onHecho }) {
@@ -12,9 +14,12 @@ export default function AccionPedido({ pedido: p, accion, onClose, onHecho }) {
   const intento = useRef(null); const evidencia = useRef(null);
   const [archivo, setArchivo] = useState(null);
   const [f, setF] = useState({ monto: "", fecha: S.hoyLima(), medio: "Efectivo", referencia: "", observacion: "", confirmado: false, gerente: "", codmod: p.modelo.codmod,
-    color: p.color || "", decision: p.techo.decision, tipo: p.techo.codtte || "", adicional: String(p.precioReferencia.adicional), motivo: "", coduni: "", adecuacion: false,
+    color: H.valorColor(p.colorPreferencia) || (H.esHistorico(p.colorPreferencia) ? "" : H.VALOR_POR_DEFINIR), decision: p.techo.decision, tipo: p.techo.codtte || "", adicional: String(p.precioReferencia.adicional), motivo: "", coduni: "", adecuacion: false,
     destino: "Venta", modalidad: "Crédito", descuento: "0", autorizador: "", telefono: false, dinero: "" });
-  const set = (k, v) => setF(a => ({ ...a, [k]: v }));
+  const set = (k, v) => setF(a => ({ ...a, [k]: v, ...(k === "codmod" && v !== a.codmod ? { color: H.VALOR_POR_DEFINIR } : {}) }));
+  // Bancarización (HU-017): el efectivo acumulado del pedido no pasa de S/ 2,000.00
+  const efectivoPrevio = H.sumaEfectivo(p.pagos, { medio: "medioPago", monto: "monto" });
+  const efectivoTotal = efectivoPrevio + (f.medio === "Efectivo" ? Number(f.monto) || 0 : 0);
   useEffect(() => { let vivo = true; Promise.all([P.formularioPedidoApi(), accion === "proponer" ? inventarioApi() : Promise.resolve(null)])
     .then(([d, inv]) => { if (vivo) { setForm(d); setUnidades(inv?.unidades || []); } }).catch(e => { if (vivo) setError(mensajeError(e)); }); return () => { vivo = false; }; }, [accion]);
   const candidatos = unidades.filter(u => u.comercial === "Libre" && String(u.codmod) === String(p.modelo.codmod) && (!p.color || u.coluni?.trim().toLowerCase() === p.color.trim().toLowerCase()));
@@ -28,14 +33,17 @@ export default function AccionPedido({ pedido: p, accion, onClose, onHecho }) {
         let datos = { versionEsperada: p.version };
         if (accion === "adelanto") {
           if (!f.confirmado) throw new Error("Confirma la recepción del adelanto.");
+          if (f.medio === "Efectivo" && H.superaTope(efectivoTotal)) throw new Error(H.textoTope(efectivoTotal, { previo: efectivoPrevio }));
           datos = { ...datos, monto: Number(f.monto), fecha: f.fecha, medioPago: f.medio, ingresoConfirmado: true, observacion: S.limpio(f.observacion) || null };
-          if (f.medio === "Transferencia") {
+          if (H.esBancarizado(f.medio)) {
             if (!archivo || !f.gerente || !f.referencia.trim()) throw new Error("Adjunta evidencia, número de operación y gerente que confirmó el depósito por llamada.");
             evidencia.current ||= await P.evidenciaPedidoApi(p.codped, archivo);
             datos = { ...datos, referencia: f.referencia.trim(), rutaEvidencia: evidencia.current.rutaEvidencia, codusuConfirmador: Number(f.gerente) };
           }
         } else if (accion === "acuerdo") {
-          datos = { ...datos, codmod: Number(f.codmod), color: S.limpio(f.color) || null, techo: f.decision === "Con techo" ? { decision: f.decision, codtte: Number(f.tipo) } : { decision: f.decision },
+          const color = H.datosColor(f.color);
+          if (!color) throw new Error("Elige el color del catálogo o «Por definir».");
+          datos = { ...datos, codmod: Number(f.codmod), ...color, techo: f.decision === "Con techo" ? { decision: f.decision, codtte: Number(f.tipo) } : { decision: f.decision },
             adicionalTechoAcordado: f.decision === "Con techo" ? Number(f.adicional) : 0, motivo: f.motivo.trim() };
         } else if (accion === "proponer") datos = { ...datos, coduni: Number(f.coduni), adecuacionAceptada: f.adecuacion };
         else if (accion === "continuar") {
@@ -69,11 +77,12 @@ export default function AccionPedido({ pedido: p, accion, onClose, onHecho }) {
         <p>Recibido: {S.soles(p.totalRecibido)} · Referencia vigente: {S.soles(p.precioReferencia.total)}. El primer adelanto debe ser al menos S/100.</p>
         <Campo etiqueta="Monto recibido"><input id="pedido-pago-monto" className="field-input" type="number" min={p.totalRecibido ? "0.01" : "100"} max={p.saldoReferencial} step="0.01" required value={f.monto} onChange={e => set("monto", e.target.value)} /></Campo>
         <Campo etiqueta="Fecha de recepción"><input id="pedido-pago-fecha" className="field-input" type="date" required min={S.fechaMinimaAdelanto()} max={S.hoyLima()} value={f.fecha} onChange={e => set("fecha", e.target.value)} /></Campo>
-        <Campo etiqueta="Medio de pago"><select id="pedido-pago-medio" className="field-input" value={f.medio} onChange={e => set("medio", e.target.value)}><option>Efectivo</option><option>Transferencia</option></select></Campo>
+        <Campo etiqueta="Medio de pago" ayuda={efectivoPrevio > 0 ? `Ya hay ${S.soles(efectivoPrevio)} en efectivo en este pedido. El efectivo no pasa de S/ 2,000.00.` : "El efectivo no pasa de S/ 2,000.00 por pedido."}><select id="pedido-pago-medio" className="field-input" value={f.medio} onChange={e => set("medio", e.target.value)}><option>Efectivo</option><option>Transferencia</option><option>Depósito</option></select></Campo>
+        {f.medio === "Efectivo" && H.superaTope(efectivoTotal) && <p className="text-[12.5px] font-medium text-acento" data-tope-efectivo>{H.textoTope(efectivoTotal, { previo: efectivoPrevio })}</p>}
         <Campo etiqueta="Observación de recepción"><textarea id="pedido-pago-observacion" className="field-input" maxLength={2000} required={f.medio === "Efectivo"} value={f.observacion} onChange={e => set("observacion", e.target.value)} /></Campo>
-        {f.medio === "Transferencia" && <>
+        {H.esBancarizado(f.medio) && <>
           <Campo etiqueta="Número de operación"><input id="pedido-pago-referencia" className="field-input" required maxLength={200} value={f.referencia} onChange={e => set("referencia", e.target.value)} /></Campo>
-          <Campo etiqueta="Evidencia del depósito"><input id="pedido-pago-archivo" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required onChange={e => { setArchivo(e.target.files?.[0] || null); evidencia.current = null; }} /></Campo>
+          <Campo etiqueta={f.medio === "Depósito" ? "Voucher del depósito" : "Evidencia de la transferencia"}><input id="pedido-pago-archivo" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required onChange={e => { setArchivo(e.target.files?.[0] || null); evidencia.current = null; }} /></Campo>
           <Campo etiqueta="Gerente que confirmó por llamada"><select id="pedido-pago-gerente" className="field-input" required value={f.gerente} onChange={e => set("gerente", e.target.value)}><option value="">Selecciona gerente</option>{form?.gerentes.map(g => <option key={g.codusu} value={g.codusu}>{g.nombre}</option>)}</select></Campo>
         </>}
         <label className="flex gap-2"><input required type="checkbox" checked={f.confirmado} onChange={e => set("confirmado", e.target.checked)} />{f.medio === "Efectivo" ? "Confirmo que recibí el efectivo." : "El gerente confirmó por llamada el ingreso del depósito; el comprobante por sí solo no lo confirma."}</label>
@@ -81,7 +90,7 @@ export default function AccionPedido({ pedido: p, accion, onClose, onHecho }) {
       {accion === "acuerdo" && <>
         <Aviso>El cambio conserva lo recibido y deja sin efecto la propuesta anterior. No modifica la moto ni su techo físico.</Aviso>
         <Campo etiqueta="Modelo acordado"><select id="pedido-acuerdo-modelo" className="field-input" value={f.codmod} onChange={e => set("codmod", e.target.value)}>{form?.modelos.map(m => <option key={m.codmod} value={m.codmod}>{m.nombre} · {S.soles(m.precio)}</option>)}</select></Campo>
-        <Campo etiqueta="Color (vacío: Por definir)"><input id="pedido-acuerdo-color" className="field-input" maxLength={50} value={f.color} onChange={e => set("color", e.target.value)} /></Campo>
+        <SelectorColor id="pedido-acuerdo-color" form={form} codmod={f.codmod} valor={f.color} onCambio={v => set("color", v)} historico={f.color === "" && H.esHistorico(p.colorPreferencia) ? p.colorPreferencia.nombre : ""} />
         <Campo etiqueta="Techo solicitado"><select id="pedido-acuerdo-techo" className="field-input" value={f.decision} onChange={e => { set("decision", e.target.value); set("tipo", ""); set("adicional", "0"); }}><option>Por definir</option><option>Sin techo</option><option>Con techo</option></select></Campo>
         {f.decision === "Con techo" && <><Campo etiqueta="Tipo de techo"><select id="pedido-acuerdo-tipo" className="field-input" required value={f.tipo} onChange={e => { set("tipo", e.target.value); set("adicional", String(form.tiposTecho.find(t => t.codtte === e.target.value)?.adicionalReferencial || 0)); }}><option value="">Selecciona tipo</option>{form?.tiposTecho.filter(t => t.nombre !== "Sin techo").map(t => <option key={t.codtte} value={t.codtte}>{t.nombre}</option>)}</select></Campo>
           <Campo etiqueta="Adicional de techo acordado"><input id="pedido-acuerdo-adicional" className="field-input" type="number" min="0" step="0.01" required value={f.adicional} onChange={e => set("adicional", e.target.value)} /></Campo></>}

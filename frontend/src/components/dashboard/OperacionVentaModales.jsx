@@ -4,6 +4,7 @@ import { proveedoresTechoApi } from "../../lib/api";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { mensajeError } from "../../lib/errores";
+import * as H from "../../lib/hu017";
 import { Aviso, Campo, Modal, useToast } from "../ui";
 import { VistaCaptura } from "./SepararCentral";
 
@@ -30,6 +31,12 @@ export function ModalAgregarPagoVenta({ venta, unidad, onClose, onGuardado }) {
     setError("");
     const eM = V.errorMontoPago(monto, saldo);
     if (eM) { setError(eM); return; }
+    // HU-017 (bancarización): el efectivo acumulado de la venta no pasa de S/ 2,000.00; el servidor también lo valida
+    if (medio === "Efectivo") {
+      const previo = H.sumaEfectivo(venta?.pagos, { medio: "medioPago", monto: "monto" });
+      const total = V.redondear(previo + (S.leerMonto(monto) || 0));
+      if (H.superaTope(total)) { setError(H.textoTope(total, { previo })); return; }
+    }
     if (!fecha) { setError("Indica la fecha del pago."); return; }
     if (archivo) {
       const eC = S.errorCaptura(archivo);
@@ -93,7 +100,7 @@ export function ModalAgregarPagoVenta({ venta, unidad, onClose, onGuardado }) {
               inputMode="decimal"
               autoComplete="off"
               value={monto}
-              onChange={(e) => setMonto(S.filtrarMonto(e.target.value, 6, monto))}
+              onChange={(e) => { setMonto(S.filtrarMonto(e.target.value, 6, monto)); setError(""); }}
             />
           </Campo>
           <Campo etiqueta="Fecha del pago *">
@@ -114,7 +121,7 @@ export function ModalAgregarPagoVenta({ venta, unidad, onClose, onGuardado }) {
               <button
                 key={m}
                 type="button"
-                onClick={() => setMedio(m)}
+                onClick={() => { setMedio(m); setError(""); }}
                 className={`rounded-xl border px-2.5 py-2 text-[12px] font-semibold transition ${
                   medio === m
                     ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
