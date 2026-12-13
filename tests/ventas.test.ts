@@ -80,6 +80,85 @@ async function respuesta(fetchPromise: Promise<Response>): Promise<RespuestaHTTP
   return { status: r.status, body: await r.json() };
 }
 
+test('DNI de venta: reutiliza clientes, protege el token y maneja errores del proveedor', async (t) => {
+  const tokenAnterior = process.env.APISPERU_DNI_TOKEN;
+  const fetchLocal = globalThis.fetch;
+  const llamadasProveedor: string[] = [];
+  const dniExistente = '00000001';
+  const dniNuevo = '00000002';
+  const dniFallido = '00000003';
+  const dniLimitado = '00000004';
+  process.env.APISPERU_DNI_TOKEN = 'token-sintetico-de-prueba';
+  t.after(() => {
+    if (tokenAnterior === undefined) delete process.env.APISPERU_DNI_TOKEN;
+    else process.env.APISPERU_DNI_TOKEN = tokenAnterior;
+  });
+  t.mock.method(globalThis, 'fetch', (input: Parameters<typeof fetch>[0], options?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === '127.0.0.1') return fetchLocal(input, options);
+    assert.equal(url.origin, 'https://dniruc.apisperu.com');
+    assert.equal(url.searchParams.get('token'), 'token-sintetico-de-prueba');
+    assert.equal(options?.redirect, 'error');
+    const dni = url.pathname.split('/').at(-1);
+    llamadasProveedor.push(url.pathname);
+    if (dni === dniLimitado) return Promise.resolve(new Response(null, { status: 429 }));
+    if (dni === dniFallido) return Promise.resolve(Response.json({ success: false, message: 'error interno privado' }));
+    return Promise.resolve(Response.json({
+      dni, nombres: 'PRUEBA QA', apellidoPaterno: 'CODEX', apellidoMaterno: '',
+      codVerifica: '9', datoAdicional: 'dato que no se debe devolver',
+    }));
+  });
+
+  await entorno(async (base, llamadas) => {
+    const buscar = async (dni: unknown, token?: string) => fetch(`${base}/api/ventas/clientes/consultar-dni`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ dni }),
+    });
+    assert.equal((await buscar(dniNuevo)).status, 401);
+    assert.equal((await buscar(dniNuevo, 'inactive')).status, 403);
+    assert.equal((await buscar(12345678, 'vendedor')).status, 400);
+    assert.equal(llamadas.length, 0);
+
+    const existente = await buscar(dniExistente, 'vendedor');
+    assert.equal(existente.status, 200);
+    assert.equal(existente.headers.get('cache-control'), 'no-store');
+    const { data: datoExistente } = await existente.json();
+    assert.equal(datoExistente.fuente, 'epsa');
+    assert.equal(datoExistente.cliente.codcli, '20');
+    assert.equal(llamadasProveedor.length, 0);
+
+    const nuevo = await buscar(dniNuevo, 'vendedor');
+    assert.equal(nuevo.status, 200);
+    assert.deepEqual(await nuevo.json(), {
+      ok: true, data: { fuente: 'apisperu', nombres: 'PRUEBA QA', apellidoPaterno: 'CODEX', apellidoMaterno: '' },
+    });
+    assert.equal(llamadasProveedor[0], '/api/v1/dni/00000002');
+
+    const fallido = await buscar(dniFallido, 'vendedor');
+    assert.equal(fallido.status, 422);
+    assert.doesNotMatch(await fallido.text(), /error interno privado|token-sintetico/);
+    assert.equal((await buscar(dniLimitado, 'vendedor')).status, 429);
+
+    delete process.env.APISPERU_DNI_TOKEN;
+    const deshabilitado = await buscar(dniNuevo, 'vendedor');
+    assert.equal(deshabilitado.status, 503);
+    assert.match(await deshabilitado.text(), /manualmente/);
+    assert.equal(llamadasProveedor.length, 3);
+    assert(llamadas.every((llamada) => llamada.nombre === 'hu005_buscar_cliente'));
+  }, (nombre, p) => {
+    if (nombre !== 'hu005_buscar_cliente') return null;
+    const coincide = (p as { p_numdoc: string }).p_numdoc === dniExistente;
+    return {
+      data: coincide ? {
+        codcli: '20', codtdo: '1', activo: true, nombres: 'PRUEBA', apellidoPaterno: 'CODEX',
+        apellidoMaterno: '', telefono: '900000001', correo: null,
+      } : null,
+      error: null,
+    };
+  });
+});
+
 test('HU-006 HTTP: registra venta directa con el rol autenticado y llama una RPC', async () => entorno(async (base, llamadas) => {
   const r = await respuesta(fetch(`${base}/api/unidades/10/ventas`, {
     method: 'POST', headers: { Authorization: 'Bearer vendedor', 'Content-Type': 'application/json', 'Idempotency-Key': KEY },

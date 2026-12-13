@@ -1,7 +1,7 @@
 // Comprobante de venta en PDF
 import { jsPDF } from "jspdf";
+import { EMPRESA } from "./empresa";
 
-const EMPRESA = { razon: "INVERSIONES EPSA MOTOR S.A.C.", ruc: "20555595469", direccion: "Av. 22 de Agosto 852, Comas, Lima", telefono: "+51 907 721 481", correo: "inversionesepsamotor@gmail.com" };
 const MARINO = [7, 30, 61]; const ROJO = [198, 40, 40]; const GRIS = [100, 116, 139];
 const soles = (n) => `S/ ${Number(n || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const numeroComprobante = (c) => `${c.serie}-${String(c.numero).padStart(8, "0")}`;

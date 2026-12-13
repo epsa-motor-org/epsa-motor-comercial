@@ -28,6 +28,7 @@ import { Aviso, Campo, Card, Modal, useToast } from "../ui";
 import { IconCheck } from "../Icons";
 import { ColorUnidad, fechaCompleta } from "./Central";
 import { BotonCancelar, NotaPermisoCancelar } from "./CancelarCentral";
+import BotonResumenComercial from "./BotonResumenComercial";
 import { SEPARACION } from "../../servicios/cancelacionCentral";
 
 const NO_CONFIRMADO = "No se pudo confirmar si la separación se guardó porque falló la conexión. Vuelve a pulsar «Separar moto»: este mismo envío no se registrará dos veces.";
@@ -327,6 +328,7 @@ export default function SepararMotoCentral({ unidad, onClose, onHecho, onConflic
     ];
     return (
       <Modal abierto onClose={onClose} titulo="Separar moto" ancho="max-w-xl" sinAvisoCambios pie={<>
+        <BotonResumenComercial tipo="separacion" operacion={hecho} unidad={unidad} />
         <button className="btn btn-primary !py-2" onClick={onClose} autoFocus>Listo</button>
       </>}>
         <div className="space-y-4" data-separacion-guardada={hecho.codsep} data-reutilizada={hecho.reutilizada ? "si" : "no"}>
@@ -579,6 +581,7 @@ export function SeparacionActivaCard({ unidad, puedeTecho = true, onCambio, onVe
           <p className="text-[13px] text-slate-500">La moto está comprometida para este comprador. Su ubicación y preparación siguen su curso.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {s && <BotonResumenComercial tipo="separacion" operacion={s} unidad={unidad} />}
           {s?.rutaEvidencia && <button className="btn btn-secondary !py-2 text-[13px]" onClick={verCaptura} data-ver-captura>Ver captura</button>}
           {s && onVender && <button className="btn btn-primary !py-2 text-[13px]" onClick={() => onVender(s)} data-registrar-venta-separacion>Registrar venta</button>}
           {s && <BotonCancelar tipo={SEPARACION} operacion={s} onCancelar={onCancelar} />}
