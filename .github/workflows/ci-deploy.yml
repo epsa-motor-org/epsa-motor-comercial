@@ -113,6 +113,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ github.ref == 'refs/heads/main' && secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_STAGING_SECRET_KEY }}
           HU030_HMAC_CURRENT_KEY_ID: ${{ secrets.HU030_HMAC_CURRENT_KEY_ID }}
           HU030_HMAC_CURRENT_SECRET: ${{ secrets.HU030_HMAC_CURRENT_SECRET }}
+          APISPERU_DNI_TOKEN: ${{ github.ref == 'refs/heads/develop' && secrets.APISPERU_STAGING_TOKEN || '' }}
           LIVE_URL: ${{ github.ref == 'refs/heads/main' && 'https://epsamotor.com.pe' || 'https://dev-epsa-isil.189-24-26-250.sslip.io' }}
         run: |
           set -euo pipefail
@@ -146,6 +147,9 @@ jobs:
             fi
             if [ -n "$HU030_HMAC_CURRENT_SECRET" ]; then
               printf 'HU030_HMAC_CURRENT_SECRET=%s\n' "$HU030_HMAC_CURRENT_SECRET"
+            fi
+            if [ "$ENV_DIR" = "staging" ] && [ -n "$APISPERU_DNI_TOKEN" ]; then
+              printf 'APISPERU_DNI_TOKEN=%s\n' "$APISPERU_DNI_TOKEN"
             fi
           } > _api_env/api.env
           chmod 600 _api_env/api.env

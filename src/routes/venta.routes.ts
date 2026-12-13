@@ -4,7 +4,7 @@ import type { FabricaCliente } from '../middleware/autenticacion';
 import {
   consultarVentas, crearVenta, guardarComprobanteVenta, guardarTechoVenta, subirEvidenciaVenta,
   listarMotosVendidas, actualizarClienteVenta, buscarCompradoresVenta, completarClienteVenta,
-  agregarPagoVenta, editarVentaPendiente
+  agregarPagoVenta, editarVentaPendiente, consultarDniVenta
 } from '../controllers/venta.controller';
 import { recibirEvidenciaVenta } from '../middleware/venta.evidencia';
 import { obtenerVentaDeUnidad } from '../controllers/venta.consulta.controller';
@@ -33,6 +33,7 @@ export function crearRutasTechoVenta(fabrica?: FabricaCliente, storageGuia?: Fab
   const ROLES_CORRECCION = ['Gerente', 'Administradora'] as const;
   router.get('/', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarVentas);
   router.get('/compradores', autenticar(fabrica), exigirRoles(...ROLES_VENTA), buscarCompradoresVenta);
+  router.post('/clientes/consultar-dni', autenticar(fabrica), exigirRoles(...ROLES_VENTA), consultarDniVenta);
   router.patch('/clientes/:codcli', autenticar(fabrica), exigirRoles(...ROLES_VENTA), completarClienteVenta);
   router.get('/motos-vendidas', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), listarMotosVendidas);
   router.patch('/:codven/cliente', autenticar(fabrica), exigirRoles(...ROLES_CORRECCION), actualizarClienteVenta);

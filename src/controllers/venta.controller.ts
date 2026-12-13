@@ -9,6 +9,44 @@ import {
 } from '../utils/venta.validacion';
 import { responderErrorVenta } from '../utils/venta.errores';
 import { verificarBytesEvidencia } from '../utils/separacion.apoyo.validacion';
+import { consultarDniComprador } from '../services/consulta.dni.service';
+
+const FRECUENCIA_DNI = { ventanaMs: 60_000, maximo: 10 };
+const consultasDni = new Map<string, { vence: number; cantidad: number }>();
+
+export const consultarDniVenta: RequestHandler = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const dni = req.body?.dni;
+  if (typeof dni !== 'string' || !/^\d{8}$/.test(dni)) {
+    res.status(400).json({ ok: false, message: 'El DNI debe tener 8 dígitos.' });
+    return;
+  }
+  const usuario = String(res.locals.usuario.codusu);
+  const ahora = Date.now();
+  for (const [id, ventana] of consultasDni) {
+    if (ventana.vence <= ahora) consultasDni.delete(id);
+  }
+  const ventana = consultasDni.get(usuario) ?? { vence: ahora + FRECUENCIA_DNI.ventanaMs, cantidad: 0 };
+  if (ventana.cantidad >= FRECUENCIA_DNI.maximo) {
+    res.set('Retry-After', String(Math.ceil((ventana.vence - ahora) / 1000)));
+    res.status(429).json({ ok: false, message: 'Espera un momento para volver a consultar. Puedes completar los datos manualmente.' });
+    return;
+  }
+  ventana.cantidad += 1;
+  consultasDni.set(usuario, ventana);
+  try {
+    const data = await consultarDniComprador(res.locals.db, dni);
+    console.info('consulta_dni', { usuario, resultado: data.fuente });
+    res.json({ ok: true, data });
+  } catch (error) {
+    console.info('consulta_dni', { usuario, resultado: error instanceof ErrorHttp ? error.status : 500 });
+    if (error instanceof ErrorHttp) {
+      res.status(error.status).json({ ok: false, message: error.message });
+      return;
+    }
+    res.status(503).json({ ok: false, message: 'No se pudo consultar el documento. Puedes completar los datos manualmente.' });
+  }
+};
 
 export const crearVenta: RequestHandler = async (req, res) => {
   try {
