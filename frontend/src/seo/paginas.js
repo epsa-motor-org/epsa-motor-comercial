@@ -77,11 +77,25 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
       : path === "/sedes" ? sedes.filter((s) => s.direccion).map((s) => referencia(s.nombre, rutaSede(s))) : [];
     if (items.length) graph.push({ "@type": "ItemList", itemListElement: items.map((item, i) => ({ ...item, position: i + 1 })) });
   } else if (modelo) {
-    title = `${modelo.nombre} Bajaj: precio y ficha | EPSA Motor`;
-    description = `Consulta la ficha técnica, colores y precio referencial del ${modelo.nombre}. Cotiza este mototaxi Bajaj con EPSA Motor en Lima Norte y Callao.`;
+    const precioBase = Number(modelo.precioDesde);
+    const conPrecio = Number.isFinite(precioBase) && precioBase > 0;
+    const detalle = conPrecio ? "precio y ficha" : "ficha y cotización";
+    title = `${modelo.nombre} Bajaj: ${detalle} | EPSA Motor`;
+    description = `Consulta la ficha técnica y los colores del ${modelo.nombre}.${conPrecio ? " Revisa el precio referencial sin techo." : ""} Cotiza este mototaxi Bajaj con EPSA Motor en Lima Norte y Callao.`;
     image = imagenPublica(modelo.imagenApi || modelo.imagen);
     graph = [
-      { "@type": "Product", "@id": `${url}#modelo`, url, name: modelo.nombre, image, description: modelo.descripcion || description, brand: { "@type": "Brand", name: modelo.marca }, sku: modelo.codmod },
+      conPrecio
+        ? {
+          "@type": "Product", "@id": `${url}#modelo`, url, name: modelo.nombre, image,
+          description: modelo.descripcion || description,
+          brand: { "@type": "Brand", name: modelo.marca },
+          sku: modelo.codmod,
+          offers: {
+            "@type": "Offer", url, price: precioBase, priceCurrency: "PEN",
+            description: "Precio referencial de la moto sin techo; puede variar por zona.",
+          },
+        }
+        : { "@type": "WebPage", "@id": `${url}#pagina`, url, name: title, description, inLanguage: "es-PE" },
       migas([["Modelos", "/modelos"], [modelo.nombre, path]]),
     ];
   } else if (sede) {
