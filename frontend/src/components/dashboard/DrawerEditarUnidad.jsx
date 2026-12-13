@@ -7,7 +7,7 @@ import { Link } from "./LinkPanel";
 import * as api from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { useAuth } from "../../context/AuthContext";
-import { copiarFotoDesdeUnidad, eliminarFotoUnidad, listarFotosUnidad } from "../../servicios/fotosUnidad";
+import { copiarFotoDesdeUnidad, eliminarFotoUnidad, fotosVisiblesUnidad, listarFotosUnidad } from "../../servicios/fotosUnidad";
 import { Aviso, useConfirm, useToast } from "../ui";
 import { ColorUnidad, PillComercial, TextoUbicacion } from "./Central";
 
@@ -243,7 +243,9 @@ export default function DrawerEditarUnidad({
   const sinTecho = !elegido || elegido.nomtte === "Sin techo";
   const requiereProveedor = Boolean(elegido?.reqprotte);
   const esEpsaMarca = marcaElegida?.nompro === "EPSA Motor";
-  const principal = fotos[0] || null;
+  const principalReal = fotos[0] || null;
+  const principal = fotosVisiblesUnidad(unidad, fotos)[0] || null;
+  const esFotoDefecto = Boolean(principal?.esDefecto);
   const precioBaseModelo = unidad.precioModelo !== null && unidad.precioModelo !== undefined ? Number(unidad.precioModelo) : null;
 
   // Cálculo en vivo de Total armada (base + techo) y margen (solo Gerencia/Admin)
@@ -404,9 +406,9 @@ export default function DrawerEditarUnidad({
                   {gestiona && (
                     <div className="flex items-center gap-3">
                       <button type="button" onClick={() => onAbrirFotos?.(unidad)} className="text-[12px] font-semibold text-marino hover:underline dark:text-sky-300">
-                        {principal ? "Cambiar / subir" : "+ Subir foto"}
+                        {principalReal ? "Cambiar / subir" : "+ Subir foto"}
                       </button>
-                      {principal && (
+                      {principalReal && (
                         <button type="button" disabled={borrandoFoto} onClick={borrarFotoPrincipal} className="text-[12px] font-semibold text-acento hover:underline disabled:opacity-50">
                           {borrandoFoto ? "Eliminando…" : "Eliminar foto"}
                         </button>
@@ -414,7 +416,7 @@ export default function DrawerEditarUnidad({
                     </div>
                   )}
                 </div>
-                <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0b1220]">
+                <div className={`relative aspect-[16/9] overflow-hidden rounded-xl border border-slate-200 dark:border-white/10 ${esFotoDefecto ? "bg-white" : "bg-slate-50 dark:bg-[#0b1220]"}`}>
                   {copiarFoto && fotoRef ? (
                     <>
                       <img src={fotoRef.urlimguni} alt="Nueva foto copiada" className="h-full w-full object-cover" />
@@ -423,7 +425,18 @@ export default function DrawerEditarUnidad({
                       </span>
                     </>
                   ) : principal ? (
-                    <img src={principal.urlimguni} alt={unidad.nommod} className="h-full w-full object-cover" />
+                    <>
+                      <img
+                        src={principal.urlimguni}
+                        alt={esFotoDefecto ? "Vehículo en caja · Crossland Ancón" : unidad.nommod}
+                        className={`h-full w-full ${esFotoDefecto ? "bg-white object-contain p-2" : "object-cover"}`}
+                      />
+                      {esFotoDefecto && (
+                        <span className="absolute left-2.5 top-2.5 rounded-full bg-marino/85 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow">
+                          Por defecto · Crossland Ancón
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
                       <span className="text-[12.5px]">Sin foto registrada</span>
@@ -472,7 +485,7 @@ export default function DrawerEditarUnidad({
                       />
                       <div className="max-h-44 space-y-1 overflow-y-auto">
                         {candidatasRef.map((ref) => {
-                          const thumb = fotosMapa[String(ref.coduni)]?.[0]?.urlimguni;
+                          const thumbFoto = fotosVisiblesUnidad(ref, fotosMapa[String(ref.coduni)])[0] || null;
                           const elegida = refSeleccionada?.coduni === ref.coduni;
                           return (
                             <button
@@ -481,8 +494,8 @@ export default function DrawerEditarUnidad({
                               onClick={() => elegirReferencia(ref)}
                               className={`flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition ${elegida ? "border-marino bg-white shadow-sm dark:border-sky-300 dark:bg-[#121a2b]" : "border-transparent bg-white/70 hover:border-slate-200 dark:bg-white/[0.04]"}`}
                             >
-                              <div className="h-9 w-12 shrink-0 overflow-hidden rounded bg-slate-100 dark:bg-white/10">
-                                {thumb ? <img src={thumb} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-[10px] text-slate-400">Sin foto</div>}
+                              <div className={`h-9 w-12 shrink-0 overflow-hidden rounded ${thumbFoto?.esDefecto ? "bg-white" : "bg-slate-100 dark:bg-white/10"}`}>
+                                {thumbFoto ? <img src={thumbFoto.urlimguni} alt="" className={`h-full w-full ${thumbFoto.esDefecto ? "object-contain p-0.5" : "object-cover"}`} /> : <div className="grid h-full place-items-center text-[10px] text-slate-400">Sin foto</div>}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-[12px] font-semibold text-marino dark:text-white">{ref.nommod} · {ref._colorVeh}</p>

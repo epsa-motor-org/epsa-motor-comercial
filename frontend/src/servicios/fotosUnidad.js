@@ -2,6 +2,13 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, MODO_REAL } from "../lib/config";
 import { leerSesion } from "../lib/api";
 import { comprimirImagen, validarFoto } from "../lib/archivos";
+export {
+  URL_FOTO_CROSSLAND_ANCON,
+  esUbicacionCrosslandAncon,
+  tieneTechoModificadoManualmente,
+  usaFotoDefectoCrosslandAncon,
+  fotosVisiblesUnidad,
+} from "./fotoDefectoUnidad";
 
 export const MAX_FOTOS_UNIDAD = 5;
 const BUCKET = "unidades-fotos";
