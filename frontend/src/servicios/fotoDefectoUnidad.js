@@ -27,11 +27,7 @@ export function tieneTechoModificadoManualmente(unidad) {
   const estadoTecho = normalizarTexto(techoOperativo?.estado || prep?.techo?.avance || "");
   if (estadoTecho === "en proceso" || estadoTecho === "instalado") return true;
 
-  if (
-    String(unidad?.marcaTecho || "").trim()
-    || String(unidad?.colorTecho || "").trim()
-    || String(unidad?.detalleTecho || "").trim()
-  ) {
+  if (String(unidad?.marcaTecho || "").trim() || String(unidad?.colorTecho || "").trim()) {
     return true;
   }
 
