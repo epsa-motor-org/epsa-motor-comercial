@@ -1,7 +1,7 @@
 // Galería de fotos reales por vehículo (máximo 5 fotos por unidad)
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { eliminarFotoUnidad, MAX_FOTOS_UNIDAD, subirFotosUnidad } from "../../servicios/fotosUnidad";
+import { eliminarFotoUnidad, fotosVisiblesUnidad, MAX_FOTOS_UNIDAD, subirFotosUnidad } from "../../servicios/fotosUnidad";
 import { Aviso, Modal, useConfirm, useToast } from "../ui";
 
 const IconCamara = ({ className = "h-4 w-4" }) => (
@@ -62,8 +62,8 @@ export function LightboxFotos({ fotos, indice, onIndice, onCerrar, onGestionar }
       <div className="relative flex max-h-[90vh] max-w-4xl flex-col items-center" onClick={(e) => e.stopPropagation()}>
         <img
           src={actual.urlimguni}
-          alt={`Foto ${indice + 1} de ${total}`}
-          className="max-h-[78vh] w-auto rounded-xl object-contain shadow-2xl"
+          alt={actual.esDefecto ? "Vehículo en caja · Crossland Ancón" : `Foto ${indice + 1} de ${total}`}
+          className={`max-h-[78vh] w-auto rounded-xl object-contain shadow-2xl ${actual.esDefecto ? "bg-white p-3" : ""}`}
         />
         <div className="mt-3 flex items-center gap-3 rounded-full bg-white/10 px-4 py-1.5 text-[12.5px] font-semibold text-white backdrop-blur">
           {total > 1 && (
@@ -111,28 +111,31 @@ export function LightboxFotos({ fotos, indice, onIndice, onCerrar, onGestionar }
 }
 
 // Bloque visual para la vista Cuadrícula de Inventario: solo 1 foto principal limpia (sin tira de 5 cajas +)
-export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = null }) {
+export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = null, unidad = null }) {
   const [visorIdx, setVisorIdx] = useState(null);
   const idxSeguro = 0;
-  const fotoPrincipal = fotos[0] || null;
+  const lista = unidad ? fotosVisiblesUnidad(unidad, fotos) : fotos;
+  const fotoPrincipal = lista[0] || null;
+  const esDefecto = Boolean(fotoPrincipal?.esDefecto);
+  const totalReales = esDefecto ? 0 : lista.length;
 
   return (
     <div>
       {/* Foto principal grande */}
-      <div className="group relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-[#0b1526]">
+      <div className={`group relative aspect-[16/10] overflow-hidden ${esDefecto ? "bg-white" : "bg-slate-100 dark:bg-[#0b1526]"}`}>
         {fotoPrincipal ? (
           <>
             <button
               type="button"
               onClick={() => setVisorIdx(idxSeguro)}
               className="block h-full w-full"
-              aria-label="Ampliar foto del vehículo"
+              aria-label={esDefecto ? "Ampliar imagen por defecto de Crossland Ancón" : "Ampliar foto del vehículo"}
             >
               <img
                 src={fotoPrincipal.urlimguni}
-                alt={`Foto ${idxSeguro + 1}`}
+                alt={esDefecto ? "Vehículo en caja · Crossland Ancón" : `Foto ${idxSeguro + 1}`}
                 loading="lazy"
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                className={`h-full w-full transition duration-300 group-hover:scale-[1.03] ${esDefecto ? "bg-white object-contain p-2" : "object-cover"}`}
               />
             </button>
             <button
@@ -142,7 +145,7 @@ export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = n
               className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/60 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-black/80"
             >
               <IconExpandir className="h-3 w-3" />
-              <span className="cifra">{idxSeguro + 1}/{fotos.length}</span>
+              <span className={esDefecto ? "" : "cifra"}>{esDefecto ? "Por defecto" : `${idxSeguro + 1}/${totalReales}`}</span>
             </button>
           </>
         ) : gestiona ? (
@@ -171,7 +174,7 @@ export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = n
         )}
 
         {/* Botón gestionar arriba a la derecha */}
-        {gestiona && fotos.length > 0 && (
+        {gestiona && lista.length > 0 && (
           <button
             type="button"
             onClick={onAbrir}
@@ -180,13 +183,13 @@ export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = n
             className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2 py-1 text-[11.5px] font-semibold text-marino shadow-sm backdrop-blur-sm transition hover:bg-white dark:bg-[#0f1830]/90 dark:text-white"
           >
             <IconEditar className="h-3 w-3" />
-            <span className="cifra">{fotos.length}/{MAX_FOTOS_UNIDAD}</span>
+            <span className="cifra">{totalReales}/{MAX_FOTOS_UNIDAD}</span>
           </button>
         )}
       </div>
 
       <LightboxFotos
-        fotos={fotos}
+        fotos={lista}
         indice={visorIdx}
         onIndice={setVisorIdx}
         onCerrar={() => setVisorIdx(null)}
@@ -197,9 +200,11 @@ export function GaleriaTarjetaUnidad({ fotos = [], gestiona, onAbrir, badges = n
 }
 
 // Miniatura única limpia para la vista Tabla de Inventario (sin las 5 cajas vacías de +; permite borrar foto directo)
-export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir, onEliminar = null }) {
+export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir, onEliminar = null, unidad = null }) {
   const [visorIdx, setVisorIdx] = useState(null);
-  const principal = fotos[0] || null;
+  const lista = unidad ? fotosVisiblesUnidad(unidad, fotos) : fotos;
+  const principal = lista[0] || null;
+  const esDefecto = Boolean(principal?.esDefecto);
 
   return (
     <div className="shrink-0" data-foto-principal>
@@ -208,23 +213,23 @@ export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir, onEliminar 
           <button
             type="button"
             onClick={() => setVisorIdx(0)}
-            title={fotos.length > 1 ? `Ver fotos (${fotos.length})` : "Ampliar foto"}
-            aria-label="Previsualizar foto principal del vehículo"
-            className="relative block h-11 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition hover:border-marino/60 hover:ring-2 hover:ring-marino/15 dark:border-white/15 dark:bg-white/5"
+            title={esDefecto ? "Imagen por defecto · Crossland Ancón" : lista.length > 1 ? `Ver fotos (${lista.length})` : "Ampliar foto"}
+            aria-label={esDefecto ? "Previsualizar imagen por defecto de Crossland Ancón" : "Previsualizar foto principal del vehículo"}
+            className={`relative block h-11 w-14 overflow-hidden rounded-lg border border-slate-200 transition hover:border-marino/60 hover:ring-2 hover:ring-marino/15 dark:border-white/15 ${esDefecto ? "bg-white" : "bg-slate-100 dark:bg-white/5"}`}
           >
             <img
               src={principal.urlimguni}
-              alt="Foto principal"
+              alt={esDefecto ? "Vehículo en caja · Crossland Ancón" : "Foto principal"}
               loading="lazy"
-              className="h-full w-full object-cover transition duration-150 group-hover/thumb:scale-105"
+              className={`h-full w-full transition duration-150 group-hover/thumb:scale-105 ${esDefecto ? "bg-white object-contain p-0.5" : "object-cover"}`}
             />
-            {fotos.length > 1 && (
+            {!esDefecto && lista.length > 1 && (
               <span className="cifra absolute bottom-0.5 right-0.5 rounded bg-black/70 px-1 py-0.2 text-[10px] font-semibold text-white">
-                +{fotos.length - 1}
+                +{lista.length - 1}
               </span>
             )}
           </button>
-          {gestiona && onEliminar && (
+          {gestiona && onEliminar && !esDefecto && (
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onEliminar(principal); }}
@@ -236,7 +241,7 @@ export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir, onEliminar 
             </button>
           )}
           <div className="pointer-events-none invisible absolute bottom-full left-0 z-40 mb-2 hidden w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-2xl opacity-0 transition duration-150 group-hover/thumb:visible group-hover/thumb:opacity-100 dark:border-white/15 dark:bg-[#121a2b] lg:block">
-            <img src={principal.urlimguni} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
+            <img src={principal.urlimguni} alt="" className={`aspect-[4/3] w-full rounded-lg ${esDefecto ? "bg-white object-contain p-2" : "object-cover"}`} />
           </div>
         </div>
       ) : gestiona ? (
@@ -259,7 +264,7 @@ export function FotoPrincipalUnidad({ fotos = [], gestiona, onAbrir, onEliminar 
       )}
 
       <LightboxFotos
-        fotos={fotos}
+        fotos={lista}
         indice={visorIdx}
         onIndice={setVisorIdx}
         onCerrar={() => setVisorIdx(null)}
@@ -358,6 +363,8 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
   const [visorIdx, setVisorIdx] = useState(null);
   const [drag, setDrag] = useState(false);
 
+  const fotosVisibles = fotosVisiblesUnidad(unidad, fotos);
+  const fotoDefecto = fotos.length === 0 && fotosVisibles[0]?.esDefecto ? fotosVisibles[0] : null;
   const restantes = Math.max(0, MAX_FOTOS_UNIDAD - fotos.length);
 
   async function manejarArchivos(archivos) {
@@ -439,6 +446,26 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
         )}
       </div>
 
+      {/* Imagen por defecto cuando el vehículo está embalado en Crossland Ancón */}
+      {fotoDefecto && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+          <button
+            type="button"
+            onClick={() => setVisorIdx(0)}
+            className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-1 transition hover:border-marino/50"
+            aria-label="Ampliar imagen por defecto de Crossland Ancón"
+          >
+            <img src={fotoDefecto.urlimguni} alt="Vehículo en caja · Crossland Ancón" className="h-full w-full object-contain" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-marino dark:text-white">Imagen por defecto · Crossland Ancón</p>
+            <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+              Se muestra automáticamente mientras el vehículo permanezca en Crossland Ancón sin techo configurado. Se reemplaza al subir una foto real, cambiar su ubicación o modificar el techo.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Grilla fija de 5 espacios */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {fotos.map((f, idx) => (
@@ -491,7 +518,7 @@ export function FotosUnidadPanel({ unidad, fotos = [], faltaSql = false, gestion
         ))}
       </div>
 
-      <LightboxFotos fotos={fotos} indice={visorIdx} onIndice={setVisorIdx} onCerrar={() => setVisorIdx(null)} />
+      <LightboxFotos fotos={fotoDefecto ? fotosVisibles : fotos} indice={visorIdx} onIndice={setVisorIdx} onCerrar={() => setVisorIdx(null)} />
     </div>
   );
 }

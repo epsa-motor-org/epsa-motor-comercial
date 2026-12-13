@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { inventarioApi } from "../../servicios/central";
 import { techoDe, ubicacionDe } from "../../servicios/inventarioCentral";
-import { listarFotosUnidades } from "../../servicios/fotosUnidad";
+import { fotosVisiblesUnidad, listarFotosUnidades } from "../../servicios/fotosUnidad";
 import * as S from "../../servicios/separacionCentral";
 import * as V from "../../servicios/ventaCentral";
 import { mensajeError } from "../../lib/errores";
@@ -70,7 +70,7 @@ export default function ElegirMotoVentaModal({ onClose, onElegir }) {
         setUnidades(u || []);
         const ids = (u || []).filter(V.sePuedeVender).map((x) => x.coduni);
         if (ids.length) {
-          listarFotosUnidades(ids).then((mapa) => setFotosMapa(mapa || {})).catch(() => {});
+          listarFotosUnidades(ids).then(({ mapa }) => setFotosMapa(mapa || {})).catch(() => {});
         }
       })
       .catch(setError);
@@ -298,7 +298,8 @@ export default function ElegirMotoVentaModal({ onClose, onElegir }) {
         ) : (
           <div className="grid max-h-[54vh] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2">
             {filtradas.slice(0, 60).map((u) => {
-              const foto = fotosMapa[String(u.coduni)]?.[0]?.urlimguni;
+              const fotoObj = fotosVisiblesUnidad(u, fotosMapa[String(u.coduni)])[0] || null;
+              const esFotoDefecto = Boolean(fotoObj?.esDefecto);
               const separada = u.comercial === "Separada";
               return (
                 <button
@@ -308,10 +309,14 @@ export default function ElegirMotoVentaModal({ onClose, onElegir }) {
                   onClick={() => onElegir(u)}
                   className="group flex w-full items-stretch gap-3 rounded-2xl border border-slate-200/90 bg-white p-3 text-left transition hover:border-marino hover:bg-marino/[0.02] hover:shadow-md focus:border-marino focus:outline-none dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-sky-300/60 dark:hover:bg-white/[0.05]"
                 >
-                  {/* Foto real */}
-                  <div className="relative h-24 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 dark:border-white/10 dark:bg-white/5">
-                    {foto ? (
-                      <img src={foto} alt={u.nommod} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                  {/* Foto real o imagen por defecto de Crossland Ancón */}
+                  <div className={`relative h-24 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10 ${esFotoDefecto ? "bg-white" : "bg-slate-100 dark:bg-white/5"}`}>
+                    {fotoObj ? (
+                      <img
+                        src={fotoObj.urlimguni}
+                        alt={esFotoDefecto ? "Vehículo en caja · Crossland Ancón" : u.nommod}
+                        className={`h-full w-full transition duration-300 group-hover:scale-105 ${esFotoDefecto ? "bg-white object-contain p-1.5" : "object-cover"}`}
+                      />
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center gap-1 text-slate-400">
                         <svg viewBox="0 0 24 24" className="h-6 w-6 opacity-60" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
