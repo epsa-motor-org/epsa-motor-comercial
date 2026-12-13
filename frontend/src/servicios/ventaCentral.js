@@ -78,6 +78,8 @@ export const actualizarClienteVentaApi = (codven, datos) =>
   pedir(`/api/ventas/${codven}/cliente`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
 export const compradoresVentaApi = () =>
   pedir("/api/ventas/compradores").then((r) => r.data || { leads: [], clientes: [] });
+export const consultarDniVentaApi = (dni) =>
+  pedir("/api/ventas/clientes/consultar-dni", { metodo: "POST", cuerpo: { dni } }).then((r) => r.data);
 export const completarClienteVentaApi = (codcli, datos) =>
   pedir(`/api/ventas/clientes/${codcli}`, { metodo: "PATCH", cuerpo: datos }).then((r) => r.data);
 export const agregarPagoVentaApi = (codven, pago) =>
