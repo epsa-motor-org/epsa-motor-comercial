@@ -27,6 +27,7 @@ import { ModalAgregarPagoVenta, ModalEditarVentaPendiente } from "./OperacionVen
 import { BotonCancelar, NotaPermisoCancelar } from "./CancelarCentral";
 import { BotonCorregir } from "./CorregirCentral";
 import { EntregaVenta, VentaCanceladaEntregadaCard } from "./EntregaCentral";
+import BotonResumenComercial from "./BotonResumenComercial";
 import { useAuth } from "../../context/AuthContext";
 import * as E from "../../servicios/entregaCentral";
 import { VENTA } from "../../servicios/cancelacionCentral";
@@ -827,6 +828,7 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
     const entrega = hecho.sedeEntregaPrevista?.nombre || "";
     return (
       <Modal abierto onClose={onClose} titulo="Venta registrada" ancho="max-w-xl" sinAvisoCambios pie={<>
+        <BotonResumenComercial tipo="venta" operacion={hecho} unidad={unidad} />
         {t.decision === S.POR_DEFINIR && <button className="btn btn-secondary !py-2" onClick={() => setEligiendoTecho(true)} data-elegir-techo-venta>Elegir techo ahora</button>}
         <button className="btn btn-primary !py-2" onClick={onClose} autoFocus>Listo</button>
       </>}>
@@ -1890,6 +1892,7 @@ export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, on
 
           {/* Acciones principales */}
           <div className="flex flex-wrap items-center gap-2">
+            {vta && <BotonResumenComercial tipo="venta" operacion={vta} unidad={unidad} entregada={entregada} />}
             {vta && puedeEditar && vta.estado !== "Cancelada" && saldoNum > 0 && (
               <button
                 type="button"
