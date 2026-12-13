@@ -108,6 +108,9 @@ export const MODULOS_MENU = [
   {
     titulo: "Administración",
     modulos: [
+      { id: "reclamaciones", label: "Reclamaciones", icono: "bitacora", tabs: [
+        { to: "/admin/reclamaciones", label: "Reclamaciones", seccion: "reclamaciones" },
+      ] },
       {
         id: "catalogo",
         label: "Catálogo",

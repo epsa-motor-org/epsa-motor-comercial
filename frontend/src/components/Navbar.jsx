@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { label: "Sedes", section: "branches-section" },
   { label: "Citas", section: "booking-section" },
   { label: "Preguntas", section: "faq-section" },
+  { label: "Libro de Reclamaciones", to: "/libro-de-reclamaciones" },
 ];
 
 const DESKTOP_NAV_ITEMS = [

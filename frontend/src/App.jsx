@@ -31,6 +31,10 @@ const DashboardLayout = diferido(() => import("./components/dashboard/DashboardL
 const Prohibido = diferido(() => import("./pages/dashboard/Prohibido.HU-007"));
 const Resumen = diferido(() => import("./pages/dashboard/Resumen"));
 const Leads = diferido(() => import("./pages/dashboard/Leads.HU-014"));
+const Reclamaciones = diferido(() => import("./pages/dashboard/Reclamaciones"));
+// El prerender necesita los textos completos. En el navegador se descargan al visitar cada página.
+const Legal = import.meta.env.SSR ? (await import("./pages/Legal")).default : diferido(() => import("./pages/Legal"));
+const Libro = import.meta.env.SSR ? (await import("./pages/Libro")).default : diferido(() => import("./pages/Libro"));
 const Seguimiento = diferido(() => import("./pages/dashboard/Seguimiento"));
 const Ventas = diferido(() => import("./pages/dashboard/Ventas"));
 const Metas = diferido(() => import("./pages/dashboard/Metas"));
@@ -100,6 +104,9 @@ function SitioPublico() {
               <Route path="/modelos" element={<Modelos />} />
               <Route path="/modelos/:id" element={<ModeloDetalle />} />
               <Route path="/nosotros" element={<Nosotros />} />
+              <Route path="/terminos-y-condiciones" element={<Diferida><Legal /></Diferida>} />
+              <Route path="/politica-de-privacidad" element={<Diferida><Legal privada /></Diferida>} />
+              <Route path="/libro-de-reclamaciones" element={<Diferida><Libro /></Diferida>} />
               <Route path="/sedes" element={<Sedes />} />
               <Route path="/sedes/:id" element={<SedeDetalle />} />
               <Route path="/error/:codigo" element={<ErrorPorCodigo />} />
@@ -108,7 +115,7 @@ function SitioPublico() {
           </TransicionPagina>
         </main>
         <Footer />
-        <WhatsAppFlotante />
+        {!pathname.startsWith("/libro-de-reclamaciones") && <WhatsAppFlotante />}
       </div>
     </CotizarProvider>
   );
@@ -156,6 +163,7 @@ export default function App() {
               <Route path="equipo" element={<P s="equipo"><Equipo /></P>} />
               <Route path="permisos" element={<P s="permisos"><RolesPermisos /></P>} />
               <Route path="bitacora" element={<P s="bitacora"><Bitacora /></P>} />
+              <Route path="reclamaciones" element={<P s="reclamaciones"><Reclamaciones /></P>} />
               <Route path="facturas-recibidas" element={<P s="facturasRecibidas"><FacturasRecibidas /></P>} />
               <Route path="facturas-recibidas/:id" element={<P s="facturasRecibidas"><FacturaRecibida /></P>} />
               <Route path="403" element={<Diferida><Prohibido /></Diferida>} />
