@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
+import { ENTREGADA, entregaDeVentaApi } from "../../servicios/entregaCentral";
 import { separacionActivaApi } from "../../servicios/separacionCentral";
-import { ventaDeUnidadApi } from "../../servicios/ventaCentral";
+import { sedesVentaApi, ventaDeUnidadApi } from "../../servicios/ventaCentral";
 import { useToast } from "../ui";
 
 function puedeDescargar(user, responsable) {
@@ -36,8 +37,24 @@ export default function BotonResumenComercial({ tipo, operacion, unidad, entrega
       if (!venta && vigente.ingresoConfirmado !== true) {
         throw new Error("El adelanto debe estar confirmado antes de descargar el resumen.");
       }
+      const entrega = venta ? await entregaDeVentaApi(numero).catch(() => null) : null;
+      const efectiva = entrega?.entrega?.sedeEfectiva;
+      const acordada = entrega?.sedeAcordada || entrega?.entrega?.sedeAcordada;
+      const sede = efectiva || acordada || vigente.sedeEntregaPrevista;
+      let sedeEntrega = null;
+      if (sede?.nombre) {
+        const sedes = sede.codsed ? await sedesVentaApi().catch(() => []) : [];
+        sedeEntrega = {
+          nombre: sede.nombre,
+          direccion: sedes.find((s) => s.codsed === String(sede.codsed))?.direccion,
+          prevista: !efectiva && !acordada,
+        };
+      }
       const { descargarPdfResumen } = await import("../../lib/resumenComercial");
-      await descargarPdfResumen(tipo, vigente, unidad, entregada);
+      await descargarPdfResumen(tipo, vigente, unidad, {
+        entregada: entregada || entrega?.estado === ENTREGADA,
+        sedeEntrega,
+      });
     } catch (error) {
       toast(`No se pudo descargar el resumen. ${mensajeError(error)}`, "error");
     } finally {

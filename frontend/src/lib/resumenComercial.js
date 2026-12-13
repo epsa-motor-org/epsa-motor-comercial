@@ -16,18 +16,20 @@ const monto = (valor) => tieneMonto(valor) ? soles(Number(valor)) : "Sin dato re
 
 function plazoPorInstalacion(techo, unidad, fechaSeparacion) {
   if (techo?.decision !== CON_TECHO || techo.requiereInstalacion === false) return "";
+  const estadoFisico = unidad?.preparacion?.operativa?.techo;
+  const porConfirmar = "Fecha de entrega por confirmar con EPSA Motor.";
+  if (!techo.codtte || !["Instalado", "Pendiente", "En proceso", "No requiere"].includes(estadoFisico?.estado)) return porConfirmar;
+  if (estadoFisico.estado === "Instalado" && !estadoFisico.codtte) return porConfirmar;
   const instalado = techoInstaladoDe(unidad);
   const proveedorDistinto = techo.codpro && unidad.codproTecho && String(techo.codpro) !== String(unidad.codproTecho);
   const colorDistinto = techo.color && unidad.colorTecho
     && limpiarTexto(techo.color).toLowerCase() !== limpiarTexto(unidad.colorTecho).toLowerCase();
   if (instalado && instalado.codtte === String(techo.codtte) && !proveedorDistinto && !colorDistinto) return "";
-  const inicio = fechaSeparacion
-    ? "Separación registrada el " + fechaSeparacion + "."
-    : "Confirma con EPSA Motor la fecha de inicio del plazo.";
-  return "El techo elegido está pendiente de instalación. Plazo estimado de entrega de 15 a 20 días desde la separación. " + inicio;
+  if (!fechaSeparacion) return porConfirmar;
+  return "El techo elegido está pendiente de instalación. Plazo estimado de entrega de 15 a 20 días desde la separación. Separación registrada el " + fechaSeparacion + ".";
 }
 
-export function datosResumenComercial(tipo, operacion, unidad, entregada = false) {
+export function datosResumenComercial(tipo, operacion, unidad, { entregada = false, sedeEntrega = null } = {}) {
   const venta = tipo === "venta";
   const comprador = operacion.comprador;
   const techo = venta ? operacion.techo : operacion.decisionTecho;
@@ -70,6 +72,7 @@ export function datosResumenComercial(tipo, operacion, unidad, entregada = false
       ...(comprador?.numeroDocumento ? [[comprador.tipoDocumento || "Documento", comprador.numeroDocumento]] : []),
       ["Asesor responsable", operacion.responsable?.nombre],
       ...(venta ? [["Sede de atención", operacion.sedeAtencion?.nombre], ["Modalidad", operacion.modalidad]] : []),
+      ...(sedeEntrega ? [[sedeEntrega.prevista ? "Sede de entrega prevista" : "Sede de entrega", [sedeEntrega.nombre, sedeEntrega.direccion].filter(Boolean).join(" · ")]] : []),
     ],
     unidad: [
       ["Modelo", unidad.nommod],
@@ -119,7 +122,6 @@ export function crearPdfResumen(resumen, logo) {
     doc.text(EMPRESA.razon, derecha, 17, { align: "right" });
     estilo(9, SECUNDARIO);
     doc.text("RUC " + EMPRESA.ruc, derecha, 22, { align: "right" });
-    doc.text(EMPRESA.direccion, derecha, 27, { align: "right" });
     linea(36);
 
     estilo(23, MARINO, "bold");
@@ -218,10 +220,10 @@ export function crearPdfResumen(resumen, logo) {
   return doc;
 }
 
-export async function descargarPdfResumen(tipo, operacion, unidad, entregada) {
+export async function descargarPdfResumen(tipo, operacion, unidad, contexto) {
   const respuesta = await fetch("/assets/epsa_motor_logo.png");
   if (!respuesta.ok) throw new Error("No se pudo cargar el logo de EPSA Motor. Vuelve a intentarlo.");
   const logo = new Uint8Array(await respuesta.arrayBuffer());
-  const resumen = datosResumenComercial(tipo, operacion, unidad, entregada);
+  const resumen = datosResumenComercial(tipo, operacion, unidad, contexto);
   crearPdfResumen(resumen, logo).save("resumen-" + tipo + "-" + resumen.numero + ".pdf");
 }
