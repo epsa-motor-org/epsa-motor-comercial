@@ -1892,7 +1892,7 @@ export function VentaCard({ unidad, puedeEditar = true, onCambio, onCancelar, on
 
           {/* Acciones principales */}
           <div className="flex flex-wrap items-center gap-2">
-            {vta && <BotonResumenComercial tipo="venta" operacion={vta} unidad={unidad} />}
+            {vta && <BotonResumenComercial tipo="venta" operacion={vta} unidad={unidad} entregada={entregada} />}
             {vta && puedeEditar && vta.estado !== "Cancelada" && saldoNum > 0 && (
               <button
                 type="button"
