@@ -702,6 +702,7 @@ export default function InventarioCentral() {
                   className="flex flex-col overflow-hidden rounded-xl border border-slate-200/85 bg-white shadow-sm transition hover:border-marino/35 hover:shadow-md dark:border-white/10 dark:bg-[#121a2b]"
                 >
                   <GaleriaTarjetaUnidad
+                    unidad={u}
                     fotos={fotos}
                     gestiona={gestiona}
                     onAbrir={() => setUnidadFotos(u)}
@@ -859,7 +860,7 @@ export default function InventarioCentral() {
                       <tr key={u.coduni} className="align-middle transition hover:bg-slate-50/80 dark:hover:bg-white/[0.025]" data-unidad={u.coduni}>
                         {cols.foto && (
                           <td className="px-3.5 py-2.5">
-                            <FotoPrincipalUnidad fotos={fotos} gestiona={gestiona} onAbrir={() => setUnidadFotos(u)} onEliminar={eliminarFotoRapida} />
+                            <FotoPrincipalUnidad unidad={u} fotos={fotos} gestiona={gestiona} onAbrir={() => setUnidadFotos(u)} onEliminar={eliminarFotoRapida} />
                           </td>
                         )}
 
