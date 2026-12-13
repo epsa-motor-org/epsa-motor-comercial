@@ -2,6 +2,8 @@
 // Gerente y administradora asignan o transfieren (API de Michelle: GET /api/leads, GET /api/leads/responsables y
 // PATCH /api/leads/:codlea/responsable); el vendedor ve solo los suyos. Cambiar el responsable no cambia la etapa,
 // el canal, el número de WhatsApp que lo recibió ni sus seguimientos. Los filtros se aplican en la pantalla.
+// HU-035: gerencia y administración ven arriba el reparto automático por ausencia y los pendientes que no se
+// pudieron asignar (con su motivo también en la fila del interesado).
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -15,6 +17,9 @@ import * as H from "../../lib/hu017";
 import { ModalColorLead, ModalEtapaLead } from "./EtapaLead";
 import { AvisoConexion, BarraActualizacion, Paginador, capital, fechaCompleta } from "./Central";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
+import RepartoAusencia from "./RepartoAusencia";
+import { pendientesRepartoApi } from "../../servicios/reparto";
+import { ayudaMotivo, textoMotivo } from "../../lib/reparto";
 import { ORIGENES_CANONICOS, etiquetaCanalOrigen, origenHomologadoLead } from "../../lib/origenLeads";
 
 const ESTADOS = ["Nuevo", "Contactado", "En seguimiento", "Cerrado", "Convertido"];
@@ -23,9 +28,11 @@ const ABIERTOS = ["Nuevo", "Contactado", "En seguimiento"];
 const LIMITE = 50;
 const limpio = (t) => String(t || "").trim().replace(/\s+/g, " ");
 
-export default function LeadsCentral({ token = 0, recientes = [] }) {
+export default function LeadsCentral({ token = 0, recientes = [], modoReparto = null }) {
   const { puede } = useAuth();
   const gestiona = puede("leads.asignar");
+  // HU-035: el estado del reparto lo consulta la página (también lo usa el formulario de registro)
+  const gestionaReparto = Boolean(modoReparto) && puede("leads.ausencia");
   const [searchParams, setSearchParams] = useSearchParams();
   const origenInicial = searchParams.get("origen") || "";
   const [f, setF] = useState({ estado: "", responsable: "", origen: origenInicial, sin: false });
@@ -50,6 +57,14 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
   useEffect(() => { if (gestiona) responsablesApi().then(setResponsables).catch(() => setResponsables([])); }, [gestiona, token]);
   const datos = consulta.data;
   const todos = useMemo(() => datos?.leads || [], [datos]);
+  const pendientes = useConsultaCentral(() => pendientesRepartoApi(), [token], { activo: gestionaReparto, clave: "reparto-pendientes" });
+  const motivoPorLead = useMemo(() => new Map((pendientes.data?.items || []).map((p) => [p.codlea, p.motivo])), [pendientes.data]);
+  // Después de un cambio se pide de nuevo el estado del reparto sin esperar al refresco automático (una lectura
+  // normal descarta cualquier consulta anterior que siga en camino y pudiera traer el estado viejo)
+  const refrescarTodo = () => { consulta.refrescar(true); actualizaciones.refrescar(true); if (gestionaReparto) { pendientes.refrescar(); modoReparto.refrescar(); } };
+  // Un pendiente del reparto se asigna con el mismo formulario de HU-015 (con los datos completos si ya cargaron)
+  const asignarPendiente = (p) => setAsignar(todos.find((l) => l.codlea === p.codlea)
+    || { codlea: p.codlea, nomlea: p.nomlea, tellea: p.tellea, estlea: p.estado, canlea: "", modelo: null, responsable: null, sede: p.nomsed ? { nomsed: p.nomsed } : null });
   // Filtros en pantalla: etapa, origen homologado, responsable y búsqueda por nombre o celular
   const origenesDisponibles = useMemo(() => {
     const set = new Set(ORIGENES_CANONICOS);
@@ -90,6 +105,7 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
     <div data-hu015>
       {sinLista ? <RecienRegistrados recientes={recientes} endpoint={consulta.error.detalle.endpoint} /> : <AvisoConexion consulta={consulta} que="los interesados" />}
       {!sinLista && <>
+      {gestionaReparto && <RepartoAusencia modo={modoReparto} pendientes={pendientes} leads={todos} responsables={responsables} onAsignar={asignarPendiente} onCambio={refrescarTodo} />}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat etiqueta={gestiona ? "Interesados" : "Mis interesados"} valor={datos ? filtrados.length : "—"} nota={hayFiltro ? "Con estos filtros" : "Registrados en total"} />
         {gestiona ? <Stat etiqueta="Sin responsable" valor={datos ? todos.filter((l) => !l.responsable).length : "—"} tono={todos.some((l) => !l.responsable) ? "ambar" : "marino"} nota="Pendientes" />
@@ -130,7 +146,7 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
                 <td className="px-4 py-3">{l.modelo?.nommod || <span className="text-slate-400">Sin modelo</span>}{(l.colorPreferencia?.nombre || l.collea) && <span className="block text-[12px] text-slate-400" data-color-lead={l.colorPreferencia?.estado || ""}>{capital(H.textoColor(l.colorPreferencia, l.collea))}{H.esHistorico(l.colorPreferencia) && " (anterior)"}</span>}
                   {l.codmod && <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={() => setColorDe(String(l.codlea))} data-cambiar-color>Cambiar color</button>}</td>
                   <td className="px-4 py-3">{(() => { const { origen, secundario } = etiquetaCanalOrigen(l); return (<><span className="font-medium text-marino dark:text-white">{origen}</span>{secundario && <span className="block text-[12px] text-slate-400">{secundario}</span>}{l.whatsapp && <span className="block text-[12px] text-slate-400">Recibido en {l.whatsapp.numcwa}</span>}</>); })()}</td>
-                  <td className="px-4 py-3" data-responsable={l.responsable?.codusu || ""}>{l.responsable ? <><span className="font-semibold text-marino dark:text-white">{l.responsable.nombre}</span>{!l.responsable.activo && <span className="block text-[12px] font-semibold text-acento">Sin acceso activo</span>}{l.asignado_desde && <span className="block text-[12px] text-slate-400">Desde {fechaCompleta(l.asignado_desde)}</span>}</> : <Pill tono="ambar">Sin responsable</Pill>}</td>
+                  <td className="px-4 py-3" data-responsable={l.responsable?.codusu || ""}>{l.responsable ? <><span className="font-semibold text-marino dark:text-white">{l.responsable.nombre}</span>{!l.responsable.activo && <span className="block text-[12px] font-semibold text-acento">Sin acceso activo</span>}{l.asignado_desde && <span className="block text-[12px] text-slate-400">Desde {fechaCompleta(l.asignado_desde)}</span>}</> : <><Pill tono="ambar">Sin responsable</Pill>{motivoPorLead.has(l.codlea) && <span className="mt-1 block text-[12px] font-medium text-amber-700 dark:text-amber-300" title={ayudaMotivo(motivoPorLead.get(l.codlea))} data-motivo-reparto>{textoMotivo(motivoPorLead.get(l.codlea))}</span>}</>}</td>
                   <td className="px-4 py-3"><Pill tono={TONO[l.estlea] || "gris"}>{ETIQUETA_ESTADO[l.estlea] || l.estlea}</Pill>
                     <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={() => setEtapaDe(String(l.codlea))} data-cambiar-etapa>Cambiar etapa</button>
                     {compromiso && <span className={`mt-1 block whitespace-nowrap text-[12px] ${compromiso.vencido ? "font-semibold text-red-700 dark:text-red-300" : "text-slate-500"}`} data-proximo-lead={l.codlea}>Próximo: {compromiso.hoy ? "hoy" : textoDia(compromiso.fecha)}</span>}
@@ -153,9 +169,9 @@ export default function LeadsCentral({ token = 0, recientes = [] }) {
       <Modal abierto={!!detalleWeb} onClose={() => setDetalleWeb(null)} titulo="Consulta recibida desde la web">
         {detalleWeb && <div data-detalle-consulta-web className="space-y-3 text-[14px]"><p className="font-semibold">{detalleWeb.nomlea}</p><p className="text-slate-500">{detalleWeb.tellea} · {detalleWeb.sede?.nomsed || "Sin sede"}</p><p className="whitespace-pre-wrap break-words">{detalleWeb.obslea}</p></div>}
       </Modal>
-      <ModalAsignar lead={asignar} responsables={responsables} abiertosDe={abiertosDe} onClose={() => setAsignar(null)} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
+      <ModalAsignar lead={asignar} responsables={responsables} abiertosDe={abiertosDe} onClose={() => setAsignar(null)} onHecho={refrescarTodo} />
       <ModalHistorialLead lead={historial} onClose={() => setHistorial(null)} />
-      <ModalEtapaLead lead={etapaDe ? todos.find((x) => String(x.codlea) === etapaDe) || null : null} onClose={() => setEtapaDe("")} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
+      <ModalEtapaLead lead={etapaDe ? todos.find((x) => String(x.codlea) === etapaDe) || null : null} onClose={() => setEtapaDe("")} onHecho={refrescarTodo} />
       <ModalColorLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) || null : null} onClose={() => setColorDe("")} onHecho={() => consulta.refrescar(true)} />
       <ModalContacto lead={avance && { codlea: avance.codlea, nomlea: avance.nomlea, tellea: avance.tellea, estlea: avance.estlea, codmod: avance.modelo?.codmod, nommod: avance.modelo?.nommod, proximoContacto: avance.proximoContacto ?? null }}
         onClose={() => setAvance(null)} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
