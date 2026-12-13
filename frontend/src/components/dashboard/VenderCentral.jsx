@@ -178,6 +178,8 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
   const [registrado, setRegistrado] = useState(null);
   const [compradorElegido, setCompradorElegido] = useState(null);
   const [compradoresLista, setCompradoresLista] = useState(null);
+  const [consultaDni, setConsultaDni] = useState({});
+  const consultaDniRef = useRef(0);
   // HU-017 · Datos del interesado elegido (Seguimiento), lo que se precargó de él y la confirmación de un cambio de opción
   const [detalleLead, setDetalleLead] = useState(null);
   const [precarga, setPrecarga] = useState({ modalidad: "", sede: "", techo: "" });
@@ -370,6 +372,7 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
 
   function aplicarComprador(it) {
     if (!it) return;
+    limpiarConsultaDni();
     setCompradorElegido(it);
     const cli = it.tipo === "lead" ? it.cliente : it;
     const partes = cli?.nombres
@@ -415,6 +418,58 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
       ...(next.provincia ? { c_provincia: true } : {}),
       ...(next.distrito ? { c_distrito: true } : {}),
     }));
+  }
+
+  function limpiarConsultaDni() {
+    consultaDniRef.current += 1;
+    setConsultaDni({});
+  }
+
+  function cambiarDocumento(codtdo, numeroDocumento) {
+    const precargado = consultaDni.aplicado;
+    limpiarConsultaDni();
+    setNuevo((p) => {
+      if (!precargado) return { ...p, codtdo, numeroDocumento };
+      const campos = Object.fromEntries(Object.entries(precargado).map(([k, valor]) => [k, p[k] === valor ? "" : p[k]]));
+      return { ...p, ...campos, codtdo, numeroDocumento };
+    });
+  }
+
+  async function consultarDni() {
+    const dni = nuevo.numeroDocumento;
+    if (consultaDni.cargando || !/^\d{8}$/.test(dni) || nuevo.codtdo !== "1") return;
+    const solicitud = ++consultaDniRef.current;
+    setConsultaDni({ cargando: true });
+    try {
+      const datos = await V.consultarDniVentaApi(dni);
+      if (consultaDniRef.current === solicitud) setConsultaDni({ datos, dni });
+    } catch (error) {
+      if (consultaDniRef.current === solicitud) {
+        setConsultaDni({ error: mensajeError(error) });
+      }
+    }
+  }
+
+  function usarDatosDni() {
+    const { datos, dni } = consultaDni;
+    if (!datos || dni !== nuevo.numeroDocumento || nuevo.codtdo !== "1") return;
+    if (datos.fuente === "epsa") {
+      const completo = compradoresLista?.clientes?.find((c) => String(c.codcli) === String(datos.cliente.codcli));
+      aplicarComprador({ ...completo, ...datos.cliente, porDni: true });
+      return;
+    }
+    const campos = {
+      nombres: datos.nombres,
+      apellidoPaterno: datos.apellidoPaterno,
+      apellidoMaterno: datos.apellidoMaterno,
+    };
+    if (Object.values(campos).some((nombre) => S.soloNombre(nombre) !== nombre)) {
+      setConsultaDni({ error: "El formato de los nombres devueltos requiere revisión. Completa los datos manualmente." });
+      return;
+    }
+    setNuevo((p) => ({ ...p, ...campos }));
+    setErr((e) => ({ ...e, comprador: undefined, c_nombres: undefined, c_apellidoPaterno: undefined, c_apellidoMaterno: undefined }));
+    setConsultaDni({ aplicado: campos });
   }
 
   // HU-017 · Desde Seguimiento el interesado llega elegido (con sus datos de la lista de compradores si están)
@@ -474,7 +529,11 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
   const tocar = (k) => setTocados((p) => (p[k] ? p : { ...p, [k]: true }));
   const cambiarV = (k, val) => { setV((p) => ({ ...p, [k]: val })); tocar(k); setErr((e) => ({ ...e, [k]: undefined, general: undefined })); };
   const cambiarDesc = (k, val, campo) => { setDesc((p) => ({ ...p, [k]: val })); if (campo) tocar(campo); setErr((e) => ({ ...e, [campo]: undefined, descuento: undefined, general: undefined })); };
-  const cambiarNuevo = (k, val) => { setNuevo((p) => ({ ...p, [k]: val })); tocar(`c_${k}`); setErr((e) => ({ ...e, [`c_${k}`]: undefined, comprador: undefined })); };
+  const cambiarNuevo = (k, val) => {
+    setNuevo((p) => ({ ...p, [k]: val }));
+    tocar(`c_${k}`);
+    setErr((e) => ({ ...e, [`c_${k}`]: undefined, comprador: undefined }));
+  };
   const cambiarPago = (id, k, val) => {
     setPagos((ps) => ps.map((p) => (p.id === id ? { ...p, [k]: val } : p))); tocar(`p${id}_${k}`);
     setErr((e) => (k === "medio"
@@ -666,9 +725,10 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
     if (Object.keys(e4).length) { setPaso(4); verError(); return; }
     if (Object.keys(e5).length) { setPaso(5); verError(); return; }
 
-    let codcli = conversion ? sep?.comprador?.codcli : null;
+    const clientePorDni = compradorElegido?.porDni ? compradorElegido : null;
+    let codcli = conversion ? sep?.comprador?.codcli : clientePorDni?.codcli;
     try {
-      if (!conversion) {
+      if (!conversion && !codcli) {
         const firma = FIRMA_COMPRADOR(nuevo);
         let elegido = registrado?.firma === firma ? registrado.comprador : null;
         if (!elegido) {
@@ -697,8 +757,8 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
           await V.completarClienteVentaApi(codcli, {
             codtdo: nuevo.codtdo || "1",
             numeroDocumento: nuevo.numeroDocumento.trim().toUpperCase(),
-            correo: nuevo.correo.trim() || null,
-            direccion: nuevo.direccion.trim() || null,
+            ...(!clientePorDni || nuevo.correo.trim() ? { correo: nuevo.correo.trim() || null } : {}),
+            ...(!clientePorDni || nuevo.direccion.trim() ? { direccion: nuevo.direccion.trim() || null } : {}),
             departamento: nuevo.departamento || null,
             provincia: nuevo.provincia || null,
             distrito: nuevo.distrito || null,
@@ -994,6 +1054,80 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
             {/* PASO 1: COMPRADOR */}
             {paso === 1 && (
               <section aria-labelledby="ven-comprador" className="space-y-3.5 pt-1">
+                {/* Documento obligatorio */}
+                {(() => {
+                  const cfgDoc = TIPOS_DOC.find((d) => d.codtdo === String(nuevo.codtdo)) || TIPOS_DOC[0];
+                  return (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Campo etiqueta="Tipo de documento *" error={ver("c_codtdo")}>
+                        <select
+                          id="ven-tdoc"
+                          className="field-input"
+                          value={nuevo.codtdo}
+                          disabled={Boolean(compradorElegido?.porDni)}
+                          onChange={(e) => {
+                            const nextTipo = e.target.value;
+                            cambiarDocumento(nextTipo, filtrarDocumento(nextTipo, nuevo.numeroDocumento));
+                            tocar("c_codtdo");
+                            setErr((er) => ({ ...er, c_codtdo: undefined, c_numeroDocumento: undefined, comprador: undefined }));
+                          }}
+                          onBlur={() => tocar("c_codtdo")}
+                        >
+                          {TIPOS_DOC.map((d) => <option key={d.codtdo} value={d.codtdo}>{d.label}</option>)}
+                        </select>
+                      </Campo>
+                      <Campo etiqueta="N° de documento *" error={ver("c_numeroDocumento")}>
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            id="ven-ndoc"
+                            className="field-input min-w-24 flex-1 font-mono uppercase"
+                            inputMode={cfgDoc.numerico ? "numeric" : "text"}
+                            maxLength={cfgDoc.max}
+                            autoComplete="off"
+                            placeholder={cfgDoc.placeholder}
+                            value={nuevo.numeroDocumento}
+                            readOnly={Boolean(compradorElegido?.porDni)}
+                            onChange={(e) => {
+                              cambiarDocumento(nuevo.codtdo, filtrarDocumento(nuevo.codtdo, e.target.value));
+                              setErr((er) => ({ ...er, c_numeroDocumento: undefined, comprador: undefined }));
+                            }}
+                            onBlur={() => tocar("c_numeroDocumento")}
+                          />
+                          {!conversion && !compradorElegido && cfgDoc.codtdo === "1" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary !py-2 text-[12.5px]"
+                              disabled={Boolean(enviando) || consultaDni.cargando || !/^\d{8}$/.test(nuevo.numeroDocumento)}
+                              onClick={consultarDni}
+                            >
+                              {consultaDni.cargando ? "Consultando…" : "Completar datos"}
+                            </button>
+                          )}
+                        </div>
+                      </Campo>
+                      <div className="sm:col-span-2" aria-live="polite">
+                        {consultaDni.error && <Aviso tipo="aviso">{consultaDni.error}</Aviso>}
+                        {consultaDni.aplicado && <Aviso tipo="info">Nombres y apellidos cargados. Confírmalos con el comprador.</Aviso>}
+                        {consultaDni.datos && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sky-50 px-3 py-2 text-[13px] dark:bg-sky-500/10">
+                            <div>
+                              <p className="font-semibold text-marino dark:text-white">
+                                {consultaDni.datos.fuente === "epsa" ? consultaDni.datos.cliente.nombre : S.nombreComprador(consultaDni.datos)}
+                              </p>
+                              <p className="text-slate-600 dark:text-slate-300">
+                                {consultaDni.datos.fuente === "epsa" ? "Cliente registrado en EPSA." : "Resultado de APIs Perú. Confirma los datos con el comprador."}
+                              </p>
+                            </div>
+                            <button type="button" className="btn btn-secondary !py-2 text-[12.5px]" onClick={usarDatosDni} disabled={Boolean(enviando)}>
+                              Usar estos datos
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {conversion ? (
                   <div className="rounded-xl bg-amber-50 px-4 py-3 text-[13px] dark:bg-amber-500/10" data-comprador-separacion={sep?.comprador?.codcli || ""}>
                     <p className="font-semibold text-marino dark:text-white">{S.textoComprador(sep?.comprador)}</p>
@@ -1008,7 +1142,7 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
                       seleccionado={compradorElegido}
                       disabled={Boolean(enviando)}
                       onSeleccionar={aplicarComprador}
-                      onQuitar={() => setCompradorElegido(null)}
+                      onQuitar={() => { limpiarConsultaDni(); setCompradorElegido(null); }}
                       onDatosCargados={setCompradoresLista}
                     />
                     {diferencias.length > 0 && (
@@ -1024,16 +1158,16 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
 
                     <div className="grid gap-3 sm:grid-cols-2" data-comprador-datos>
                       <Campo etiqueta="Nombres *" error={ver("c_nombres")}>
-                        <input id="ven-nombres" className="field-input" value={nuevo.nombres} maxLength={100} autoComplete="off" placeholder="Ej. Rosa María" onChange={(e) => cambiarNuevo("nombres", S.soloNombre(e.target.value))} onBlur={() => tocar("c_nombres")} />
+                        <input id="ven-nombres" className="field-input" value={nuevo.nombres} readOnly={Boolean(compradorElegido?.porDni)} maxLength={100} autoComplete="off" placeholder="Ej. Rosa María" onChange={(e) => cambiarNuevo("nombres", S.soloNombre(e.target.value))} onBlur={() => tocar("c_nombres")} />
                       </Campo>
                       <Campo etiqueta="Apellido paterno *" error={ver("c_apellidoPaterno")}>
-                        <input id="ven-paterno" className="field-input" value={nuevo.apellidoPaterno} maxLength={100} autoComplete="off" placeholder="Ej. Quispe" onChange={(e) => cambiarNuevo("apellidoPaterno", S.soloNombre(e.target.value))} onBlur={() => tocar("c_apellidoPaterno")} />
+                        <input id="ven-paterno" className="field-input" value={nuevo.apellidoPaterno} readOnly={Boolean(compradorElegido?.porDni)} maxLength={100} autoComplete="off" placeholder="Ej. Quispe" onChange={(e) => cambiarNuevo("apellidoPaterno", S.soloNombre(e.target.value))} onBlur={() => tocar("c_apellidoPaterno")} />
                       </Campo>
                       <Campo etiqueta="Apellido materno" error={ver("c_apellidoMaterno")}>
-                        <input id="ven-materno" className="field-input" value={nuevo.apellidoMaterno} maxLength={100} autoComplete="off" placeholder="Opcional" onChange={(e) => cambiarNuevo("apellidoMaterno", S.soloNombre(e.target.value))} />
+                        <input id="ven-materno" className="field-input" value={nuevo.apellidoMaterno} readOnly={Boolean(compradorElegido?.porDni)} maxLength={100} autoComplete="off" placeholder="Opcional" onChange={(e) => cambiarNuevo("apellidoMaterno", S.soloNombre(e.target.value))} />
                       </Campo>
                       <Campo etiqueta="Celular *" error={ver("c_telefono")}>
-                        <input id="ven-telefono" className="field-input cifra" inputMode="numeric" autoComplete="off" placeholder="9XXXXXXXX" value={nuevo.telefono} onChange={(e) => cambiarNuevo("telefono", S.filtrarTelefono(e.target.value))} onPaste={(e) => { e.preventDefault(); cambiarNuevo("telefono", S.filtrarTelefono(e.clipboardData.getData("text"))); }} onBlur={() => tocar("c_telefono")} />
+                        <input id="ven-telefono" className="field-input cifra" inputMode="numeric" autoComplete="off" placeholder="9XXXXXXXX" value={nuevo.telefono} readOnly={Boolean(compradorElegido?.porDni)} onChange={(e) => cambiarNuevo("telefono", S.filtrarTelefono(e.target.value))} onPaste={(e) => { e.preventDefault(); if (!compradorElegido?.porDni) cambiarNuevo("telefono", S.filtrarTelefono(e.clipboardData.getData("text"))); }} onBlur={() => tocar("c_telefono")} />
                       </Campo>
                     </div>
 
@@ -1049,48 +1183,6 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
                     )}
                   </>
                 )}
-
-                {/* Documento obligatorio */}
-                {(() => {
-                  const cfgDoc = TIPOS_DOC.find((d) => d.codtdo === String(nuevo.codtdo)) || TIPOS_DOC[0];
-                  return (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Campo etiqueta="Tipo de documento *" error={ver("c_codtdo")}>
-                        <select
-                          id="ven-tdoc"
-                          className="field-input"
-                          value={nuevo.codtdo}
-                          onChange={(e) => {
-                            const nextTipo = e.target.value;
-                            setNuevo((p) => ({
-                              ...p,
-                              codtdo: nextTipo,
-                              numeroDocumento: filtrarDocumento(nextTipo, p.numeroDocumento),
-                            }));
-                            tocar("c_codtdo");
-                            setErr((er) => ({ ...er, c_codtdo: undefined, c_numeroDocumento: undefined, comprador: undefined }));
-                          }}
-                          onBlur={() => tocar("c_codtdo")}
-                        >
-                          {TIPOS_DOC.map((d) => <option key={d.codtdo} value={d.codtdo}>{d.label}</option>)}
-                        </select>
-                      </Campo>
-                      <Campo etiqueta="N° de documento *" error={ver("c_numeroDocumento")}>
-                        <input
-                          id="ven-ndoc"
-                          className="field-input font-mono uppercase"
-                          inputMode={cfgDoc.numerico ? "numeric" : "text"}
-                          maxLength={cfgDoc.max}
-                          autoComplete="off"
-                          placeholder={cfgDoc.placeholder}
-                          value={nuevo.numeroDocumento}
-                          onChange={(e) => cambiarNuevo("numeroDocumento", filtrarDocumento(String(nuevo.codtdo || "1"), e.target.value))}
-                          onBlur={() => tocar("c_numeroDocumento")}
-                        />
-                      </Campo>
-                    </div>
-                  );
-                })()}
 
                 {/* Ubicación Perú: Departamento / Provincia / Distrito */}
                 <div className="space-y-3 rounded-xl bg-slate-50/80 p-3 dark:bg-white/[0.03]">
