@@ -11,7 +11,7 @@ function puedeDescargar(user, responsable) {
     || (rol === "vendedor" && responsable != null && String(responsable) === String(user.codusu));
 }
 
-export default function BotonResumenComercial({ tipo, operacion, unidad }) {
+export default function BotonResumenComercial({ tipo, operacion, unidad, entregada = false }) {
   const { user } = useAuth();
   const toast = useToast();
   const [cargando, setCargando] = useState(false);
@@ -36,8 +36,8 @@ export default function BotonResumenComercial({ tipo, operacion, unidad }) {
       if (!venta && vigente.ingresoConfirmado !== true) {
         throw new Error("El adelanto debe estar confirmado antes de descargar el resumen.");
       }
-      const { crearPdfResumen, datosResumenComercial } = await import("../../lib/resumenComercial");
-      crearPdfResumen(datosResumenComercial(tipo, vigente, unidad)).save(`resumen-${tipo}-${numero}.pdf`);
+      const { descargarPdfResumen } = await import("../../lib/resumenComercial");
+      await descargarPdfResumen(tipo, vigente, unidad, entregada);
     } catch (error) {
       toast(`No se pudo descargar el resumen. ${mensajeError(error)}`, "error");
     } finally {
