@@ -36,16 +36,23 @@ test('Crossland Ancón: usa imagen por defecto para vehículos ingresados por fa
   assert.equal(visibles[0].urlimguni, URL_FOTO_CROSSLAND_ANCON);
   assert.equal(visibles[0].esDefecto, true);
 
-  // También mantiene la imagen por defecto si la configuración está explícitamente en "Sin techo"
+  // También mantiene la imagen por defecto si la configuración está en "Sin techo"
+  // incluso cuando dettecuni conserva metadata heredada de SKU Crosland
   const sinTecho = {
     ...u,
+    detalleTecho: 'SKU Crosland: B3-4TLPG250UG4V · Año fab: 2026 · Año mod: 2026',
     preparacion: {
       central: true,
       operativa: {
         armado: 'Pendiente',
         techo: { estado: 'No requiere', codtte: '1', configuracion: 'Sin techo', requiereInstalacion: false },
       },
-      techo: { configuracion: 'Sin techo', avance: 'No requiere', proveedor: '', detalle: '' },
+      techo: {
+        configuracion: 'Sin techo',
+        avance: 'No requiere',
+        proveedor: '',
+        detalle: 'SKU Crosland: B3-4TLPG250UG4V · Año fab: 2026 · Año mod: 2026',
+      },
     },
   };
   assert.equal(usaFotoDefectoCrosslandAncon(sinTecho), true);
