@@ -1,4 +1,4 @@
-// Bitácora de actividad del equipo (exclusiva para Gerente)
+// Bitácora de auditoría ejecutiva (exclusiva para Gerente)
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "../../components/dashboard/LinkPanel";
 import {
@@ -8,115 +8,189 @@ import {
   formatearHoraLima,
   hoyLimaIso,
   listarBitacora,
-  listarUsuariosBitacora,
   restarDiasLima,
 } from "../../servicios/bitacora";
+import {
+  consolidarBitacora,
+  formatearHoraCortaLima,
+} from "../../lib/bitacoraAgrupacion";
 import { mensajeError } from "../../lib/errores";
 import { Aviso, Card, PageHeader, Vacio } from "../../components/ui";
 import useAutoRefresco from "../../hooks/useAutoRefresco";
 
-const COLOR_MODULO = {
-  Inventario: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
-  Ventas: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300",
-  Pagos: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
-  Entregas: "bg-teal-100 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300",
-  Documentos: "bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300",
-  Leads: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+const DOT_MODULO = {
+  Inventario: "bg-sky-500",
+  Ventas: "bg-indigo-500",
+  Pagos: "bg-emerald-500",
+  Entregas: "bg-teal-500",
+  Documentos: "bg-violet-500",
+  Leads: "bg-amber-500",
 };
 
-const COLOR_ACCION = {
-  Creó: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/25",
-  Modificó: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/25",
-  "Cambió estado": "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/25",
-  Trasladó: "bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-500/10 dark:text-cyan-300 dark:border-cyan-500/25",
-  Subió: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/25",
-  Canceló: "bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/25",
-  Eliminó: "bg-red-50 text-red-700 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/25",
+const PILL_MODULO = {
+  Inventario: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/20",
+  Ventas: "bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/20",
+  Pagos: "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20",
+  Entregas: "bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-500/10 dark:text-teal-300 dark:border-teal-500/20",
+  Documentos: "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/20",
+  Leads: "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20",
 };
 
 const PRESETS = [
   { id: "hoy", label: "Hoy", rango: () => ({ desde: hoyLimaIso(), hasta: hoyLimaIso() }) },
   { id: "ayer", label: "Ayer", rango: () => ({ desde: restarDiasLima(1), hasta: restarDiasLima(1) }) },
-  { id: "7d", label: "Últimos 7 días", rango: () => ({ desde: restarDiasLima(6), hasta: hoyLimaIso() }) },
-  { id: "30d", label: "Últimos 30 días", rango: () => ({ desde: restarDiasLima(29), hasta: hoyLimaIso() }) },
+  { id: "7d", label: "7 días", rango: () => ({ desde: restarDiasLima(6), hasta: hoyLimaIso() }) },
+  { id: "30d", label: "30 días", rango: () => ({ desde: restarDiasLima(29), hasta: hoyLimaIso() }) },
 ];
 
-function ItemBitacora({ item }) {
-  const [expandido, setExpandido] = useState(false);
-  const cambios = Array.isArray(item.cambios) ? item.cambios : [];
-  const visibles = expandido ? cambios : cambios.slice(0, 2);
-  const inicial = String(item.nomusu || "S").trim().charAt(0).toUpperCase();
+function FilaBitacora({ ev }) {
+  const [abierto, setAbierto] = useState(false);
+  const tieneDetalle = ev.esLote ? ev.subitems.length > 0 : ev.cambios.length > 0;
 
   return (
-    <div className="group flex gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 transition hover:border-slate-300 dark:border-white/10 dark:bg-[#0f1830] dark:hover:border-white/20">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-marino/10 text-[13px] font-bold text-marino dark:bg-white/10 dark:text-white">
-        {inicial}
-      </div>
+    <div className="border-b border-slate-100 last:border-b-0 dark:border-white/[0.06]">
+      <div
+        role={tieneDetalle ? "button" : undefined}
+        tabIndex={tieneDetalle ? 0 : undefined}
+        onClick={() => tieneDetalle && setAbierto((v) => !v)}
+        onKeyDown={(e) => {
+          if (tieneDetalle && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            setAbierto((v) => !v);
+          }
+        }}
+        className={`grid grid-cols-1 gap-2 px-4 py-2.5 text-[13px] transition md:grid-cols-12 md:items-center md:gap-3 ${
+          tieneDetalle ? "cursor-pointer hover:bg-slate-50/90 dark:hover:bg-white/[0.03]" : ""
+        }`}
+      >
+        {/* Hora */}
+        <div className="flex items-center justify-between md:col-span-1 md:block">
+          <span
+            title={formatearHoraLima(ev.fecbit)}
+            className="cifra font-semibold text-slate-500 dark:text-slate-400"
+          >
+            {formatearHoraCortaLima(ev.fecbit)}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold md:hidden ${
+              PILL_MODULO[ev.modulo] || "border-slate-200 bg-slate-50 text-slate-600"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${DOT_MODULO[ev.modulo] || "bg-slate-400"}`} />
+            {ev.modulo}
+          </span>
+        </div>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[13.5px] font-bold text-marino dark:text-white">
-              {item.nomusu || "Sistema"}
-            </span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {item.rolusu || "Sistema"}
-            </span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${COLOR_MODULO[item.modulo] || "bg-slate-100 text-slate-700"}`}>
-              {item.modulo}
-            </span>
-            <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${COLOR_ACCION[item.accion] || "border-slate-200 bg-slate-50 text-slate-600"}`}>
-              {item.accion}
-            </span>
+        {/* Usuario */}
+        <div className="flex items-center gap-2.5 md:col-span-3">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-marino/10 text-[11.5px] font-bold text-marino dark:bg-white/10 dark:text-white">
+            {ev.actor.inicial}
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <span className="cifra text-[12px] font-medium text-slate-400">
-              {formatearHoraLima(item.fecbit)}
-            </span>
-            {item.ruta_app && (
-              <Link
-                to={item.ruta_app}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11.5px] font-semibold text-marino transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/10"
-              >
-                Ver ficha →
-              </Link>
-            )}
+          <div className="min-w-0 leading-tight">
+            <p className="truncate font-semibold text-marino dark:text-white">{ev.actor.nombre}</p>
+            <p className="truncate text-[11px] text-slate-400">{ev.actor.rol}</p>
           </div>
         </div>
 
-        <p className="mt-1.5 text-[13.5px] leading-snug text-slate-700 dark:text-slate-200">
-          {item.resumen}
-        </p>
+        {/* Módulo */}
+        <div className="hidden md:col-span-2 md:flex">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold ${
+              PILL_MODULO[ev.modulo] || "border-slate-200 bg-slate-50 text-slate-600"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${DOT_MODULO[ev.modulo] || "bg-slate-400"}`} />
+            {ev.modulo}
+          </span>
+        </div>
 
-        {visibles.length > 0 && (
-          <div className="mt-2.5 space-y-1.5 rounded-xl bg-slate-50/90 px-3 py-2 text-[12px] dark:bg-white/[0.03]">
-            {visibles.map((c, idx) => (
-              <div key={`${item.codbit}-c-${idx}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="font-semibold text-slate-500 dark:text-slate-400">{c.campo}:</span>
-                {c.antes !== null && c.antes !== undefined && String(c.antes) !== "" ? (
-                  <>
-                    <span className="text-slate-400 line-through">{String(c.antes)}</span>
-                    <span className="text-slate-400">→</span>
-                    <span className="font-semibold text-marino dark:text-white">{String(c.despues ?? "—")}</span>
-                  </>
-                ) : (
-                  <span className="font-semibold text-marino dark:text-white">{String(c.despues ?? "—")}</span>
-                )}
-              </div>
-            ))}
-            {cambios.length > 2 && (
-              <button
-                type="button"
-                onClick={() => setExpandido((v) => !v)}
-                className="text-[11.5px] font-semibold text-marino underline underline-offset-2 dark:text-sky-300"
-              >
-                {expandido ? "Ocultar detalle" : `Ver ${cambios.length - 2} cambio${cambios.length - 2 === 1 ? "" : "s"} más`}
-              </button>
-            )}
-          </div>
-        )}
+        {/* Actividad */}
+        <div className="min-w-0 md:col-span-4">
+          <p className="truncate font-medium text-slate-800 dark:text-slate-100" title={ev.titulo}>
+            {ev.titulo}
+          </p>
+        </div>
+
+        {/* Acciones compactas */}
+        <div
+          className="flex items-center justify-end gap-2 md:col-span-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {tieneDetalle && (
+            <button
+              type="button"
+              onClick={() => setAbierto((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2 py-1 text-[11.5px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-marino dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
+            >
+              <span>
+                {ev.esLote
+                  ? `${ev.subitems.length} ítems`
+                  : `${ev.cambios.length} ${ev.cambios.length === 1 ? "dato" : "datos"}`}
+              </span>
+              <span className="text-[10px] opacity-70">{abierto ? "▲" : "▾"}</span>
+            </button>
+          )}
+          {ev.ruta_app && (
+            <Link
+              to={ev.ruta_app}
+              className="rounded-lg px-2 py-1 text-[11.5px] font-semibold text-marino transition hover:bg-marino/5 dark:text-sky-300 dark:hover:bg-white/10"
+              title="Abrir registro"
+            >
+              Ver →
+            </Link>
+          )}
+        </div>
       </div>
+
+      {/* Detalle colapsable bajo demanda */}
+      {abierto && tieneDetalle && (
+        <div className="border-t border-slate-100 bg-slate-50/75 px-4 py-2.5 md:pl-14 dark:border-white/[0.05] dark:bg-white/[0.02]">
+          {ev.esLote ? (
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {ev.subitems.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 text-[12px] dark:border-white/10 dark:bg-[#0f1830]"
+                >
+                  <div className="min-w-0 truncate">
+                    <span className="cifra mr-2 text-[11px] text-slate-400">
+                      {formatearHoraCortaLima(sub.fecbit)}
+                    </span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200">
+                      {sub.titulo.includes(" · ") ? sub.titulo.split(" · ").slice(1).join(" · ") : sub.titulo}
+                    </span>
+                  </div>
+                  {sub.ruta_app && (
+                    <Link
+                      to={sub.ruta_app}
+                      className="shrink-0 text-[11px] font-semibold text-marino hover:underline dark:text-sky-300"
+                    >
+                      Ficha →
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-[12px]">
+              {ev.cambios.map((c, idx) => (
+                <div key={`${ev.id}-d-${idx}`} className="flex items-baseline gap-1.5">
+                  <span className="font-semibold text-slate-500 dark:text-slate-400">{c.campo}:</span>
+                  {c.antes ? (
+                    <>
+                      <span className="text-slate-400 line-through">{c.antes}</span>
+                      <span className="text-slate-400">→</span>
+                      <span className="font-semibold text-marino dark:text-white">{c.despues}</span>
+                    </>
+                  ) : (
+                    <span className="font-semibold text-marino dark:text-white">{c.despues}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -125,33 +199,27 @@ export default function Bitacora() {
   const [preset, setPreset] = useState("7d");
   const [desde, setDesde] = useState(() => restarDiasLima(6));
   const [hasta, setHasta] = useState(() => hoyLimaIso());
-  const [codusu, setCodusu] = useState("");
+  const [actorClave, setActorClave] = useState("");
   const [modulo, setModulo] = useState("");
   const [texto, setTexto] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const [verFechas, setVerFechas] = useState(false);
 
-  const [usuarios, setUsuarios] = useState([]);
   const [items, setItems] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [faltaSql, setFaltaSql] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setBusqueda(texto.trim()), 280);
+    const t = setTimeout(() => setBusqueda(texto.trim()), 260);
     return () => clearTimeout(t);
   }, [texto]);
-
-  useEffect(() => {
-    let vivo = true;
-    listarUsuariosBitacora().then((u) => { if (vivo) setUsuarios(u); });
-    return () => { vivo = false; };
-  }, []);
 
   const cargar = useCallback(async (silencioso = false) => {
     if (!silencioso) setCargando(true);
     setError("");
     try {
-      const r = await listarBitacora({ desde, hasta, codusu, modulo, q: busqueda, limit: 250 });
+      const r = await listarBitacora({ desde, hasta, modulo, q: busqueda, limit: 250 });
       setItems(r.items);
       setFaltaSql(r.faltaSql);
     } catch (er) {
@@ -159,7 +227,7 @@ export default function Bitacora() {
     } finally {
       if (!silencioso) setCargando(false);
     }
-  }, [desde, hasta, codusu, modulo, busqueda]);
+  }, [desde, hasta, modulo, busqueda]);
 
   useEffect(() => { cargar(false); }, [cargar]);
   useAutoRefresco(() => cargar(true), 30000, true);
@@ -171,114 +239,86 @@ export default function Bitacora() {
     setHasta(r.hasta);
   }
 
-  // Resumen por usuario en el periodo filtrado
-  const resumenUsuarios = useMemo(() => {
+  // Eventos consolidados (sin ruido de triggers duplicados ni lotes masivos repetidos)
+  const eventosConsolidados = useMemo(() => consolidarBitacora(items), [items]);
+
+  // Cuentas que intervinieron en el rango actual (para filtro rápido en 1 clic)
+  const cuentasActivas = useMemo(() => {
     const mapa = new Map();
-    for (const it of items) {
-      const key = it.codusu ? String(it.codusu) : `sys-${it.nomusu}`;
-      const actual = mapa.get(key) || { codusu: it.codusu ? String(it.codusu) : "", nombre: it.nomusu || "Sistema", rol: it.rolusu || "", total: 0 };
-      actual.total += 1;
-      mapa.set(key, actual);
+    for (const ev of eventosConsolidados) {
+      const k = ev.actor.clave;
+      const cur = mapa.get(k) || {
+        clave: k,
+        nombre: ev.actor.nombre,
+        rol: ev.actor.rol,
+        total: 0,
+      };
+      cur.total += 1;
+      mapa.set(k, cur);
     }
     return [...mapa.values()].sort((a, b) => b.total - a.total);
-  }, [items]);
+  }, [eventosConsolidados]);
+
+  const eventosFiltrados = useMemo(() => {
+    if (!actorClave) return eventosConsolidados;
+    return eventosConsolidados.filter((ev) => ev.actor.clave === actorClave);
+  }, [eventosConsolidados, actorClave]);
 
   // Agrupación cronológica por día (hora Lima)
   const gruposDia = useMemo(() => {
     const mapa = new Map();
-    for (const it of items) {
-      const k = claveDiaLima(it.fecbit) || "sin-fecha";
-      if (!mapa.has(k)) mapa.set(k, { key: k, titulo: formatearDiaLima(it.fecbit), filas: [] });
-      mapa.get(k).filas.push(it);
+    for (const ev of eventosFiltrados) {
+      const k = claveDiaLima(ev.fecbit) || "sin-fecha";
+      if (!mapa.has(k)) mapa.set(k, { key: k, titulo: formatearDiaLima(ev.fecbit), filas: [] });
+      mapa.get(k).filas.push(ev);
     }
     return [...mapa.values()];
-  }, [items]);
+  }, [eventosFiltrados]);
 
-  const hayFiltros = Boolean(codusu || modulo || texto.trim());
+  const hayFiltros = Boolean(actorClave || modulo || texto.trim());
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
-        titulo="Bitácora de actividad"
-        ayuda="Registro automático de todos los cambios realizados por el equipo durante sus jornadas (solo visible para Gerencia)."
+        titulo="Bitácora de auditoría"
+        ayuda="Trazabilidad consolidada de operaciones por usuario, módulo y hora (solo Gerencia)."
       >
-        <button type="button" className="btn btn-secondary !py-2" onClick={() => cargar(false)} disabled={cargando}>
-          {cargando ? "Actualizando…" : "Actualizar"}
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="hidden rounded-full bg-slate-100 px-3 py-1.5 text-[12px] font-semibold text-slate-600 sm:inline-flex dark:bg-white/10 dark:text-slate-300">
+            <strong className="cifra mr-1 text-marino dark:text-white">{eventosFiltrados.length}</strong>
+            eventos · {cuentasActivas.length} cuentas
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary !py-2"
+            onClick={() => cargar(false)}
+            disabled={cargando}
+          >
+            {cargando ? "Actualizando…" : "Actualizar"}
+          </button>
+        </div>
       </PageHeader>
 
       {faltaSql && (
         <Aviso tipo="aviso">
-          La tabla de bitácora aún no está activa en esta base de datos. Aplica la migración SQL de bitácora para comenzar a registrar cambios.
+          La tabla de bitácora aún no está activa en esta base de datos.
         </Aviso>
       )}
       {error && <Aviso tipo="error">{error}</Aviso>}
 
-      {/* Resumen de la jornada */}
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card className="!p-4">
-          <p className="text-[11.5px] font-bold uppercase tracking-wide text-slate-400">Acciones en el período</p>
-          <p className="cifra mt-1 text-[26px] font-extrabold text-marino dark:text-white">{items.length}</p>
-          <p className="text-[12px] text-slate-500">Se actualiza automáticamente cada 30 s</p>
-        </Card>
-
-        <Card className="!p-4 md:col-span-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-bold uppercase tracking-wide text-slate-400">Actividad por usuario</p>
-            {codusu && (
-              <button
-                type="button"
-                onClick={() => setCodusu("")}
-                className="text-[11.5px] font-semibold text-marino underline dark:text-sky-300"
-              >
-                Ver todos
-              </button>
-            )}
-          </div>
-          {resumenUsuarios.length === 0 ? (
-            <p className="mt-2 text-[13px] text-slate-400">Sin movimientos en este rango.</p>
-          ) : (
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {resumenUsuarios.map((u) => {
-                const activo = codusu && u.codusu === codusu;
-                return (
-                  <button
-                    key={`${u.codusu}-${u.nombre}`}
-                    type="button"
-                    disabled={!u.codusu}
-                    onClick={() => u.codusu && setCodusu(activo ? "" : u.codusu)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
-                      activo
-                        ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
-                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-marino/40 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200"
-                    }`}
-                  >
-                    <span>{u.nombre}</span>
-                    {u.rol && <span className={`text-[11px] font-normal ${activo ? "opacity-80" : "text-slate-400"}`}>{u.rol}</span>}
-                    <span className={`cifra rounded-full px-1.5 py-0.5 text-[11px] font-bold ${activo ? "bg-white/20" : "bg-marino/10 text-marino dark:bg-white/10 dark:text-white"}`}>
-                      {u.total}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Filtros de jornada */}
-      <Card className="space-y-3 !p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+      {/* Barra única compacta de filtros y cuentas */}
+      <Card className="space-y-3 !p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/[0.06]">
             {PRESETS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => aplicarPreset(p)}
-                className={`rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
                   preset === p.id
-                    ? "bg-marino text-white dark:bg-white dark:text-marino"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300"
+                    ? "bg-marino text-white shadow-sm dark:bg-white dark:text-marino"
+                    : "text-slate-600 hover:text-marino dark:text-slate-300"
                 }`}
               >
                 {p.label}
@@ -286,12 +326,53 @@ export default function Bitacora() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+          <div className="min-w-[200px] flex-1">
+            <input
+              type="search"
+              className="field-input !py-1.5 text-[12.5px]"
+              placeholder="Buscar cliente, unidad, usuario…"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+            />
+          </div>
+
+          <select
+            className="field-input !w-auto !py-1.5 text-[12.5px]"
+            value={modulo}
+            onChange={(e) => setModulo(e.target.value)}
+          >
+            <option value="">Todos los módulos</option>
+            {MODULOS_BITACORA.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setVerFechas((v) => !v)}
+            className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300"
+          >
+            {verFechas ? "Ocultar fechas" : "Fechas"}
+          </button>
+
+          {hayFiltros && (
+            <button
+              type="button"
+              onClick={() => { setActorClave(""); setModulo(""); setTexto(""); }}
+              className="rounded-xl px-2.5 py-1.5 text-[12px] font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
+
+        {verFechas && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-2.5 text-[12px] dark:border-white/[0.06]">
             <label className="flex items-center gap-1.5 text-slate-500">
               <span>Desde</span>
               <input
                 type="date"
-                className="field-input !w-auto !py-1.5 text-[12.5px]"
+                className="field-input !w-auto !py-1 text-[12px]"
                 value={desde}
                 max={hasta || hoyLimaIso()}
                 onChange={(e) => { setPreset("custom"); setDesde(e.target.value); }}
@@ -301,7 +382,7 @@ export default function Bitacora() {
               <span>Hasta</span>
               <input
                 type="date"
-                className="field-input !w-auto !py-1.5 text-[12.5px]"
+                className="field-input !w-auto !py-1 text-[12px]"
                 value={hasta}
                 min={desde}
                 max={hoyLimaIso()}
@@ -309,80 +390,82 @@ export default function Bitacora() {
               />
             </label>
           </div>
-        </div>
+        )}
 
-        <div className="grid gap-2.5 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <input
-              type="search"
-              className="field-input"
-              placeholder="Buscar por motor, chasis, cliente, techo o detalle…"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-            />
-          </div>
-          <div className="md:col-span-4">
-            <select
-              className="field-input"
-              value={codusu}
-              onChange={(e) => setCodusu(e.target.value)}
+        {/* Chips rápidos por cuenta */}
+        {cuentasActivas.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => setActorClave("")}
+              className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold transition ${
+                !actorClave
+                  ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"
+              }`}
             >
-              <option value="">Todos los usuarios</option>
-              {usuarios.map((u) => (
-                <option key={u.codusu} value={String(u.codusu)}>
-                  {u.nombre} ({u.rol}){u.activo ? "" : " · Inactivo"}
-                </option>
-              ))}
-            </select>
+              Todas las cuentas ({eventosConsolidados.length})
+            </button>
+            {cuentasActivas.map((c) => {
+              const activo = actorClave === c.clave;
+              return (
+                <button
+                  key={c.clave}
+                  type="button"
+                  onClick={() => setActorClave(activo ? "" : c.clave)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition ${
+                    activo
+                      ? "border-marino bg-marino text-white dark:border-white dark:bg-white dark:text-marino"
+                      : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-marino/40 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+                  }`}
+                >
+                  <span>{c.nombre}</span>
+                  <span className={`text-[10.5px] font-normal ${activo ? "opacity-80" : "text-slate-400"}`}>
+                    {c.rol}
+                  </span>
+                  <span className={`cifra rounded-full px-1.5 text-[10.5px] font-bold ${activo ? "bg-white/20" : "bg-marino/10 text-marino dark:bg-white/10 dark:text-white"}`}>
+                    {c.total}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <div className="flex items-center gap-2 md:col-span-3">
-            <select
-              className="field-input flex-1"
-              value={modulo}
-              onChange={(e) => setModulo(e.target.value)}
-            >
-              <option value="">Todos los módulos</option>
-              {MODULOS_BITACORA.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-            {hayFiltros && (
-              <button
-                type="button"
-                onClick={() => { setCodusu(""); setModulo(""); setTexto(""); }}
-                className="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300"
-              >
-                Limpiar
-              </button>
-            )}
-          </div>
-        </div>
+        )}
       </Card>
 
-      {/* Timeline agrupado por día */}
+      {/* Tabla compacta agrupada por día */}
       {cargando && items.length === 0 ? (
-        <p className="py-12 text-center text-[13.5px] text-slate-400">Cargando bitácora de actividad…</p>
-      ) : items.length === 0 ? (
+        <p className="py-12 text-center text-[13px] text-slate-400">Cargando bitácora…</p>
+      ) : eventosFiltrados.length === 0 ? (
         <Vacio
-          titulo="No hay actividad registrada en este rango"
-          texto={hayFiltros ? "Prueba limpiar los filtros o ampliar las fechas." : "Cuando los vendedores o administración editen motos, ventas, pagos, entregas, documentos o leads aparecerán aquí al instante."}
+          titulo="Sin eventos en este rango"
+          texto={hayFiltros ? "Prueba limpiar los filtros o cambiar el período." : "Las operaciones del equipo aparecerán aquí automáticamente."}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {gruposDia.map((g) => (
-            <section key={g.key} className="space-y-2.5">
-              <div className="flex items-center gap-3">
-                <h2 className="text-[13px] font-bold capitalize text-marino dark:text-white">
+            <section key={g.key} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-[#0f1830]">
+              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-2 dark:border-white/[0.06] dark:bg-white/[0.03]">
+                <h2 className="text-[12.5px] font-bold capitalize text-marino dark:text-white">
                   {g.titulo}
                 </h2>
-                <span className="cifra rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                  {g.filas.length}
+                <span className="cifra text-[11.5px] font-semibold text-slate-400">
+                  {g.filas.length} {g.filas.length === 1 ? "evento" : "eventos"}
                 </span>
-                <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
               </div>
-              <div className="space-y-2">
-                {g.filas.map((item) => (
-                  <ItemBitacora key={item.codbit} item={item} />
+
+              {/* Encabezado de columnas (desktop) */}
+              <div className="hidden grid-cols-12 gap-3 border-b border-slate-100 px-4 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400 md:grid dark:border-white/[0.06]">
+                <div className="col-span-1">Hora</div>
+                <div className="col-span-3">Usuario</div>
+                <div className="col-span-2">Módulo</div>
+                <div className="col-span-4">Actividad</div>
+                <div className="col-span-2 text-right">Detalle</div>
+              </div>
+
+              <div>
+                {g.filas.map((ev) => (
+                  <FilaBitacora key={ev.id} ev={ev} />
                 ))}
               </div>
             </section>
