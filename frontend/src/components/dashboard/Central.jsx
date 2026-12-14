@@ -27,14 +27,26 @@ export const momentoLectura = (iso) => {
 export function BarraActualizacion({ consulta }) {
   const hora = momentoLectura(consulta.actualizado);
   return (
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 self-end">
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2 self-center">
       {hora && (
-        <span className={`text-[12.5px] ${consulta.fallo ? "font-semibold text-amber-700 dark:text-amber-300" : "text-slate-500"}`} data-ultima-lectura={consulta.actualizado} role="status">
-          {consulta.fallo ? `Último dato de las ${hora}` : `Actualizado a las ${hora}`}
+        <span className={`cifra inline-flex items-center gap-1.5 text-[12px] ${consulta.fallo ? "font-semibold text-amber-700 dark:text-amber-300" : "text-slate-400"}`} data-ultima-lectura={consulta.actualizado} role="status">
+          <span className={`h-1.5 w-1.5 rounded-full ${consulta.fallo ? "bg-amber-500" : "bg-emerald-500/75"}`} aria-hidden="true" />
+          {consulta.fallo ? `Último dato · ${hora}` : hora}
         </span>
       )}
-      <button className="btn btn-secondary !px-3.5 !py-2 text-[13px]" onClick={() => consulta.refrescar()} disabled={consulta.cargando} data-actualizar data-actualizado={consulta.actualizado || ""}>
-        {consulta.cargando ? "Actualizando…" : "Actualizar"}
+      <button
+        type="button"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-3 text-[12.5px] font-semibold text-marino transition hover:border-marino/35 hover:bg-marino-50/70 disabled:opacity-50 dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/10"
+        onClick={() => consulta.refrescar()}
+        disabled={consulta.cargando}
+        data-actualizar
+        data-actualizado={consulta.actualizado || ""}
+        title={hora ? `Última actualización: ${hora}` : "Actualizar lista"}
+      >
+        <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 ${consulta.cargando ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0 2 5.3" /><path d="M20 4v7h-7" />
+        </svg>
+        <span>{consulta.cargando ? "Actualizando…" : "Actualizar"}</span>
       </button>
     </div>
   );

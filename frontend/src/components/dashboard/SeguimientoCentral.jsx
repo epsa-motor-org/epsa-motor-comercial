@@ -3,7 +3,6 @@
 // estado (contactado, en seguimiento, venta concretada o cerrado) y el próximo contacto. El gerente y la
 // administradora ven a todo el equipo. Cada registro queda en seguimientolead, cambia lead.estlea y deja su
 // huella en el historial (historiallead) y en la última actualización del interesado.
-// La lista va en filas: interesado, próximo contacto, última actualización (abre el historial), estado con color y acciones.
 // HU-019: la bandeja la entrega la base (hu019_seguimientos_pendientes): pendientes por urgencia en el día de Lima
 // (vencidos, para hoy, sin fecha y próximos), con sus conteos y el filtro por responsable. Se completa con
 // seguimiento_listar para la etapa, el color y la pestaña Cerrados. Semáforo rojo/ámbar/verde (lib/seguimiento.js).
@@ -22,9 +21,10 @@ import { mensajeError } from "../../lib/errores";
 import { hoyLocal as hoyLima, limpiarTexto } from "../../lib/validar";
 import { ESTADOS_VISUALES, VISTAS, contar, conteosDesdeResumen, diaProximo, enVista, esAbierto, estadoVisual, ordenarComoBandeja, ordenarPorActividad, situacion, unirConDetalle } from "../../lib/seguimiento";
 import { sinRespuesta, useConsultaCentral } from "../../servicios/central";
-import { Aviso, Campo, Card, Modal, PageHeader, Stat, Vacio, btnMini, useToast } from "../ui";
+import { Aviso, Campo, Card, FilterSelect, Modal, PageHeader, SearchInput, Vacio, useToast } from "../ui";
+import { IconPhone, IconWhatsapp } from "../Icons";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
-import { Pestanas, Pill } from "./Sprint2";
+import { Pill } from "./Sprint2";
 import { AvisoConexion, BarraActualizacion, capital, sinApi } from "./Central";
 import SeccionPendiente from "./SeccionPendiente";
 import { ModalColorLead, ModalEtapaLead } from "./EtapaLead";
@@ -32,6 +32,24 @@ import { VenderDesdeLead } from "./VentasCentral";
 import * as H from "../../lib/hu017";
 import { compromisoDe, errorProximo, instanteDeDia, mensajeProximo, proximoDesactualizado, textoCompromiso, textoDia } from "../../lib/proximo";
 import { ModalProximoContacto } from "./ProximoContacto";
+import {
+  AvatarIniciales,
+  ChipColor,
+  IcoActividad,
+  IcoAlertaCirculo,
+  IcoArchivo,
+  IcoAvance,
+  IcoCalendario,
+  IcoCalendarioCheck,
+  IcoCalendarioHoy,
+  IcoCalendarioX,
+  IcoCheckCirculo,
+  IcoEditar,
+  IcoRelojAlerta,
+  KpiTarjeta,
+  MiniaturaMoto,
+  useCatalogoModelosIndex,
+} from "./LeadsVisuales";
 
 // ---------------------------------------------------------------------------------------------
 // Estados y tipos de contacto (los mismos que acepta la base)
@@ -40,9 +58,32 @@ export const ETIQUETA_ESTADO = { Nuevo: "Nuevo", Contactado: "Contactado", "En s
 export const ABIERTO = esAbierto;
 export { ESTADOS_VISUALES, estadoVisual, situacion };
 const ETAPAS = ["Nuevo", "Contactado", "En seguimiento", "Convertido", "Cerrado"];
-// Acción principal de cada fila (HU-019: una acción directa por fila; las demás quedan como secundarias)
-const btnPrincipal = "inline-flex items-center gap-1.5 rounded-lg bg-marino-700 px-2.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-marino-800 dark:bg-white dark:text-marino dark:hover:bg-slate-100";
 const celular9 = (t) => String(t || "").replace(/\D/g, "").slice(-9);
+
+const ICONO_VISTA = {
+  pendientes: IcoActividad,
+  vencido: IcoAlertaCirculo,
+  hoy: IcoCalendarioHoy,
+  proximo: IcoCalendarioCheck,
+  sinFecha: IcoCalendarioX,
+  cerrado: IcoArchivo,
+};
+
+const DOT_TONO = {
+  rojo: "bg-acento",
+  ambar: "bg-amber-500",
+  verde: "bg-emerald-500",
+  gris: "bg-slate-400",
+};
+
+const BORDE_URGENCIA = {
+  vencido: "border-l-acento",
+  hoy: "border-l-amber-400",
+  sinFecha: "border-l-amber-300/80",
+  proximo: "border-l-emerald-500",
+  Convertido: "border-l-emerald-500",
+  Cerrado: "border-l-slate-300 dark:border-l-white/20",
+};
 
 // Lista de interesados y su historial (vendedor: los suyos; gerencia: todos)
 export function useSeguimiento() {
@@ -71,6 +112,7 @@ export default function SeguimientoCentral() {
   const { puede } = useAuth();
   const gestiona = puede("leads.asignar");
   const vende = puede("separaciones.registrar");
+  const modelosIndex = useCatalogoModelosIndex();
   const { state, pathname } = useLocation();
   const nav = useNavigate();
   const consulta = useSeguimiento();
@@ -131,57 +173,182 @@ export default function SeguimientoCentral() {
   const listo = Boolean(consulta.data && (bandeja.data || sinBandeja));
   const cifra = (v) => (listo ? v : "—");
   const nombreDe = (codusu) => responsablesTodos.get(String(codusu)) || "";
+  const hayFiltros = Boolean(resp || etapa || limpiarTexto(texto));
+  const alternarVistaKpi = (id) => setVista((actual) => (actual === id ? "pendientes" : id));
 
   if (sinApi(consulta) || consulta.error?.detalle?.faltaSql) return <SeccionPendiente titulo="Seguimiento" />;
 
   return (
     <div data-seguimiento-central>
-      <PageHeader titulo="Seguimiento" ayuda={gestiona ? "Próximos contactos del equipo, por urgencia." : "Tus próximos contactos, por urgencia."} />
+      <PageHeader
+        titulo="Seguimiento"
+        subtitulo={gestiona ? "Agenda de próximos contactos del equipo, priorizada por urgencia." : "Tu agenda de próximos contactos, priorizada por urgencia."}
+        icono={<IcoRelojAlerta className="h-5 w-5" />}
+        ayuda="Los interesados aparecen ordenados por urgencia según el día de Lima: vencidos, para hoy, sin fecha y próximos."
+      >
+        <BarraActualizacion consulta={consulta} />
+      </PageHeader>
       <AvisoConexion consulta={consulta} que="los interesados" />
       {!sinBandeja && <AvisoConexion consulta={bandeja} que="los pendientes" />}
 
-      {/* Indicadores */}
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4" data-kpi-seguimiento>
-        <Stat etiqueta="Vencidos" valor={cifra(n.vencido)} tono={n.vencido ? "rojo" : "marino"} />
-        <Stat etiqueta="Para hoy" valor={cifra(n.hoy)} tono={n.hoy ? "ambar" : "marino"} />
-        <Stat etiqueta="Próximos" valor={cifra(n.proximo)} tono={n.proximo ? "verde" : "marino"} />
-        <Stat etiqueta="Sin fecha" valor={cifra(n.sinFecha)} tono={n.sinFecha ? "ambar" : "marino"} />
+      {/* Indicadores interactivos de urgencia (1 clic filtra directo la agenda) */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-kpi-seguimiento>
+        <KpiTarjeta
+          etiqueta="Vencidos"
+          valor={cifra(n.vencido)}
+          nota={n.vencido ? "atención inmediata" : "al día"}
+          icono={IcoAlertaCirculo}
+          tono={n.vencido ? "rojo" : "marino"}
+          activo={vista === "vencido"}
+          onClick={() => alternarVistaKpi("vencido")}
+        />
+        <KpiTarjeta
+          etiqueta="Para hoy"
+          valor={cifra(n.hoy)}
+          nota={n.hoy ? "contactar hoy" : "sin pendientes"}
+          icono={IcoCalendarioHoy}
+          tono={n.hoy ? "ambar" : "marino"}
+          activo={vista === "hoy"}
+          onClick={() => alternarVistaKpi("hoy")}
+        />
+        <KpiTarjeta
+          etiqueta="Próximos"
+          valor={cifra(n.proximo)}
+          nota="agendados"
+          icono={IcoCalendarioCheck}
+          tono={n.proximo ? "verde" : "marino"}
+          activo={vista === "proximo"}
+          onClick={() => alternarVistaKpi("proximo")}
+        />
+        <KpiTarjeta
+          etiqueta="Sin fecha"
+          valor={cifra(n.sinFecha)}
+          nota={n.sinFecha ? "por programar" : "todo agendado"}
+          icono={IcoCalendarioX}
+          tono={n.sinFecha ? "ambar" : "marino"}
+          activo={vista === "sinFecha"}
+          onClick={() => alternarVistaKpi("sinFecha")}
+        />
       </div>
 
-      {/* Filtros */}
-      <Card className="mb-5 space-y-3">
-        <Pestanas valor={vista} onCambio={setVista} etiqueta="Interesados" opciones={VISTAS.map((v) => ({ id: v.id, label: v.texto, n: n[v.id], alerta: v.alerta }))} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="sm:col-span-2"><label className="field-label" htmlFor="seg-buscar">Buscar</label><input id="seg-buscar" className="field-input" value={texto} maxLength={100} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre, celular o modelo" /></div>
-          {gestiona && <div><label className="field-label" htmlFor="seg-resp">Responsable</label>
-            <select id="seg-resp" className="field-input" value={resp} onChange={(e) => setResp(e.target.value)}>
-              <option value="">Todos</option><option value="__sin">Sin responsable</option>
-              {responsables.map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}</option>)}
-            </select></div>}
-          <div><label className="field-label" htmlFor="seg-etapa">Etapa</label>
-            <select id="seg-etapa" className="field-input" value={etapa} onChange={(e) => setEtapa(e.target.value)}>
-              <option value="">Todas</option>
-              {ETAPAS.map((x) => <option key={x} value={x}>{ETIQUETA_ESTADO[x]}</option>)}
-            </select></div>
-          <div className="flex items-end gap-3"><BarraActualizacion consulta={consulta} /></div>
+      {/* Barra única compacta de vistas y filtros (sin ruido de 3 filas duplicadas) */}
+      <Card className="mb-4 space-y-3 !p-3.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Interesados">
+          {VISTAS.map((v) => {
+            const sel = vista === v.id;
+            const Ico = ICONO_VISTA[v.id] || IcoActividad;
+            const cantidad = n[v.id];
+            return (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={sel}
+                onClick={() => setVista(v.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition ${
+                  sel
+                    ? "border-marino bg-marino text-white shadow-sm dark:border-white dark:bg-white dark:text-marino"
+                    : "border-slate-200/80 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-marino dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                <Ico className={`h-3.5 w-3.5 shrink-0 ${sel ? "opacity-95" : "opacity-70"}`} />
+                <span>{v.texto}</span>
+                <span
+                  className={`cifra min-w-[1.25rem] rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold leading-none ${
+                    sel
+                      ? "bg-white/20 text-white dark:bg-marino/15 dark:text-marino"
+                      : v.alerta && cantidad
+                        ? v.id === "vencido"
+                          ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300"
+                          : "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
+                        : "bg-white text-slate-500 dark:bg-white/10 dark:text-slate-300"
+                  }`}
+                >
+                  {cifra(cantidad)}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-slate-100 pt-3 dark:border-white/10" data-leyenda-estados>
-          {ESTADOS_VISUALES.map((e) => <span key={e.id} className="flex items-center gap-1.5 text-[12px] text-slate-500" title={e.ayuda}><Pill tono={e.tono}>{e.texto}</Pill></span>)}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-white/[0.07]">
+          <SearchInput
+            id="seg-buscar"
+            value={texto}
+            maxLength={100}
+            onChange={setTexto}
+            placeholder="Buscar cliente, celular o modelo…"
+            className="min-w-[200px] flex-1"
+          />
+          {gestiona && (
+            <FilterSelect id="seg-resp" ariaLabel="Responsable" value={resp} onChange={setResp}>
+              <option value="">Todos los responsables</option>
+              <option value="__sin">Sin responsable</option>
+              {responsables.map((r) => <option key={r.codusu} value={r.codusu}>{r.nombre}</option>)}
+            </FilterSelect>
+          )}
+          <FilterSelect id="seg-etapa" ariaLabel="Etapa" value={etapa} onChange={setEtapa}>
+            <option value="">Todas las etapas</option>
+            {ETAPAS.map((x) => <option key={x} value={x}>{ETIQUETA_ESTADO[x]}</option>)}
+          </FilterSelect>
+          {hayFiltros && (
+            <button
+              type="button"
+              onClick={() => { setResp(""); setEtapa(""); setTexto(""); }}
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-[12.5px] font-semibold text-acento transition hover:bg-acento/10"
+            >
+              ✕ Limpiar
+            </button>
+          )}
         </div>
       </Card>
 
       {listo && lista.length === 0 ? (
-        <Vacio titulo={todos.length ? "No hay interesados en esta vista" : gestiona ? "Todavía no hay interesados" : "No tienes interesados asignados"} texto={todos.length ? "Prueba con otra pestaña o limpia la búsqueda." : gestiona ? "Llegan desde la web o se registran en Leads; ahí se asignan a un vendedor." : "Cuando la gerencia te asigne interesados en Leads, aparecerán aquí."} />
+        <Vacio
+          titulo={todos.length ? "No hay interesados en esta vista" : gestiona ? "Todavía no hay interesados" : "No tienes interesados asignados"}
+          texto={todos.length ? "Prueba con otra pestaña o limpia la búsqueda." : gestiona ? "Llegan desde la web o se registran en Leads; ahí se asignan a un vendedor." : "Cuando la gerencia te asigne interesados en Leads, aparecerán aquí."}
+        />
       ) : (
         <Card className="overflow-hidden !p-0">
-          <div className={`hidden gap-4 border-b border-slate-100 px-5 py-2.5 text-[12px] font-semibold text-slate-400 dark:border-white/10 lg:grid ${COLUMNAS}`}>
-            <span>Interesado</span><span>Próximo contacto</span><span>Última actualización</span><span>Estado</span><span className="text-right">Acciones</span>
+          <div className={`hidden items-center gap-4 border-b border-slate-200/70 bg-slate-50/80 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-white/10 dark:bg-white/[0.03] xl:grid ${COLUMNAS}`}>
+            <span>Interesado y vehículo</span>
+            <span>Próximo contacto</span>
+            <span>Última actividad</span>
+            <span>Estado</span>
+            <span className="text-right">Acciones</span>
           </div>
-          <ul className="divide-y divide-slate-100 dark:divide-white/10" data-lista-seguimiento>
-            {lista.map((l) => <FilaInteresado key={l.codlea} l={l} hoy={hoy} gestiona={gestiona} vende={vende} act={porLead.get(String(l.codlea))}
-              onRegistrar={(modo) => setRegistrar({ lead: l, modo })} onHistorial={() => setHistorial(l)} onProgramar={() => setProgramarDe(String(l.codlea))}
-              onEtapa={() => setEtapaDe(String(l.codlea))} onColor={() => setColorDe(String(l.codlea))} />)}
+          <ul className="divide-y divide-slate-100 dark:divide-white/[0.07]" data-lista-seguimiento>
+            {lista.map((l) => (
+              <FilaInteresado
+                key={l.codlea}
+                l={l}
+                hoy={hoy}
+                gestiona={gestiona}
+                vende={vende}
+                act={porLead.get(String(l.codlea))}
+                modeloCatalogo={modelosIndex.buscar(l.codmod, l.nommod)}
+                onRegistrar={(modo) => setRegistrar({ lead: l, modo })}
+                onHistorial={() => setHistorial(l)}
+                onProgramar={() => setProgramarDe(String(l.codlea))}
+                onEtapa={() => setEtapaDe(String(l.codlea))}
+                onColor={() => setColorDe(String(l.codlea))}
+              />
+            ))}
           </ul>
+
+          {/* Referencia discreta de estados al pie (sin competir visualmente con los filtros) */}
+          <div
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 bg-slate-50/60 px-5 py-2.5 text-[11.5px] text-slate-400 dark:border-white/[0.06] dark:bg-white/[0.02]"
+            data-leyenda-estados
+          >
+            <span className="font-semibold text-slate-500 dark:text-slate-300">Estados:</span>
+            {ESTADOS_VISUALES.map((e) => (
+              <span key={e.id} className="inline-flex items-center gap-1.5" title={e.ayuda}>
+                <span className={`h-2 w-2 rounded-full ${DOT_TONO[e.tono] || "bg-slate-400"}`} aria-hidden="true" />
+                <span>{e.texto}</span>
+              </span>
+            ))}
+          </div>
         </Card>
       )}
 
@@ -195,39 +362,186 @@ export default function SeguimientoCentral() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fila de un interesado: datos, próximo contacto, última actualización, estado y acciones
+// Fila de un interesado: foto del modelo, datos, próximo contacto, actividad, estado y acciones
 // ---------------------------------------------------------------------------------------------
-const COLUMNAS = "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,0.8fr)_auto]";
-function FilaInteresado({ l, hoy, gestiona, vende, act, onRegistrar, onHistorial, onProgramar, onEtapa, onColor }) {
+const COLUMNAS = "xl:grid-cols-[minmax(0,1.75fr)_minmax(0,0.95fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_auto]";
+function FilaInteresado({ l, hoy, gestiona, vende, act, modeloCatalogo, onRegistrar, onHistorial, onProgramar, onEtapa, onColor }) {
   const s = situacion(l, hoy);
   const e = estadoVisual(l, hoy);
   const cel = celular9(l.tellea);
+  const textoColor = (l.colorPreferencia || l.collea) ? capital(H.textoColor(l.colorPreferencia, l.collea)) : "";
+  const bordeUrgencia = BORDE_URGENCIA[s === "cerrado" ? l.estlea : s] || BORDE_URGENCIA.Cerrado;
+
+  const IcoFecha = s === "vencido" ? IcoAlertaCirculo : s === "hoy" ? IcoCalendarioHoy : s === "sinFecha" ? IcoCalendarioX : IcoCalendarioCheck;
+  const estiloFechaBox =
+    s === "vencido"
+      ? "bg-red-50 text-acento dark:bg-red-500/15 dark:text-red-300"
+      : s === "hoy" || s === "sinFecha"
+        ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+        : s === "proximo"
+          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+          : "bg-slate-100 text-slate-400 dark:bg-white/10";
+
   return (
-    <li className={`grid gap-3 px-5 py-4 lg:items-center lg:gap-4 ${COLUMNAS}`} data-seguimiento={l.codlea} data-estado-visual={e.texto} data-situacion={s}>
-      <div className="min-w-0">
-        <p className="truncate font-bold text-marino dark:text-white">{l.nomlea}</p>
-        <p className="text-[12.5px] text-slate-500">{l.tellea || "Sin celular"}{l.nommod && ` · ${l.nommod}`}{(l.colorPreferencia || l.collea) && <span data-color-lead={l.colorPreferencia?.estado || ""}>{` · ${capital(H.textoColor(l.colorPreferencia, l.collea))}`}{H.esHistorico(l.colorPreferencia) && " (anterior)"}</span>}
-          {l.codmod && <button type="button" className="ml-1.5 text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={onColor} data-cambiar-color>Cambiar color</button>}</p>
-        {gestiona && <p className="text-[12px] text-slate-400">{l.responsable ? `A cargo de ${l.responsable.nombre}` : "Sin responsable: asígnalo en Leads"}</p>}
+    <li
+      className={`grid grid-cols-1 gap-3.5 border-l-4 px-4 py-3.5 transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.025] sm:px-5 xl:items-center xl:gap-4 ${bordeUrgencia} ${COLUMNAS}`}
+      data-seguimiento={l.codlea}
+      data-estado-visual={e.texto}
+      data-situacion={s}
+    >
+      {/* 1. Interesado + miniatura real Torito + responsable */}
+      <div className="flex min-w-0 items-start gap-3">
+        <MiniaturaMoto modelo={modeloCatalogo} nommod={l.nommod} color={textoColor} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate text-[14px] font-bold text-marino dark:text-white">{l.nomlea}</p>
+            {l.tellea && (
+              <span className="cifra inline-flex items-center gap-1 text-[12px] text-slate-500 dark:text-slate-400">
+                <IconPhone className="h-3 w-3 opacity-70" />
+                {l.tellea}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+            <span className="font-medium text-slate-700 dark:text-slate-200">{l.nommod || "Sin modelo"}</span>
+            {(textoColor || l.codmod) && (
+              <ChipColor
+                texto={textoColor}
+                estado={l.colorPreferencia?.estado || ""}
+                historico={H.esHistorico(l.colorPreferencia)}
+                puedeEditar={Boolean(l.codmod)}
+                onEditar={onColor}
+              />
+            )}
+          </div>
+
+          {gestiona && (
+            <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-400">
+              {l.responsable ? (
+                <>
+                  <AvatarIniciales nombre={l.responsable.nombre} tamano="sm" neutro className="!h-5 !w-5 !text-[9.5px]" />
+                  <span className="truncate font-medium text-slate-500 dark:text-slate-300">{l.responsable.nombre}</span>
+                </>
+              ) : (
+                <span className="font-medium text-amber-700 dark:text-amber-300">Sin responsable · asígnalo en Leads</span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      <div className="text-[13px]">
-        <span className="text-[12px] text-slate-400 lg:hidden">Próximo contacto: </span>
-        {s === "cerrado" ? <span className="text-slate-400">—</span>
-          : s === "sinFecha" ? <span className="font-semibold text-amber-700 dark:text-amber-300">Sin fecha</span>
-          : <span className={`font-semibold ${s === "vencido" ? "text-red-700 dark:text-red-300" : s === "hoy" ? "text-amber-700 dark:text-amber-300" : "text-marino dark:text-white"}`} data-dia-proximo={diaProximo(l)}>{s === "hoy" ? "Hoy" : textoDia(diaProximo(l))}</span>}
-        {esAbierto(l) && <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={onProgramar} data-reprogramar>{diaProximo(l) ? "Reprogramar" : "Programar"}</button>}
+
+      {/* 2. Próximo contacto con ícono de calendario */}
+      <div className="flex items-center gap-2.5">
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${estiloFechaBox}`} aria-hidden="true">
+          <IcoFecha className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 leading-tight">
+          {s === "cerrado" ? (
+            <span className="text-[12.5px] text-slate-400">Sin pendiente</span>
+          ) : s === "sinFecha" ? (
+            <span className="block text-[13px] font-bold text-amber-700 dark:text-amber-300">Sin fecha</span>
+          ) : (
+            <span
+              className={`block text-[13px] font-bold ${
+                s === "vencido"
+                  ? "text-acento dark:text-red-300"
+                  : s === "hoy"
+                    ? "text-amber-700 dark:text-amber-300"
+                    : "text-marino dark:text-white"
+              }`}
+              data-dia-proximo={diaProximo(l)}
+            >
+              {s === "hoy" ? "Hoy" : textoDia(diaProximo(l))}
+            </span>
+          )}
+          {esAbierto(l) && (
+            <button
+              type="button"
+              onClick={onProgramar}
+              data-reprogramar
+              className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-semibold text-marino-700/80 transition hover:text-marino hover:underline dark:text-sky-300/90 dark:hover:text-white"
+            >
+              <IcoCalendario className="h-3 w-3 opacity-75" />
+              <span>{diaProximo(l) ? "Reprogramar" : "Programar"}</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* 3. Última actualización compacta */}
       <div className="min-w-0">
-        <span className="text-[12px] text-slate-400 lg:hidden">Última actualización</span>
         <UltimaActualizacion act={act} respaldo={respaldoActualizacion(l)} onAbrir={onHistorial} />
       </div>
-      <div><Pill tono={e.tono}>{e.texto}</Pill>{esAbierto(l) && <span className="mt-1 block text-[12px] text-slate-400" data-etapa>{ETIQUETA_ESTADO[l.estlea]}</span>}
-        <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={onEtapa} data-cambiar-etapa>Cambiar etapa</button></div>
-      <div className="flex flex-wrap gap-1.5 lg:justify-end">
-        <button className={btnPrincipal} onClick={() => onRegistrar("avance")} data-registrar-contacto data-registrar-avance>Registrar avance</button>
-        {ABIERTO(l) && vende && <button className={btnMini} onClick={() => onRegistrar("venta")} data-venta-concretada>Venta concretada</button>}
-        {cel.length === 9 && <a className={btnMini} target="_blank" rel="noopener noreferrer" href={`https://wa.me/51${cel}?text=${encodeURIComponent(`Hola ${l.nomlea.split(" ")[0]}, te saluda EPSA Motor.`)}`}>WhatsApp</a>}
-        {cel.length === 9 && <a className={btnMini} href={`tel:+51${cel}`}>Llamar</a>}
+
+      {/* 4. Semáforo + etapa interactiva */}
+      <div className="flex flex-wrap items-center gap-2 xl:flex-col xl:items-start xl:gap-1.5">
+        <Pill tono={e.tono}>
+          <span className={`h-1.5 w-1.5 rounded-full ${DOT_TONO[e.tono] || "bg-slate-400"}`} aria-hidden="true" />
+          {e.texto}
+        </Pill>
+        <button
+          type="button"
+          onClick={onEtapa}
+          data-cambiar-etapa
+          title="Cambiar etapa del interesado"
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-marino dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+        >
+          <span data-etapa>{esAbierto(l) ? ETIQUETA_ESTADO[l.estlea] : "Cambiar etapa"}</span>
+          <IcoEditar className="h-3 w-3 opacity-65" />
+        </button>
+      </div>
+
+      {/* 5. Acciones con jerarquía clara e íconos */}
+      <div className="flex flex-wrap items-center gap-1.5 xl:justify-end">
+        <button
+          type="button"
+          onClick={() => onRegistrar("avance")}
+          data-registrar-contacto
+          data-registrar-avance
+          title="Registrar avance del contacto"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-marino-700 px-3 text-[12px] font-semibold text-white shadow-sm transition hover:bg-marino dark:bg-white dark:text-marino dark:hover:bg-slate-100"
+        >
+          <IcoAvance className="h-3.5 w-3.5" />
+          <span>Registrar avance</span>
+        </button>
+
+        {ABIERTO(l) && vende && (
+          <button
+            type="button"
+            onClick={() => onRegistrar("venta")}
+            data-venta-concretada
+            title="Registrar venta concretada"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[12px] font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+          >
+            <IcoCheckCirculo className="h-3.5 w-3.5" />
+            <span>Venta</span>
+          </button>
+        )}
+
+        {cel.length === 9 && (
+          <a
+            target="_blank"
+            rel="noopener noreferrer"
+            href={`https://wa.me/51${cel}?text=${encodeURIComponent(`Hola ${l.nomlea.split(" ")[0]}, te saluda EPSA Motor.`)}`}
+            aria-label={`Escribir por WhatsApp a ${l.nomlea}`}
+            title="Abrir WhatsApp"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-white text-emerald-600 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-emerald-500/30 dark:bg-white/[0.04] dark:text-emerald-300 dark:hover:bg-emerald-500/15"
+          >
+            <IconWhatsapp className="h-4 w-4" />
+          </a>
+        )}
+
+        {cel.length === 9 && (
+          <a
+            href={`tel:+51${cel}`}
+            aria-label={`Llamar a ${l.nomlea}`}
+            title={`Llamar al ${l.tellea}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-marino-700 transition hover:border-marino/35 hover:bg-marino-50/70 dark:border-white/15 dark:bg-white/[0.04] dark:text-white/85 dark:hover:bg-white/10"
+          >
+            <IconPhone className="h-3.5 w-3.5" />
+          </a>
+        )}
       </div>
     </li>
   );

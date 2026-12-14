@@ -33,8 +33,8 @@ const IC = {
   permisos: "M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Zm-3 9 2 2 4-4",
   bitacora: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 12h6M9 16h4",
 };
-const Ico = ({ n }) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={IC[n] || IC.resumen} /></svg>
+const Ico = ({ n, size = 18 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={IC[n] || IC.resumen} /></svg>
 );
 
 export default function DashboardLayout() {
@@ -114,13 +114,17 @@ export default function DashboardLayout() {
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8" style={{ paddingBottom: `calc(2rem + ${RESERVA_INSIGNIA})` }}>
           <div className="fade-in mx-auto max-w-[1500px]">
             {mostrarTabs && (
-              <div className="mb-5 flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-white/10" role="navigation" aria-label={`Subsecciones de ${moduloActivo?.label}`}>
-                {tabsActivas.map((t) => (
-                  <NavLink key={t.to} to={t.to} end={t.end}
-                    className={({ isActive }) => `border-b-2 px-4 py-2.5 text-[13.5px] transition-colors ${isActive ? "border-marino font-semibold text-marino dark:border-white dark:text-white" : "border-transparent font-medium text-slate-500 hover:text-marino dark:text-slate-400 dark:hover:text-white"}`}>
-                    {t.label}
-                  </NavLink>
-                ))}
+              <div className="mb-5 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-white/10" role="navigation" aria-label={`Subsecciones de ${moduloActivo?.label}`}>
+                {tabsActivas.map((t) => {
+                  const icoTab = t.icono || (t.to === "/admin/pedidos" ? "pedidos" : t.seccion);
+                  return (
+                    <NavLink key={t.to} to={t.to} end={t.end}
+                      className={({ isActive }) => `inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13.5px] transition-colors ${isActive ? "border-marino font-semibold text-marino dark:border-white dark:text-white" : "border-transparent font-medium text-slate-500 hover:text-marino dark:text-slate-400 dark:hover:text-white"}`}>
+                      <Ico n={icoTab} size={15} />
+                      <span>{t.label}</span>
+                    </NavLink>
+                  );
+                })}
               </div>
             )}
             <Outlet />

@@ -9,10 +9,11 @@ import { useApp } from "../../store/appStore.jsx";
 import { RESUMEN_DESACTIVADO, ayudaMotivo, esperanReparto, mensajeErrorReparto, resumenReparto, servicioNoDisponible, textoMotivo, vendedoresPorSede } from "../../lib/reparto";
 import { cambiarModoRepartoApi, modoRepartoApi, vendedoresRepartoApi } from "../../servicios/reparto";
 import { sinRespuesta, useConsultaCentral } from "../../servicios/central";
-import { Aviso, Card, Modal, btnMini, useToast } from "../ui";
+import { Aviso, AyudaTooltip, Modal, btnMini, useToast } from "../ui";
 import { Pill } from "./Sprint2";
 import { fechaCompleta } from "./Central";
 import { ETIQUETA_ESTADO } from "./SeguimientoCentral";
+import { AvatarIniciales, IcoAlertaCirculo, IcoChevron, IcoRayo, IcoRefrescar, IcoSedes, IcoUsuarioMas } from "./LeadsVisuales";
 
 const VISIBLES = 5;
 const lista = (nombres) => (nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`);
@@ -27,6 +28,7 @@ export default function RepartoAusencia({ modo, pendientes, leads = [], responsa
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState("");
   const [verTodos, setVerTodos] = useState(false);
+  const [verSedes, setVerSedes] = useState(false);
   // Estado que devolvió el último cambio: se muestra al instante hasta que llegue la siguiente consulta
   const [ultimo, setUltimo] = useState(null);
 
@@ -44,16 +46,23 @@ export default function RepartoAusencia({ modo, pendientes, leads = [], responsa
   const yo = estado?.cambiadoPor && String(user?.codusu) === estado.cambiadoPor;
   const autor = estado?.cambiadoPor ? (yo ? "tú" : responsables?.find((r) => r.codusu === estado.cambiadoPor)?.nombre || "otro usuario") : "";
   const lineaCambio = !estado ? "" : !estado.cambiadoEn ? "Nunca se ha activado."
-    : `${activo ? (yo ? "Lo activaste" : "Lo activó") : (yo ? "Lo desactivaste" : "Lo desactivó")} ${autor} el ${fechaCompleta(estado.cambiadoEn)}.`;
+    : `${activo ? (yo ? "Activado por ti" : `Activado por ${autor}`) : (yo ? "Desactivado por ti" : `Desactivado por ${autor}`)} · ${fechaCompleta(estado.cambiadoEn)}`;
+
+  const textoAyuda = activo
+    ? "Los interesados nuevos sin responsable se asignan solos, por turnos, a los vendedores habilitados de la sede que eligió el cliente."
+    : "Actívalo cuando no puedas asignar interesados nuevos: el sistema los repartirá por turnos entre los vendedores habilitados de cada sede.";
 
   // La API publicada todavía no tiene el reparto (o la cuenta no tiene permiso): Leads sigue funcionando igual
   const fallo = modo?.error;
   if (!estado && fallo) {
     return (
-      <Card className="mb-5" data-reparto-ausencia data-reparto-no-disponible>
-        <h2 className="font-bold text-marino dark:text-white">Reparto automático por ausencia</h2>
+      <div className="mb-4 rounded-xl2 border border-slate-200/80 bg-white px-4 py-3 shadow-card dark:border-white/10 dark:bg-[#121a2b]" data-reparto-ausencia data-reparto-no-disponible>
+        <div className="flex items-center gap-2">
+          <IcoRayo className="h-4 w-4 text-slate-400" />
+          <h2 className="text-[13.5px] font-bold text-marino dark:text-white">Reparto automático por ausencia</h2>
+        </div>
         <div className="mt-2"><Aviso tipo={servicioNoDisponible(fallo) ? "aviso" : "error"}>{mensajeErrorReparto(fallo)} Mientras tanto, asigna los interesados nuevos con «Asignar».</Aviso></div>
-      </Card>
+      </div>
     );
   }
 
@@ -92,92 +101,202 @@ export default function RepartoAusencia({ modo, pendientes, leads = [], responsa
   const visibles = verTodos ? items : items.slice(0, VISIBLES);
 
   return (
-    <Card className="mb-5" data-reparto-ausencia data-activo={estado ? (activo ? "si" : "no") : ""}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-72">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-bold text-marino dark:text-white">Reparto automático por ausencia</h2>
-            {estado ? <Pill tono={activo ? "verde" : "gris"}>{activo ? "Activo" : "Apagado"}</Pill> : <span className="text-[12.5px] text-slate-400">Cargando…</span>}
-          </div>
-          <p className="mt-1 max-w-2xl text-[13.5px] text-slate-600 dark:text-slate-300">
-            {activo
-              ? "Los interesados nuevos sin responsable se asignan solos, por turnos, a los vendedores de la sede que eligió el cliente."
-              : "Actívalo cuando no puedas asignar los interesados nuevos: el sistema los repartirá por turnos entre los vendedores de cada sede."}
-          </p>
-          {lineaCambio && <p className="mt-0.5 text-[12.5px] text-slate-400" data-reparto-cambio>{lineaCambio}</p>}
-        </div>
-        {estado && (
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
-            {activo && reintentables > 0 && (
-              <button type="button" className="btn btn-secondary !py-2 text-[13.5px]" disabled={enviando} onClick={() => cambiar(true, { reintento: true })} data-reparto-reintentar>
-                {enviando ? "Repartiendo…" : "Volver a repartir pendientes"}
-              </button>
+    <section
+      className={`mb-4 rounded-xl2 border px-4 py-3 shadow-card transition ${
+        activo
+          ? "border-emerald-200/90 bg-gradient-to-r from-emerald-50/60 via-white to-white dark:border-emerald-500/25 dark:from-emerald-500/[0.08] dark:via-[#121a2b] dark:to-[#121a2b]"
+          : "border-slate-200/80 bg-white dark:border-white/10 dark:bg-[#121a2b]"
+      }`}
+      data-reparto-ausencia
+      data-activo={estado ? (activo ? "si" : "no") : ""}
+    >
+      {/* Barra ejecutiva compacta en 1 sola línea (apilada limpiamente en móvil) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+          <span
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+              activo
+                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300"
+            }`}
+            aria-hidden="true"
+          >
+            <IcoRayo className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[14px] font-bold text-marino dark:text-white">Reparto automático por ausencia</h2>
+              {estado ? (
+                <Pill tono={activo ? "verde" : "gris"}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${activo ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
+                  {activo ? "Activo" : "Apagado"}
+                </Pill>
+              ) : (
+                <span className="text-[12px] text-slate-400">Cargando…</span>
+              )}
+              <AyudaTooltip texto={textoAyuda} etiqueta="Cómo funciona el reparto automático" />
+            </div>
+            {lineaCambio && (
+              <p className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400" data-reparto-cambio>
+                {lineaCambio}
+              </p>
             )}
-            <button type="button" className={`btn !py-2 text-[13.5px] ${activo ? "btn-secondary" : "btn-primary"}`} disabled={enviando} onClick={() => abrir(activo ? "desactivar" : "activar")} data-reparto-cambiar>
-              {activo ? "Desactivar" : "Activar reparto"}
-            </button>
           </div>
-        )}
+        </div>
+
+        {/* Controles compactos */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setVerSedes((v) => !v)}
+            aria-expanded={verSedes}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition ${
+              verSedes
+                ? "border-marino/35 bg-marino-50/70 text-marino dark:border-white/25 dark:bg-white/10 dark:text-white"
+                : "border-slate-200/90 bg-white text-slate-600 hover:border-slate-300 hover:text-marino dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-300"
+            }`}
+          >
+            <IcoSedes className="h-3.5 w-3.5 opacity-80" />
+            <span>
+              Vendedores{vendedores.data ? ` (${habilitados})` : ""}
+            </span>
+            <IcoChevron className={`h-3.5 w-3.5 opacity-60 transition-transform ${verSedes ? "rotate-180" : ""}`} />
+          </button>
+
+          {estado && activo && reintentables > 0 && (
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[12px] font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
+              disabled={enviando}
+              onClick={() => cambiar(true, { reintento: true })}
+              data-reparto-reintentar
+            >
+              <IcoRefrescar className={`h-3.5 w-3.5 ${enviando ? "animate-spin" : ""}`} />
+              <span>{enviando ? "Repartiendo…" : `Repartir pendientes (${reintentables})`}</span>
+            </button>
+          )}
+
+          {estado && (
+            <button
+              type="button"
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold transition disabled:opacity-50 ${
+                activo
+                  ? "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-white/15 dark:bg-white/[0.04] dark:text-white"
+                  : "bg-marino-700 text-white hover:bg-marino dark:bg-white dark:text-marino"
+              }`}
+              disabled={enviando}
+              onClick={() => abrir(activo ? "desactivar" : "activar")}
+              data-reparto-cambiar
+            >
+              {activo ? "Desactivar" : "Activar"}
+            </button>
+          )}
+        </div>
       </div>
 
       {resultado && (
         <div className="mt-3" data-reparto-resultado>
           <Aviso tipo={resultado.tipo}>
-            <div className="flex items-start justify-between gap-3"><span>{resultado.texto}</span>
-              <button type="button" className="shrink-0 text-[12.5px] font-semibold underline" onClick={() => setResultado(null)}>Entendido</button></div>
+            <div className="flex items-start justify-between gap-3">
+              <span>{resultado.texto}</span>
+              <button type="button" className="shrink-0 text-[12.5px] font-semibold underline" onClick={() => setResultado(null)}>Entendido</button>
+            </div>
           </Aviso>
         </div>
       )}
       {error && !confirmar && <div className="mt-3" data-reparto-error><Aviso tipo="error">{error}</Aviso></div>}
 
-      {/* Vendedores que participan en cada sede (solo lectura) */}
-      <details className="mt-3 rounded-lg border border-slate-100 px-3 py-2 dark:border-white/10" data-reparto-vendedores>
-        <summary className="cursor-pointer select-none text-[13px] font-semibold text-marino dark:text-white">
-          Vendedores por sede{vendedores.data ? ` · ${habilitados} habilitado${habilitados === 1 ? "" : "s"}` : ""}
-        </summary>
-        {vendedores.error && !vendedores.data ? <p className="mt-2 text-[12.5px] text-acento">{mensajeErrorReparto(vendedores.error)}</p>
-          : !vendedores.data ? <p className="mt-2 text-[12.5px] text-slate-400">Cargando…</p> : (
-          <>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {grupos.map((g) => (
-                <div key={g.codsed} className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-white/5" data-sede-reparto={g.codsed}>
-                  <p className="text-[13px] font-semibold text-marino dark:text-white">{g.nombre}</p>
-                  {g.vendedores.length
-                    ? <ol className="mt-0.5 text-[12.5px] text-slate-600 dark:text-slate-300">{g.vendedores.map((v, i) => <li key={v.codusu}>{i + 1}. {v.nombre}</li>)}</ol>
-                    : <p className="mt-0.5 text-[12.5px] font-medium text-amber-700 dark:text-amber-300">Sin vendedores habilitados</p>}
-                </div>
-              ))}
-            </div>
-            <p className="mt-2 text-[12px] text-slate-400">Los turnos siguen este orden dentro de cada sede. Qué vendedor atiende cada sede lo configura el equipo técnico.</p>
-          </>
-        )}
-      </details>
-
-      {pendientes?.error && !pendientes?.data && !servicioNoDisponible(pendientes.error) && (
-        <p className="mt-3 text-[12.5px] text-acento" data-reparto-pendientes-error>No se pudo cargar la lista de pendientes: {mensajeErrorReparto(pendientes.error)}</p>
+      {/* Panel desplegable de vendedores por sede (solo lectura, oculto por defecto) */}
+      {verSedes && (
+        <div className="mt-3 border-t border-slate-100 pt-3 dark:border-white/10" data-reparto-vendedores>
+          {vendedores.error && !vendedores.data ? (
+            <p className="text-[12.5px] text-acento">{mensajeErrorReparto(vendedores.error)}</p>
+          ) : !vendedores.data ? (
+            <p className="text-[12.5px] text-slate-400">Cargando vendedores…</p>
+          ) : (
+            <>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {grupos.map((g) => (
+                  <div key={g.codsed} className="rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]" data-sede-reparto={g.codsed}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-marino dark:text-white">
+                        <IcoSedes className="h-3.5 w-3.5 text-marino/60 dark:text-white/60" />
+                        {g.nombre}
+                      </p>
+                      <span className="cifra rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10">
+                        {g.vendedores.length}
+                      </span>
+                    </div>
+                    {g.vendedores.length ? (
+                      <ol className="mt-2 space-y-1.5">
+                        {g.vendedores.map((v, i) => (
+                          <li key={v.codusu} className="flex items-center gap-2 text-[12.5px] text-slate-700 dark:text-slate-200">
+                            <span className="cifra grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-marino/10 text-[10.5px] font-bold text-marino dark:bg-white/15 dark:text-white">
+                              {i + 1}
+                            </span>
+                            <AvatarIniciales nombre={v.nombre} tamano="sm" />
+                            <span className="truncate font-medium">{v.nombre}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="mt-1.5 text-[12px] font-medium text-amber-700 dark:text-amber-300">Sin vendedores habilitados</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[11.5px] text-slate-400">Los turnos siguen este orden dentro de cada sede. La asignación de sedes la configura el equipo técnico.</p>
+            </>
+          )}
+        </div>
       )}
 
-      {/* Interesados que el servidor no pudo asignar */}
+      {pendientes?.error && !pendientes?.data && !servicioNoDisponible(pendientes.error) && (
+        <p className="mt-2.5 text-[12px] text-acento" data-reparto-pendientes-error>No se pudo cargar la lista de pendientes: {mensajeErrorReparto(pendientes.error)}</p>
+      )}
+
+      {/* Interesados que el servidor no pudo asignar (solo aparece si existen) */}
       {items.length > 0 && (
-        <div className="mt-4" data-reparto-pendientes>
-          <p className="text-[13.5px] font-semibold text-marino dark:text-white">Pendientes de asignación ({items.length})</p>
-          <p className="text-[12.5px] text-slate-500">El reparto no pudo asignarlos. Al asignarlos a mano salen de esta lista.</p>
-          <ul className="mt-2 divide-y divide-slate-100 dark:divide-white/10">
+        <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 dark:border-amber-500/25 dark:bg-amber-500/[0.08]" data-reparto-pendientes>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <IcoAlertaCirculo className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+              <p className="text-[13px] font-bold text-amber-900 dark:text-amber-100">
+                Pendientes de asignación manual ({items.length})
+              </p>
+            </div>
+            <span className="text-[11.5px] text-amber-800/80 dark:text-amber-200/80">
+              Al asignarlos salen de esta lista
+            </span>
+          </div>
+          <ul className="mt-2 divide-y divide-amber-200/50 dark:divide-amber-500/15">
             {visibles.map((p) => (
-              <li key={p.codlea} className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-pendiente={p.codlea} data-motivo={p.motivo}>
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-marino dark:text-white">{p.nomlea} <span className="font-normal text-slate-400">· N° {p.codlea}</span></p>
-                  <p className="text-[12.5px] text-slate-500">{p.tellea || "Sin celular"} · {p.nomsed || "Sin sede"}{p.actualizadoEn ? ` · desde ${fechaCompleta(p.actualizadoEn)}` : ""}{p.estado && p.estado !== "Nuevo" ? ` · ${ETIQUETA_ESTADO[p.estado] || p.estado}` : ""}</p>
+              <li key={p.codlea} className="flex flex-wrap items-center justify-between gap-2 py-2" data-pendiente={p.codlea} data-motivo={p.motivo}>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <AvatarIniciales nombre={p.nomlea} tamano="sm" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-marino dark:text-white">
+                      {p.nomlea} <span className="cifra font-normal text-slate-400">#{p.codlea}</span>
+                    </p>
+                    <p className="truncate text-[11.5px] text-slate-500 dark:text-slate-300">
+                      {p.tellea || "Sin celular"} · {p.nomsed || "Sin sede"}
+                      {p.actualizadoEn ? ` · ${fechaCompleta(p.actualizadoEn)}` : ""}
+                      {p.estado && p.estado !== "Nuevo" ? ` · ${ETIQUETA_ESTADO[p.estado] || p.estado}` : ""}
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span title={ayudaMotivo(p.motivo)}><Pill tono="ambar">{textoMotivo(p.motivo)}</Pill></span>
-                  <button type="button" className={btnMini} onClick={() => onAsignar?.(p)} data-asignar-pendiente>Asignar</button>
+                  <button type="button" className={btnMini} onClick={() => onAsignar?.(p)} data-asignar-pendiente>
+                    <IcoUsuarioMas className="h-3.5 w-3.5" />
+                    Asignar
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
           {items.length > VISIBLES && (
-            <button type="button" className="mt-1 text-[13px] font-semibold text-acento hover:underline" onClick={() => setVerTodos((v) => !v)}>
+            <button type="button" className="mt-1 text-[12.5px] font-semibold text-acento hover:underline" onClick={() => setVerTodos((v) => !v)}>
               {verTodos ? "Ver menos" : `Ver los ${items.length}`}
             </button>
           )}
@@ -219,6 +338,6 @@ export default function RepartoAusencia({ modo, pendientes, leads = [], responsa
           {error && <Aviso tipo="error">{error}</Aviso>}
         </div>
       </Modal>
-    </Card>
+    </section>
   );
 }
