@@ -11,6 +11,7 @@ import { useConsultaCentral } from "../../servicios/central";
 import { Aviso, Modal } from "../ui";
 import { Pill } from "./Sprint2";
 import { fechaCompleta } from "./Central";
+import { IcoHistorial } from "./LeadsVisuales";
 
 const ETIQUETA = { Convertido: "Venta concretada", Cerrado: "Cerrado sin venta" };
 const estadoTexto = (e) => ETIQUETA[e] || e;
@@ -22,16 +23,32 @@ export function useActualizaciones() {
   return { porLead, consulta };
 }
 
-// Celda «Última actualización»: fecha y hora, qué cambió y quién; al pulsarla se abre el historial
+// Celda «Última actualización»: fecha compacta + autor en una línea y resumen acotado; al pulsarla se abre el historial
 export function UltimaActualizacion({ act, respaldo, onAbrir }) {
   const fecha = act?.fecha || respaldo?.fecha;
   const detalle = textoDetalleHistorial(act?.detalle || respaldo?.detalle);
   const usuario = act ? act.usuario : respaldo?.usuario;
+  const autorCorto = usuario ? String(usuario).split(" ").slice(0, 2).join(" ") : "Web";
   return (
-    <button type="button" onClick={onAbrir} className="group block w-full min-w-0 rounded-lg px-2 py-1 -mx-2 text-left hover:bg-slate-50 dark:hover:bg-white/5" title="Ver el historial completo" data-ultima-actualizacion>
-      <span className="block whitespace-nowrap text-[13px] font-semibold text-marino group-hover:underline dark:text-white">{fecha ? fechaCompleta(fecha) : "Ver historial"}</span>
-      {detalle && <span className="block line-clamp-2 text-[12.5px] text-slate-500 dark:text-slate-300">{detalle}</span>}
-      <span className="block text-[12px] text-slate-400">{fecha ? (usuario ? `Por ${usuario}` : "Desde la web") : ""}</span>
+    <button
+      type="button"
+      onClick={onAbrir}
+      className="group block w-full min-w-0 rounded-xl border border-transparent px-2.5 py-2 -mx-2.5 -my-1 text-left transition hover:border-slate-200/90 hover:bg-slate-50/90 dark:hover:border-white/10 dark:hover:bg-white/[0.04]"
+      title="Abrir historial completo"
+      data-ultima-actualizacion
+    >
+      <span className="flex items-center gap-1.5 text-[11.5px] text-slate-400">
+        <IcoHistorial className="h-3.5 w-3.5 shrink-0 text-marino/55 transition group-hover:text-marino dark:text-white/50 dark:group-hover:text-white" />
+        <span className="cifra shrink-0 whitespace-nowrap font-semibold text-marino group-hover:underline dark:text-white">
+          {fecha ? fechaCompleta(fecha) : "Ver historial"}
+        </span>
+        {fecha && <span className="min-w-0 truncate text-[11px] text-slate-400">· {autorCorto}</span>}
+      </span>
+      {detalle && (
+        <span className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-slate-600 dark:text-slate-300">
+          {detalle}
+        </span>
+      )}
     </button>
   );
 }

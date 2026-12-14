@@ -199,18 +199,25 @@ export function AyudaTooltip({ texto, etiqueta = "Ver reglas y ayuda" }) {
   );
 }
 
-// Encabezado de página (subtítulo conciso + ayuda opcional en ícono ?)
-export function PageHeader({ titulo, subtitulo, ayuda, children }) {
+// Encabezado de página (ícono opcional + subtítulo conciso + ayuda opcional en ícono ?)
+export function PageHeader({ titulo, subtitulo, ayuda, icono = null, children }) {
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-marino dark:text-white">{titulo}</h1>
-          {ayuda && <AyudaTooltip texto={ayuda} />}
+      <div className="flex items-center gap-3">
+        {icono && (
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-marino/8 text-marino ring-1 ring-marino/10 dark:bg-white/10 dark:text-white dark:ring-white/10" aria-hidden="true">
+            {icono}
+          </span>
+        )}
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-marino dark:text-white">{titulo}</h1>
+            {ayuda && <AyudaTooltip texto={ayuda} />}
+          </div>
+          {subtitulo && <p className="mt-0.5 max-w-2xl text-[13.5px] text-slate-500 dark:text-slate-400">{subtitulo}</p>}
         </div>
-        {subtitulo && <p className="mt-1 max-w-2xl text-[14px] text-slate-500 dark:text-slate-400">{subtitulo}</p>}
       </div>
-      <div className="flex flex-wrap gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }

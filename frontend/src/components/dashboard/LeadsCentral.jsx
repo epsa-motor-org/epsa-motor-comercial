@@ -9,7 +9,8 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { mensajeError } from "../../lib/errores";
 import { asignarLeadApi, leadsCentralApi, responsablesApi, sinRespuesta, useConsultaCentral } from "../../servicios/central";
-import { Aviso, Campo, FilterBar, FilterSelect, Modal, SearchInput, Stat, Tabla, Vacio, btnMini, useToast } from "../ui";
+import { Aviso, Campo, FilterBar, FilterSelect, Modal, SearchInput, Tabla, Vacio, useToast } from "../ui";
+import { IconPhone, IconPin, IconWhatsapp } from "../Icons";
 import { Pill } from "./Sprint2";
 import { ETIQUETA_ESTADO, ModalContacto } from "./SeguimientoCentral";
 import { compromisoDe, textoDia } from "../../lib/proximo";
@@ -21,21 +22,41 @@ import RepartoAusencia from "./RepartoAusencia";
 import { pendientesRepartoApi } from "../../servicios/reparto";
 import { ayudaMotivo, textoMotivo } from "../../lib/reparto";
 import { ORIGENES_CANONICOS, etiquetaCanalOrigen, origenHomologadoLead } from "../../lib/origenLeads";
+import {
+  AvatarIniciales,
+  BadgeOrigen,
+  ChipColor,
+  IcoActividad,
+  IcoAvance,
+  IcoCalendario,
+  IcoCalendarioHoy,
+  IcoConsultaWeb,
+  IcoEditar,
+  IcoSinResponsable,
+  IcoTransferir,
+  IcoUsuarioMas,
+  IcoUsuarios,
+  KpiTarjeta,
+  MiniaturaMoto,
+  useCatalogoModelosIndex,
+} from "./LeadsVisuales";
 
 const ESTADOS = ["Nuevo", "Contactado", "En seguimiento", "Cerrado", "Convertido"];
 const TONO = { Nuevo: "celeste", Contactado: "marino", "En seguimiento": "ambar", Cerrado: "gris", Convertido: "verde" };
 const ABIERTOS = ["Nuevo", "Contactado", "En seguimiento"];
 const LIMITE = 50;
 const limpio = (t) => String(t || "").trim().replace(/\s+/g, " ");
+const GRID_LEADS = "xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1.45fr)_minmax(0,0.9fr)_minmax(0,0.85fr)_minmax(0,1.35fr)_auto]";
 
 export default function LeadsCentral({ token = 0, recientes = [], modoReparto = null }) {
   const { puede } = useAuth();
   const gestiona = puede("leads.asignar");
   // HU-035: el estado del reparto lo consulta la página (también lo usa el formulario de registro)
   const gestionaReparto = Boolean(modoReparto) && puede("leads.ausencia");
+  const modelosIndex = useCatalogoModelosIndex();
   const [searchParams, setSearchParams] = useSearchParams();
   const origenInicial = searchParams.get("origen") || "";
-  const [f, setF] = useState({ estado: "", responsable: "", origen: origenInicial, sin: false });
+  const [f, setF] = useState({ estado: "", responsable: "", origen: origenInicial, sin: false, soloAbiertos: false, soloHoy: false });
   useEffect(() => {
     const qOrigen = searchParams.get("origen") || "";
     setF((prev) => (prev.origen === qOrigen ? prev : { ...prev, origen: qOrigen }));
@@ -71,18 +92,25 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
     todos.forEach((l) => set.add(origenHomologadoLead(l)));
     return Array.from(set);
   }, [todos]);
+  const hoy = new Date().toLocaleDateString("en-CA");
   const filtrados = useMemo(() => todos.filter((l) => {
     if (f.estado && l.estlea !== f.estado) return false;
+    if (f.soloAbiertos && !ABIERTOS.includes(l.estlea)) return false;
+    if (f.soloHoy && !(l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy)) return false;
     if (f.origen && origenHomologadoLead(l) !== f.origen) return false;
     if (f.sin && l.responsable) return false;
     if (f.responsable && l.responsable?.codusu !== f.responsable) return false;
-    if (buscar && !`${l.nomlea} ${l.tellea}`.toLowerCase().includes(buscar)) return false;
+    if (buscar && !`${l.nomlea} ${l.tellea} ${l.modelo?.nommod || ""}`.toLowerCase().includes(buscar)) return false;
     return true;
-  }), [todos, f, buscar]);
+  }), [todos, f, buscar, hoy]);
   const leads = filtrados.slice(offset, offset + LIMITE);
   const abiertosDe = (codusu) => todos.filter((l) => l.responsable?.codusu === codusu && ABIERTOS.includes(l.estlea)).length;
-  const hoy = new Date().toLocaleDateString("en-CA");
-  const hayFiltro = Boolean(f.estado || f.origen || f.responsable || f.sin || buscar);
+  const hayFiltro = Boolean(f.estado || f.origen || f.responsable || f.sin || f.soloAbiertos || f.soloHoy || buscar);
+  const totalSinResp = useMemo(() => todos.filter((l) => !l.responsable).length, [todos]);
+  const totalAbiertos = useMemo(() => todos.filter((l) => ABIERTOS.includes(l.estlea)).length, [todos]);
+  const totalNuevos = useMemo(() => todos.filter((l) => l.estlea === "Nuevo").length, [todos]);
+  const totalHoy = useMemo(() => todos.filter((l) => l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy).length, [todos, hoy]);
+
   const cambiarOrigen = (valor) => {
     setF((prev) => ({ ...prev, origen: valor }));
     const next = new URLSearchParams(searchParams);
@@ -90,7 +118,7 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
     setSearchParams(next, { replace: true });
   };
   const limpiarFiltros = () => {
-    setF({ estado: "", responsable: "", origen: "", sin: false });
+    setF({ estado: "", responsable: "", origen: "", sin: false, soloAbiertos: false, soloHoy: false });
     setTexto("");
     if (searchParams.has("origen")) {
       const next = new URLSearchParams(searchParams);
@@ -106,17 +134,63 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
       {sinLista ? <RecienRegistrados recientes={recientes} endpoint={consulta.error.detalle.endpoint} /> : <AvisoConexion consulta={consulta} que="los interesados" />}
       {!sinLista && <>
       {gestionaReparto && <RepartoAusencia modo={modoReparto} pendientes={pendientes} leads={todos} responsables={responsables} onAsignar={asignarPendiente} onCambio={refrescarTodo} />}
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat etiqueta={gestiona ? "Interesados" : "Mis interesados"} valor={datos ? filtrados.length : "—"} nota={hayFiltro ? "Con estos filtros" : "Registrados en total"} />
-        {gestiona ? <Stat etiqueta="Sin responsable" valor={datos ? todos.filter((l) => !l.responsable).length : "—"} tono={todos.some((l) => !l.responsable) ? "ambar" : "marino"} nota="Pendientes" />
-          : <Stat etiqueta="Abiertos" valor={todos.filter((l) => ABIERTOS.includes(l.estlea)).length} />}
-        <Stat etiqueta="Abiertos" valor={datos ? todos.filter((l) => ABIERTOS.includes(l.estlea)).length : "—"} nota="En proceso" />
-        <Stat etiqueta="Registrados hoy" valor={todos.filter((l) => l.fecreglea && new Date(l.fecreglea).toLocaleDateString("en-CA") === hoy).length} />
+
+      {/* Indicadores interactivos con íconos (clic para filtrar en 1 toque) */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiTarjeta
+          etiqueta={gestiona ? "Interesados" : "Mis interesados"}
+          valor={datos ? filtrados.length : "—"}
+          nota={hayFiltro ? `de ${todos.length}` : "total"}
+          icono={IcoUsuarios}
+          tono="marino"
+          activo={!hayFiltro && Boolean(datos)}
+          onClick={hayFiltro ? limpiarFiltros : undefined}
+        />
+        {gestiona ? (
+          <KpiTarjeta
+            etiqueta="Sin responsable"
+            valor={datos ? totalSinResp : "—"}
+            nota={totalSinResp > 0 ? "por asignar" : "al día"}
+            icono={IcoSinResponsable}
+            tono={totalSinResp > 0 ? "ambar" : "marino"}
+            activo={f.sin}
+            onClick={() => setF((prev) => ({ ...prev, sin: !prev.sin, responsable: "" }))}
+          />
+        ) : (
+          <KpiTarjeta
+            etiqueta="Nuevos"
+            valor={datos ? totalNuevos : "—"}
+            nota="sin contactar"
+            icono={IcoUsuarioMas}
+            tono={totalNuevos > 0 ? "celeste" : "marino"}
+            activo={f.estado === "Nuevo"}
+            onClick={() => setF((prev) => ({ ...prev, estado: prev.estado === "Nuevo" ? "" : "Nuevo", soloAbiertos: false }))}
+          />
+        )}
+        <KpiTarjeta
+          etiqueta="Abiertos"
+          valor={datos ? totalAbiertos : "—"}
+          nota="en proceso"
+          icono={IcoActividad}
+          tono="celeste"
+          activo={f.soloAbiertos}
+          onClick={() => setF((prev) => ({ ...prev, soloAbiertos: !prev.soloAbiertos, estado: "" }))}
+        />
+        <KpiTarjeta
+          etiqueta="Hoy"
+          valor={datos ? totalHoy : "—"}
+          nota="registrados"
+          icono={IcoCalendarioHoy}
+          tono={totalHoy > 0 ? "verde" : "marino"}
+          activo={f.soloHoy}
+          onClick={() => setF((prev) => ({ ...prev, soloHoy: !prev.soloHoy }))}
+        />
       </div>
 
+      {/* Barra única compacta de filtros */}
       <FilterBar hayFiltro={hayFiltro} onLimpiar={limpiarFiltros}>
-        <SearchInput id="lc-buscar" value={texto} maxLength={100} onChange={setTexto} placeholder="Buscar nombre o celular…" className="min-w-[200px] flex-1" />
-        <FilterSelect id="lc-estado" ariaLabel="Etapa" value={f.estado} onChange={(v) => setF({ ...f, estado: v })}>
+        <SearchInput id="lc-buscar" value={texto} maxLength={100} onChange={setTexto} placeholder="Buscar cliente, celular o modelo…" className="min-w-[200px] flex-1" />
+        <FilterSelect id="lc-estado" ariaLabel="Etapa" value={f.estado} onChange={(v) => setF({ ...f, estado: v, soloAbiertos: false })}>
           <option value="">Todas las etapas</option>
           {ESTADOS.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO[e] || e}</option>)}
         </FilterSelect>
@@ -134,40 +208,249 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
         <BarraActualizacion consulta={consulta} />
       </FilterBar>
 
-      {datos && filtrados.length === 0 ? <Vacio titulo={hayFiltro ? "No hay interesados con esos filtros" : gestiona ? "Todavía no hay interesados registrados" : "No tienes interesados asignados"} texto={hayFiltro ? "Limpia los filtros o busca con otro dato." : "Regístralos con «Registrar interesado»."} /> : datos && (
+      {datos && filtrados.length === 0 ? (
+        <Vacio
+          titulo={hayFiltro ? "No hay interesados con esos filtros" : gestiona ? "Todavía no hay interesados registrados" : "No tienes interesados asignados"}
+          texto={hayFiltro ? "Limpia los filtros o busca con otro dato." : "Regístralos con «Registrar interesado»."}
+        />
+      ) : datos && (
         <>
-          <Tabla columnas={["Registrado", "Interesado", "Moto de interés", "Llegó por", "Responsable", "Etapa", "Última actualización", "Acciones"]}>
-            {leads.map((l) => {
-              const compromiso = compromisoDe(l);
-              return (
-                <tr key={l.codlea} className="align-top" data-lead={l.codlea}>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-500">{fechaCompleta(l.fecreglea)}<span className="block text-[12px] text-slate-400">N° {l.codlea}</span></td>
-                  <td className="px-4 py-3"><p className="font-semibold text-marino dark:text-white">{l.nomlea}</p><p className="text-[12.5px] text-slate-400">{l.tellea || "Sin celular"}{l.sede ? ` · ${l.sede.nomsed}` : ""}</p>{l.orilea === "Web" && l.obslea && <button type="button" className="mt-1 text-left text-[12.5px] font-semibold text-marino dark:text-white" data-consulta-web onClick={() => setDetalleWeb(l)}>Ver consulta web</button>}</td>
-                <td className="px-4 py-3">{l.modelo?.nommod || <span className="text-slate-400">Sin modelo</span>}{(l.colorPreferencia?.nombre || l.collea) && <span className="block text-[12px] text-slate-400" data-color-lead={l.colorPreferencia?.estado || ""}>{capital(H.textoColor(l.colorPreferencia, l.collea))}{H.esHistorico(l.colorPreferencia) && " (anterior)"}</span>}
-                  {l.codmod && <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={() => setColorDe(String(l.codlea))} data-cambiar-color>Cambiar color</button>}</td>
-                  <td className="px-4 py-3">{(() => { const { origen, secundario } = etiquetaCanalOrigen(l); return (<><span className="font-medium text-marino dark:text-white">{origen}</span>{secundario && <span className="block text-[12px] text-slate-400">{secundario}</span>}{l.whatsapp && <span className="block text-[12px] text-slate-400">Recibido en {l.whatsapp.numcwa}</span>}</>); })()}</td>
-                  <td className="px-4 py-3" data-responsable={l.responsable?.codusu || ""}>{l.responsable ? <><span className="font-semibold text-marino dark:text-white">{l.responsable.nombre}</span>{!l.responsable.activo && <span className="block text-[12px] font-semibold text-acento">Sin acceso activo</span>}{l.asignado_desde && <span className="block text-[12px] text-slate-400">Desde {fechaCompleta(l.asignado_desde)}</span>}</> : <><Pill tono="ambar">Sin responsable</Pill>{motivoPorLead.has(l.codlea) && <span className="mt-1 block text-[12px] font-medium text-amber-700 dark:text-amber-300" title={ayudaMotivo(motivoPorLead.get(l.codlea))} data-motivo-reparto>{textoMotivo(motivoPorLead.get(l.codlea))}</span>}</>}</td>
-                  <td className="px-4 py-3"><Pill tono={TONO[l.estlea] || "gris"}>{ETIQUETA_ESTADO[l.estlea] || l.estlea}</Pill>
-                    <button type="button" className="mt-0.5 block text-[12px] font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white/80" onClick={() => setEtapaDe(String(l.codlea))} data-cambiar-etapa>Cambiar etapa</button>
-                    {compromiso && <span className={`mt-1 block whitespace-nowrap text-[12px] ${compromiso.vencido ? "font-semibold text-red-700 dark:text-red-300" : "text-slate-500"}`} data-proximo-lead={l.codlea}>Próximo: {compromiso.hoy ? "hoy" : textoDia(compromiso.fecha)}</span>}
-                  </td>
-                  <td className="min-w-[13rem] max-w-[16rem] px-4 py-3"><UltimaActualizacion act={porLead.get(String(l.codlea))} respaldo={{ fecha: l.fecreglea, detalle: "Registrado", usuario: "" }} onAbrir={() => setHistorial(l)} /></td>
-                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">
-                    {gestiona && <button className={btnMini} onClick={() => setAsignar(l)}>{l.responsable ? "Transferir" : "Asignar"}</button>}
-                    <button className={btnMini} onClick={() => setAvance(l)} data-registrar-avance>Registrar avance</button>
-                    {l.tellea && <a className={btnMini} target="_blank" rel="noopener noreferrer" href={`https://wa.me/51${String(l.tellea).replace(/\D/g, "").slice(-9)}`}>WhatsApp</a>}
-                  </div></td>
-                </tr>
-              );
-            })}
-          </Tabla>
+          <div className="overflow-hidden rounded-xl2 border border-slate-200/80 bg-white shadow-card dark:border-white/10 dark:bg-[#121a2b]">
+            {/* Cabecera limpia de 6 columnas (escritorio) */}
+            <div className={`hidden items-center gap-4 border-b border-slate-200/70 bg-slate-50/80 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-white/10 dark:bg-white/[0.03] xl:grid ${GRID_LEADS}`}>
+              <span>Interesado</span>
+              <span>Vehículo y origen</span>
+              <span>Responsable</span>
+              <span>Etapa</span>
+              <span>Última actividad</span>
+              <span className="text-right">Acciones</span>
+            </div>
+
+            <ul className="divide-y divide-slate-100 dark:divide-white/[0.07]">
+              {leads.map((l) => {
+                const compromiso = compromisoDe(l);
+                const { origen, secundario } = etiquetaCanalOrigen(l);
+                const modeloCatalogo = modelosIndex.buscar(l.codmod || l.modelo?.codmod, l.modelo?.nommod);
+                const textoColor = (l.colorPreferencia?.nombre || l.collea) ? capital(H.textoColor(l.colorPreferencia, l.collea)) : "";
+                const tel9 = String(l.tellea || "").replace(/\D/g, "").slice(-9);
+                const sinResp = !l.responsable;
+                return (
+                  <li
+                    key={l.codlea}
+                    data-lead={l.codlea}
+                    className={`grid grid-cols-1 gap-3.5 px-4 py-3.5 transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.025] xl:items-center xl:gap-4 ${GRID_LEADS}`}
+                  >
+                    {/* 1. Interesado */}
+                    <div className="flex min-w-0 items-start gap-3">
+                      <AvatarIniciales nombre={l.nomlea} className="mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="min-w-0 truncate text-[14px] font-bold text-marino dark:text-white" title={l.nomlea}>{l.nomlea}</p>
+                          <span className="cifra shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                            N° {l.codlea}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+                          <span className="cifra inline-flex items-center gap-1">
+                            <IconPhone className="h-3 w-3 opacity-70" />
+                            {l.tellea || "Sin celular"}
+                          </span>
+                          {l.sede && (
+                            <span className="inline-flex items-center gap-1">
+                              <IconPin className="h-3 w-3 opacity-70" />
+                              {l.sede.nomsed}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="cifra text-[11px] text-slate-400">{fechaCompleta(l.fecreglea)}</span>
+                          {l.orilea === "Web" && l.obslea && (
+                            <button
+                              type="button"
+                              data-consulta-web
+                              onClick={() => setDetalleWeb(l)}
+                              className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200/80 transition hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-500/25"
+                            >
+                              <IcoConsultaWeb className="h-3 w-3" />
+                              <span>Consulta web</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Vehículo (foto real Torito + color) y origen */}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <MiniaturaMoto
+                        modelo={modeloCatalogo}
+                        nommod={l.modelo?.nommod}
+                        color={textoColor}
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="truncate text-[13.5px] font-semibold text-marino dark:text-white">
+                          {l.modelo?.nommod || <span className="font-normal text-slate-400">Sin modelo</span>}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {(textoColor || l.codmod) && (
+                            <ChipColor
+                              texto={textoColor}
+                              estado={l.colorPreferencia?.estado || ""}
+                              historico={H.esHistorico(l.colorPreferencia)}
+                              puedeEditar={Boolean(l.codmod)}
+                              onEditar={() => setColorDe(String(l.codlea))}
+                            />
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <BadgeOrigen origen={origen} secundario={secundario} receptor={l.whatsapp?.numcwa} />
+                          {l.whatsapp?.numcwa && (
+                            <span className="cifra text-[11px] text-slate-400" title={`WhatsApp corporativo ${l.whatsapp.numcwa}`}>
+                              · {l.whatsapp.numcwa}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Responsable */}
+                    <div className="min-w-0" data-responsable={l.responsable?.codusu || ""}>
+                      {l.responsable ? (
+                        <div className="flex items-center gap-2">
+                          <AvatarIniciales nombre={l.responsable.nombre} tamano="sm" neutro />
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-semibold text-marino dark:text-white">{l.responsable.nombre}</p>
+                            {!l.responsable.activo && (
+                              <span className="block text-[11px] font-semibold text-acento">Sin acceso activo</span>
+                            )}
+                            {l.asignado_desde && (
+                              <span className="cifra block truncate text-[11px] text-slate-400">{fechaCompleta(l.asignado_desde)}</span>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <Pill tono="ambar">
+                            <IcoSinResponsable className="h-3 w-3" />
+                            Sin responsable
+                          </Pill>
+                          {motivoPorLead.has(l.codlea) && (
+                            <span
+                              className="block text-[11.5px] font-medium text-amber-700 dark:text-amber-300"
+                              title={ayudaMotivo(motivoPorLead.get(l.codlea))}
+                              data-motivo-reparto
+                            >
+                              {textoMotivo(motivoPorLead.get(l.codlea))}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 4. Etapa interactiva + próximo contacto */}
+                    <div className="flex flex-wrap items-center gap-2 xl:flex-col xl:items-start xl:gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEtapaDe(String(l.codlea))}
+                        data-cambiar-etapa
+                        title="Cambiar etapa del interesado"
+                        className="group/etapa inline-flex items-center gap-1 rounded-full transition hover:ring-2 hover:ring-marino/20 dark:hover:ring-white/25"
+                      >
+                        <Pill tono={TONO[l.estlea] || "gris"}>
+                          <span>{ETIQUETA_ESTADO[l.estlea] || l.estlea}</span>
+                          <IcoEditar className="h-3 w-3 opacity-55 transition group-hover/etapa:opacity-100" />
+                        </Pill>
+                      </button>
+                      {compromiso && (
+                        <span
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11.5px] font-semibold ${
+                            compromiso.vencido
+                              ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
+                              : compromiso.hoy
+                                ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                                : "text-slate-500 dark:text-slate-400"
+                          }`}
+                          data-proximo-lead={l.codlea}
+                        >
+                          <IcoCalendario className="h-3 w-3 shrink-0" />
+                          <span>{compromiso.hoy ? "Hoy" : textoDia(compromiso.fecha)}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 5. Última actividad (abre historial completo) */}
+                    <div className="min-w-0">
+                      <UltimaActualizacion
+                        act={porLead.get(String(l.codlea))}
+                        respaldo={{ fecha: l.fecreglea, detalle: "Registrado", usuario: "" }}
+                        onAbrir={() => setHistorial(l)}
+                      />
+                    </div>
+
+                    {/* 6. Acciones con jerarquía visual e íconos */}
+                    <div className="flex flex-wrap items-center gap-1.5 xl:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setAvance(l)}
+                        data-registrar-avance
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-marino-700 px-2.5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-marino dark:bg-white dark:text-marino dark:hover:bg-slate-100"
+                        title="Registrar un avance o contacto"
+                      >
+                        <IcoAvance className="h-3.5 w-3.5" />
+                        <span>Avance</span>
+                      </button>
+
+                      {gestiona && (
+                        <button
+                          type="button"
+                          onClick={() => setAsignar(l)}
+                          title={sinResp ? "Asignar vendedor responsable" : "Transferir a otro responsable"}
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition ${
+                            sinResp
+                              ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200"
+                              : "border-slate-200/90 bg-white text-slate-700 hover:border-marino/35 hover:bg-marino-50/70 hover:text-marino dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/10"
+                          }`}
+                        >
+                          {sinResp ? <IcoUsuarioMas className="h-3.5 w-3.5" /> : <IcoTransferir className="h-3.5 w-3.5" />}
+                          <span>{sinResp ? "Asignar" : "Transferir"}</span>
+                        </button>
+                      )}
+
+                      {tel9.length === 9 && (
+                        <a
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          href={`https://wa.me/51${tel9}`}
+                          aria-label={`Abrir WhatsApp de ${l.nomlea}`}
+                          title="Abrir WhatsApp"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                        >
+                          <IconWhatsapp className="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
           <Paginador total={filtrados.length} limite={LIMITE} offset={offset} onCambio={setOffset} />
         </>
       )}
 
       </>}
       <Modal abierto={!!detalleWeb} onClose={() => setDetalleWeb(null)} titulo="Consulta recibida desde la web">
-        {detalleWeb && <div data-detalle-consulta-web className="space-y-3 text-[14px]"><p className="font-semibold">{detalleWeb.nomlea}</p><p className="text-slate-500">{detalleWeb.tellea} · {detalleWeb.sede?.nomsed || "Sin sede"}</p><p className="whitespace-pre-wrap break-words">{detalleWeb.obslea}</p></div>}
+        {detalleWeb && (
+          <div data-detalle-consulta-web className="space-y-3 text-[14px]">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+              <AvatarIniciales nombre={detalleWeb.nomlea} />
+              <div>
+                <p className="font-semibold text-marino dark:text-white">{detalleWeb.nomlea}</p>
+                <p className="text-[12.5px] text-slate-500">{detalleWeb.tellea} · {detalleWeb.sede?.nomsed || "Sin sede"}</p>
+              </div>
+            </div>
+            <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-700 dark:text-slate-200">{detalleWeb.obslea}</p>
+          </div>
+        )}
       </Modal>
       <ModalAsignar lead={asignar} responsables={responsables} abiertosDe={abiertosDe} onClose={() => setAsignar(null)} onHecho={refrescarTodo} />
       <ModalHistorialLead lead={historial} onClose={() => setHistorial(null)} />

@@ -15,6 +15,7 @@ import * as H from "../../lib/hu017";
 import { mensajeError } from "../../lib/errores";
 import { EstadoConexion } from "../../components/dashboard/Sprint2";
 import LeadsCentral from "../../components/dashboard/LeadsCentral";
+import { IcoUsuarioMas, IcoUsuarios } from "../../components/dashboard/LeadsVisuales";
 import { useConsultaCentral } from "../../servicios/central";
 import { formularioPedidoApi } from "../../servicios/pedidoCentral";
 import { modoRepartoApi } from "../../servicios/reparto";
@@ -278,7 +279,12 @@ export default function Leads() {
 
   return (
     <div>
-      <PageHeader titulo="Leads" ayuda={MODO_REAL ? "Gerencia y administración asignan o transfieren leads; cada vendedor visualiza los suyos. Un mismo celular no se duplica." : "Interesados recibidos desde web, WhatsApp, redes y sedes sin duplicar celular."}>
+      <PageHeader
+        titulo="Leads"
+        subtitulo="Cartera de interesados, vehículo consultado y asignación por sede."
+        icono={<IcoUsuarios className="h-5 w-5" />}
+        ayuda={MODO_REAL ? "Gerencia y administración asignan o transfieren leads; cada vendedor visualiza los suyos. Un mismo celular no se duplica." : "Interesados recibidos desde web, WhatsApp, redes y sedes sin duplicar celular."}
+      >
         {MODO_REAL && <EstadoConexion hu="HU-015" />}
         {!MODO_REAL && puede("leads.ausencia") && (
           <button type="button" onClick={alternarAusencia} aria-pressed={ausencia} className={`btn !py-2.5 border ${ausencia ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" : "border-slate-300 text-slate-600 dark:border-white/15 dark:text-white/80"}`}>
@@ -286,7 +292,10 @@ export default function Leads() {
             Modo ausencia
           </button>
         )}
-        <button className="btn btn-primary !py-2.5" onClick={() => abrir(null)}>+ Registrar interesado</button>
+        <button className="btn btn-primary !py-2.5 text-[13.5px]" onClick={() => abrir(null)}>
+          <IcoUsuarioMas className="h-4 w-4" />
+          <span>Registrar interesado</span>
+        </button>
       </PageHeader>
       {MODO_REAL && <LeadsCentral token={token} modoReparto={gestionaReparto ? modoReparto : null} recientes={leads.filter((l) => l.codlea).sort((a, b) => Number(b.codlea) - Number(a.codlea)).slice(0, 50)} />}
       {!MODO_REAL && <>
