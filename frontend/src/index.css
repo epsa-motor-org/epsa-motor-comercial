@@ -48,6 +48,18 @@
 /* Utilidades */
 .cifra { font-variant-numeric: tabular-nums; }
 
+@media print {
+  body:has(.hoja-epsa) :is(#root, #root *):has(.hoja-epsa) {
+    display: block !important; margin: 0 !important; padding: 0 !important;
+    max-width: none !important; height: auto !important; overflow: visible !important;
+    transform: none !important; animation: none !important;
+  }
+  body:has(.hoja-epsa) *:not(:has(.hoja-epsa), .hoja-epsa, .hoja-epsa *) { display: none !important; }
+  body:has(.hoja-epsa), .hoja-epsa { background: white !important; color: black !important; }
+  .hoja-epsa { padding: 0; border: 0; font-size: 10pt; line-height: 1.4; }
+  .hoja-epsa h3, .hoja-epsa h4 { break-after: avoid; }
+}
+
 /* Animación de entrada */
 .fade-in { animation: fadeIn .35s ease backwards; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

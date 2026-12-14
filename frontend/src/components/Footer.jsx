@@ -73,6 +73,16 @@ export default function Footer() {
         </div>
       </div>
 
+      <nav aria-label="Información legal y atención al consumidor" className="wrap flex flex-wrap items-center gap-x-7 gap-y-4 pb-7 text-sm text-white">
+        <Link to="/libro-de-reclamaciones" className="inline-flex items-center gap-3 rounded-lg border border-white/40 px-4 py-2.5 font-semibold hover:bg-white/10">
+          <svg width="32" height="28" viewBox="0 0 32 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+            <path d="M16 7Q10 3 2 5v17q8-2 14 2 6-4 14-2V5Q22 3 16 7v17M6 10l6 1m-6 3 6 1m8-4 6-1m-6 5 6-1"/>
+          </svg>
+          <span>Libro de Reclamaciones<span className="block max-w-60 text-xs font-normal text-white/80">Puedes registrar aquí tu reclamo o queja.</span></span>
+        </Link>
+        <Link className="underline-offset-4 hover:underline" to="/terminos-y-condiciones">Términos y condiciones</Link>
+        <Link className="underline-offset-4 hover:underline" to="/politica-de-privacidad">Política de privacidad</Link>
+      </nav>
       {/* Derechos y botón para regresar al inicio */}
       <div className="border-t border-white/10">
         <div className="wrap flex flex-wrap items-center justify-between gap-4 py-5 pb-20 sm:pb-5 sm:pr-52 2xl:pr-0">

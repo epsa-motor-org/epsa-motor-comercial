@@ -5,7 +5,7 @@ export const VERSION_CONSENTIMIENTO = "2026-10";
 export const TEXTO_CONSENTIMIENTO = "Acepto que EPSA Motor use mi nombre y celular solo para responder esta consulta y contactarme por teléfono o WhatsApp, según la Ley 29733 de Protección de Datos Personales.";
 export const POLITICA_DATOS = [
   "Usamos tus datos solo para responder tu consulta y darte información de la moto que te interesa.",
-  "No los vendemos ni los compartimos con otras empresas.",
+  "No vendemos tus datos. Consulta la política de privacidad para conocer a nuestros proveedores tecnológicos.",
   "Puedes pedir que los borremos o los corrijamos escribiendo a inversionesepsamotor@gmail.com.",
 ];
 export const codigoConsulta = (id) => `W-${String(id).padStart(5, "0")}`;

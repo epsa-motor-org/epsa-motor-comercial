@@ -1,4 +1,5 @@
 import express from 'express';
+import { rutasLibro } from './routes/libro.routes';
 import cors from 'cors';
 
 import type { ErrorRequestHandler } from 'express';
@@ -31,6 +32,7 @@ export function crearApp(fabrica?: FabricaCliente, fabricaPublica?: FabricaClien
 
   app.use(cors());
   app.use(express.json({ limit: '32kb' }));
+  app.use('/api/reclamaciones', rutasLibro(fabrica));
   app.use('/api/modelos', crearRutasModelo(fabricaPublica, fabrica));
   app.use('/api/sedes', crearRutasSede(fabricaPublica));
   app.use('/api/techos', crearRutasTechoPublico(fabricaPublica));

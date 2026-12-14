@@ -217,6 +217,7 @@ export function CotizarProvider({ children }) {
                 <input id="cot-acepta" type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#0e2c52]" checked={f.acepta} onChange={(e) => set("acepta", e.target.checked)} />
                 <span>{TEXTO_CONSENTIMIENTO} <button type="button" className="font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white" aria-expanded={verPolitica} onClick={() => setVerPolitica(!verPolitica)}>{verPolitica ? "Ocultar" : "Cómo usamos tus datos"}</button></span>
               </label>
+              <a href="/politica-de-privacidad" target="_blank" rel="noopener" className="mt-2 inline-block text-[13px] font-semibold underline underline-offset-2">Leer la política de privacidad</a>
               {verPolitica && <ul className="mt-2 list-disc space-y-1 rounded-lg bg-slate-50 py-3 pl-9 pr-4 text-[12.5px] text-slate-600 dark:bg-white/5 dark:text-slate-300">{POLITICA_DATOS.map((t) => <li key={t}>{t}</li>)}</ul>}
               {err.acepta && <p className="mt-1 text-[12px] font-medium text-acento">{err.acepta}</p>}
             </div>

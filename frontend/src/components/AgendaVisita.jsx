@@ -259,7 +259,8 @@ export default function AgendaVisita({ sedeInicial = "" }) {
                 </span>
               </label>
               {err.acepta && <p className="mt-1 text-[12px] text-acento">{err.acepta}</p>}
-              {verPolitica && <p className="mt-2 rounded-xl bg-slate-50 p-3 text-[12px] text-slate-500 dark:bg-white/5 dark:text-slate-300">{POLITICA_DATOS}</p>}
+              <a href="/politica-de-privacidad" target="_blank" rel="noopener" className="mt-2 inline-block text-[13px] font-semibold underline underline-offset-2">Leer la política de privacidad</a>
+              {verPolitica && <p className="mt-2 rounded-xl bg-slate-50 p-3 text-[12px] text-slate-500 dark:bg-white/5 dark:text-slate-300">{POLITICA_DATOS.join(" ")}</p>}
             </div>
 
             {err.general && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-700 dark:bg-red-500/15 dark:text-red-200">{err.general}</p>}
