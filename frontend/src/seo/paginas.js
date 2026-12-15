@@ -6,6 +6,8 @@ const IMAGEN = `${SITIO}/images/epsa-portada-social.jpg`;
 const CONTEXTO = "https://schema.org";
 
 export const PAGINAS_PUBLICAS = {
+  "/terminos-y-condiciones": ["Términos y condiciones | EPSA Motor", "Consulta las condiciones de uso del sitio, las cotizaciones, los pagos, la entrega y la atención de EPSA Motor.", "Términos y condiciones"],
+  "/politica-de-privacidad": ["Política de privacidad | EPSA Motor", "Conoce cómo EPSA Motor trata los datos personales de clientes e interesados y cómo ejercer tus derechos.", "Política de privacidad"],
   "/": [
     "Mototaxis Bajaj Torito en Lima Norte y Callao | EPSA Motor",
     "Compara mototaxis Bajaj Torito 4V, 2T y Crom Plus en EPSA Motor. Cotiza y visita nuestras sedes en Comas, Puente Piedra o Ventanilla.",

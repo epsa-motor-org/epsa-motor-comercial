@@ -11,13 +11,13 @@ import { useTechos } from "../servicios/techos";
 import { registrarInteresadoWebApi } from "../lib/api";
 import { mensajeError } from "../lib/errores";
 import { limpiarTexto, formatoTelefono } from "../lib/validar";
-import { POLITICA_DATOS, VERSION_CONSENTIMIENTO, TEXTO_CONSENTIMIENTO, registrarConsultaWeb } from "../servicios/consultas";
+import { VERSION_CONSENTIMIENTO, registrarConsultaWeb } from "../servicios/consultas";
 import { MAX_MENSAJE, erroresConsultaWeb, intentoConsulta, normalizarCelular, normalizarTexto } from "../servicios/consultaWeb";
 
 const Ctx = createContext(() => {});
 export const useCotizar = () => useContext(Ctx);
 
-const VACIO = { tipo: "cotizar", nombre: "", telefono: "", modelo: "", color: "", sede: "", techo: "", pago: "Financiamiento", mensaje: "", acepta: false, trampa: "" };
+const VACIO = { tipo: "cotizar", nombre: "", telefono: "", modelo: "", color: "", sede: "", techo: "ninguno", pago: "Financiamiento", mensaje: "", acepta: false, trampa: "" };
 // Colores para elegir: los del modelo en la base; si el modelo todavía no tiene, todos los de la marca
 const coloresDe = (m) => (m?.colores?.length ? m.colores : m ? COLORES : []);
 const colorInicial = (m, pedido) => (m?.colores?.length ? (m.colores.includes(pedido) ? pedido : m.colores[0]) : COLORES.includes(pedido) ? pedido : "");
@@ -38,7 +38,6 @@ const IcoEfectivo = (p) => <Trazo {...p}><rect x="3" y="6" width="18" height="12
 const IcoChevron = (p) => <Trazo {...p}><path d="m6 9 6 6 6-6" /></Trazo>;
 const IcoEnviar = (p) => <Trazo {...p}><path d="M21 3 10 14" /><path d="m21 3-7 18-4-7-7-4 18-7Z" /></Trazo>;
 const IcoNota = (p) => <Trazo {...p}><path d="M12 5v14M5 12h14" /></Trazo>;
-const IcoInfo = (p) => <Trazo {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M12 11.5v4.5" /></Trazo>;
 
 // Ventana de cotización o consulta (se abre desde cualquier página)
 export function CotizarProvider({ children }) {
@@ -50,7 +49,6 @@ export function CotizarProvider({ children }) {
   const [err, setErr] = useState({});
   const [hecho, setHecho] = useState(null);
   const [pausaClic, setPausaClic] = useState(false);
-  const [verPolitica, setVerPolitica] = useState(false);
   const [verTechos, setVerTechos] = useState(false);
   const [verComentario, setVerComentario] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -62,9 +60,10 @@ export function CotizarProvider({ children }) {
     const consulta = pre.tipo === "consulta";
     const m = publicos.find((x) => x.id === pre.modeloId) || (consulta ? null : publicos[0]);
     const color = colorInicial(m, pre.color);
-    const techoPre = TECHOS.some((t) => t.id === pre.techo) ? pre.techo : "";
+    const techoDefault = TECHOS[0]?.id || "ninguno";
+    const techoPre = TECHOS.some((t) => t.id === pre.techo) ? pre.techo : techoDefault;
     setF({ ...VACIO, tipo: consulta ? "consulta" : "cotizar", modelo: m?.id || "", color, techo: techoPre, sede: pre.sede && sedes.some((s) => s.nombre === pre.sede) ? pre.sede : sedes[0]?.nombre || "" });
-    setErr({}); setHecho(null); setVerPolitica(false); setVerTechos(Boolean(techoPre)); setVerComentario(false); enviando.current = false; intento.current = null; setAbierto(true);
+    setErr({}); setHecho(null); setVerTechos(Boolean(pre.techo && TECHOS.some((t) => t.id === pre.techo))); setVerComentario(false); enviando.current = false; intento.current = null; setAbierto(true);
   }, [publicos, sedes, TECHOS]);
 
   const consulta = f.tipo === "consulta";
@@ -105,7 +104,7 @@ export function CotizarProvider({ children }) {
     const techoTxt = techo?.precio ? techo.nombre : "";
     let r = { codigo: "", repetido: false, guardado: false };
     if (MODO_REAL) {
-      const contexto = consulta ? "" : [!techo ? "Techo por definir" : techoTxt ? `Techo ${techoTxt} (+${formatoSoles(techo.precio)})` : "Sin techo", f.pago, conPrecio ? `Total referencial ${formatoSoles(total)}` : "Precio por confirmar"].join(" · ");
+      const contexto = consulta ? "" : [techoTxt ? `Techo ${techoTxt} (+${formatoSoles(techo.precio)})` : "Sin techo", f.pago, conPrecio ? `Total referencial ${formatoSoles(total)}` : "Precio por confirmar"].join(" · ");
       const cuerpo = { nombre, telefono: normalizarCelular(f.telefono), codmod: modelo?.codmodApi || null, color: f.color || null, codsed: sedes.find((s) => s.nombre === f.sede)?.codsed, detalle: normalizarTexto(f.mensaje), tipo: consulta ? "Consulta general" : "Cotización", acepta: f.acepta, versionAviso: VERSION_CONSENTIMIENTO, contexto };
       setErr({}); setGuardando(true);
       try {
@@ -124,7 +123,7 @@ export function CotizarProvider({ children }) {
     enviando.current = false;
     const msg = consulta
       ? `Hola, soy ${nombre}. ${modelo ? `Consulto por el ${modelo.nombre}. ` : ""}${limpiarTexto(f.mensaje)} Sede ${f.sede}. Mi celular: ${f.telefono}.`
-      : `Hola, soy ${nombre}. Quisiera cotizar el ${modelo.nombre}${f.color ? ` en color ${f.color}` : ""}${!techo ? ", techo por definir" : techoTxt ? ` con techo ${techoTxt} (+${formatoSoles(techo.precio)})` : " sin techo"}, ${conPrecio ? `total referencial ${formatoSoles(total)}` : "precio por confirmar"} (${f.pago.toLowerCase()}). Sede ${f.sede}. Mi celular: ${f.telefono}.`;
+      : `Hola, soy ${nombre}. Quisiera cotizar el ${modelo.nombre}${f.color ? ` en color ${f.color}` : ""}${techoTxt ? ` con techo ${techoTxt} (+${formatoSoles(techo.precio)})` : " sin techo"}, ${conPrecio ? `total referencial ${formatoSoles(total)}` : "precio por confirmar"} (${f.pago.toLowerCase()}). Sede ${f.sede}. Mi celular: ${f.telefono}.`;
     setPausaClic(true); setTimeout(() => setPausaClic(false), 700);
     setHecho({ ...r, modelo: modelo?.nombre || "", sede: f.sede, url: `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(r.codigo ? `${msg} (Consulta ${r.codigo})` : msg)}` });
   }
@@ -376,15 +375,15 @@ export function CotizarProvider({ children }) {
                       </div>
                       <div className="min-w-0 leading-tight">
                         <span className="block text-[12.5px] font-semibold text-marino dark:text-white">
-                          Techo: <span className={techo ? "text-marino-700 dark:text-sky-300" : "font-normal text-slate-500"}>{techo ? (techo.precio ? nombreTechoCorto(techo.nombre) : "Sin techo") : "Por definir"}</span>
+                          Techo: <span className={techo?.precio ? "text-marino-700 dark:text-sky-300" : "font-normal text-slate-500"}>{techo?.precio ? nombreTechoCorto(techo.nombre) : "Sin techo"}</span>
                         </span>
                         <span className="cifra block text-[11.5px] text-slate-400">
-                          {techo?.precio ? `+ ${formatoSoles(techo.precio)} adicional referencial` : "Opcional · Puedes elegirlo ahora o en sede"}
+                          {techo?.precio ? `+ ${formatoSoles(techo.precio)} adicional referencial` : "Solo la moto · Puedes agregar techo"}
                         </span>
                       </div>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11.5px] font-semibold text-marino ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-white dark:ring-white/15">
-                      <span>{verTechos ? "Ocultar" : techo ? "Cambiar" : "Elegir"}</span>
+                      <span>{verTechos ? "Ocultar" : techo?.precio ? "Cambiar" : "Agregar"}</span>
                       <IcoChevron className={`h-3.5 w-3.5 transition-transform ${verTechos ? "rotate-180" : ""}`} />
                     </span>
                   </button>
@@ -392,24 +391,6 @@ export function CotizarProvider({ children }) {
                   {verTechos && (
                     <div className="border-t border-slate-200/70 p-2.5 dark:border-white/10">
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Techo">
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={!f.techo}
-                          onClick={() => set("techo", "")}
-                          className={`relative flex flex-col items-center rounded-xl border p-2 text-center transition ${
-                            !f.techo
-                              ? "border-marino bg-white ring-1 ring-marino/25 dark:border-white/50 dark:bg-white/10"
-                              : "border-slate-200/80 bg-white/70 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.02]"
-                          }`}
-                        >
-                          <div className="grid h-11 w-16 place-items-center text-slate-400">
-                            <IcoInfo className="h-6 w-6 opacity-60" />
-                          </div>
-                          <span className="mt-1 text-[12px] font-semibold leading-tight text-marino dark:text-white">Por definir</span>
-                          <span className="text-[11px] text-slate-400">Lo veré en sede</span>
-                        </button>
-
                         {TECHOS.map((t) => {
                           const sel = f.techo === t.id;
                           return (
@@ -557,22 +538,32 @@ export function CotizarProvider({ children }) {
               <input id="cot-empresa" tabIndex={-1} autoComplete="off" value={f.trampa} onChange={(e) => set("trampa", e.target.value)} />
             </div>
 
-            {/* Consentimiento Ley 29733 */}
+            {/* Consentimiento sencillo con enlace directo a T&C y Privacidad */}
             <div>
-              <label className="flex items-start gap-2 text-[12.5px] leading-snug text-slate-600 dark:text-slate-300">
-                <input id="cot-acepta" type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#0e2c52]" checked={f.acepta} onChange={(e) => set("acepta", e.target.checked)} />
+              <label className="flex items-center gap-2.5 text-[13px] text-slate-600 dark:text-slate-300">
+                <input id="cot-acepta" type="checkbox" className="h-4 w-4 shrink-0 accent-[#0e2c52]" checked={f.acepta} onChange={(e) => set("acepta", e.target.checked)} />
                 <span>
-                  {TEXTO_CONSENTIMIENTO}{" "}
-                  <button type="button" className="font-semibold text-marino-700 underline-offset-2 hover:underline dark:text-white" aria-expanded={verPolitica} onClick={() => setVerPolitica(!verPolitica)}>
-                    {verPolitica ? "Ocultar" : "Cómo usamos tus datos"}
-                  </button>
+                  Acepto los{" "}
+                  <a
+                    href="/terminos-y-condiciones"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-marino-700 underline underline-offset-2 hover:text-marino dark:text-white"
+                  >
+                    Términos y condiciones
+                  </a>{" "}
+                  y la{" "}
+                  <a
+                    href="/politica-de-privacidad"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-marino-700 underline underline-offset-2 hover:text-marino dark:text-white"
+                  >
+                    Política de privacidad
+                  </a>{" "}
+                  de EPSA Motor.
                 </span>
               </label>
-              {verPolitica && (
-                <ul className="mt-2 list-disc space-y-1 rounded-lg bg-slate-50 py-2.5 pl-8 pr-3 text-[12px] text-slate-600 dark:bg-white/5 dark:text-slate-300">
-                  {POLITICA_DATOS.map((t) => <li key={t}>{t}</li>)}
-                </ul>
-              )}
               {err.acepta && <p className="mt-1 text-[12px] font-medium text-acento">{err.acepta}</p>}
             </div>
 
