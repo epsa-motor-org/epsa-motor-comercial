@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import { Modal, Aviso } from "./ui";
 import { useApp } from "../store/appStore.jsx";
 import { MODO_REAL, WHATSAPP_NUMERO } from "../lib/config";
-import { IconCheck, IconCreditCard, IconEtiqueta, IconPhone, IconPin, IconWhatsapp } from "./Icons";
+import { IconCheck, IconCreditCard, IconPhone, IconPin, IconWhatsapp } from "./Icons";
 import ModeloImg from "./ModeloImg";
 import IlustracionTecho from "./IlustracionTecho";
 import { COLORES, COLOR_HEX, formatoSoles } from "../data/mockData";
@@ -18,9 +18,21 @@ const Ctx = createContext(() => {});
 export const useCotizar = () => useContext(Ctx);
 
 const VACIO = { tipo: "cotizar", nombre: "", telefono: "", modelo: "", color: "", sede: "", techo: "ninguno", pago: "Financiamiento", mensaje: "", acepta: false, trampa: "" };
-// Colores para elegir: los del modelo en la base; si el modelo todavía no tiene, todos los de la marca
-const coloresDe = (m) => (m?.colores?.length ? m.colores : m ? COLORES : []);
-const colorInicial = (m, pedido) => (m?.colores?.length ? (m.colores.includes(pedido) ? pedido : m.colores[0]) : COLORES.includes(pedido) ? pedido : "");
+// Colores para elegir: ordenados priorizando Rojo y Azul; por defecto siempre Azul o Rojo según el modelo
+const COLORES_PREFERIDOS = ["Rojo", "Azul"];
+const ordenColor = (c) => {
+  const i = COLORES.indexOf(c);
+  return i === -1 ? 99 : i;
+};
+const coloresDe = (m) => (m?.colores?.length ? [...m.colores].sort((a, b) => ordenColor(a) - ordenColor(b)) : m ? COLORES : []);
+const colorInicial = (m, pedido) => {
+  const lista = coloresDe(m);
+  if (!lista.length) return "";
+  if (pedido && lista.includes(pedido)) return pedido;
+  const portada = m?.colorPortada || m?.colorFoto;
+  if (portada && COLORES_PREFERIDOS.includes(portada) && lista.includes(portada)) return portada;
+  return COLORES_PREFERIDOS.find((c) => lista.includes(c)) || lista[0];
+};
 
 const nombreTechoCorto = (nombre) => {
   const s = String(nombre || "").replace(/^Techo\s+(de\s+)?/i, "").trim();
@@ -33,7 +45,6 @@ const Trazo = ({ className = "h-4 w-4", children }) => (
   </svg>
 );
 const IcoUsuario = (p) => <Trazo {...p}><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0Z" /><path d="M4 20a8 8 0 0 1 16 0" /></Trazo>;
-const IcoChat = (p) => <Trazo {...p}><path d="M4 5.5h16v10.5H9.5L5 19.5V16H4V5.5Z" /><path d="M8.5 10h7M8.5 13h4.5" /></Trazo>;
 const IcoEfectivo = (p) => <Trazo {...p}><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5h.01M17.5 14.5h.01" /></Trazo>;
 const IcoChevron = (p) => <Trazo {...p}><path d="m6 9 6 6 6-6" /></Trazo>;
 const IcoEnviar = (p) => <Trazo {...p}><path d="M21 3 10 14" /><path d="m21 3-7 18-4-7-7-4 18-7Z" /></Trazo>;
@@ -167,42 +178,6 @@ export function CotizarProvider({ children }) {
           </div>
         ) : (
           <form onSubmit={enviar} className="space-y-4" noValidate data-formulario={consulta ? "consulta" : "cotizar"}>
-            {/* Selector de modo con íconos */}
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/[0.06]" role="tablist" aria-label="Tipo de mensaje">
-              {[
-                { id: "cotizar", label: "Cotizar un Torito", Ico: IconEtiqueta },
-                { id: "consulta", label: "Tengo una pregunta", Ico: IcoChat },
-              ].map(({ id, label, Ico }) => {
-                const activo = f.tipo === id;
-                return (
-                  <button
-                    key={id}
-                    disabled={guardando}
-                    type="button"
-                    role="tab"
-                    aria-selected={activo}
-                    onClick={() => {
-                      setErr({});
-                      setF((p) => ({
-                        ...p,
-                        tipo: id,
-                        modelo: id === "cotizar" && !p.modelo ? publicos[0]?.id || "" : p.modelo,
-                        color: id === "cotizar" && !p.modelo ? colorInicial(publicos[0], p.color) : p.color,
-                      }));
-                    }}
-                    className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold transition ${
-                      activo
-                        ? "bg-white text-marino shadow-sm dark:bg-white/15 dark:text-white"
-                        : "text-slate-500 hover:text-marino dark:text-slate-400 dark:hover:text-white"
-                    }`}
-                  >
-                    <Ico className="h-4 w-4 shrink-0" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             {/* Tarjeta visual interactiva del vehículo (foto + selector de modelo + swatches de color + precio) */}
             {!consulta && modelo && (
               <div
@@ -371,7 +346,7 @@ export function CotizarProvider({ children }) {
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="grid h-11 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-0.5 ring-1 ring-slate-200/80 dark:ring-white/15">
-                        <IlustracionTecho tipo={techo?.id || "ninguno"} nombre={techo?.nombre || ""} className="h-full w-full" />
+                        <IlustracionTecho tipo={techo?.id || "ninguno"} nombre={techo?.nombre || ""} color={f.color} className="h-full w-full" />
                       </div>
                       <div className="min-w-0 leading-tight">
                         <span className="block text-[12.5px] font-semibold text-marino dark:text-white">
@@ -412,7 +387,7 @@ export function CotizarProvider({ children }) {
                                 </span>
                               )}
                               <div className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-white p-1">
-                                <IlustracionTecho tipo={t.id} nombre={t.nombre} className="h-full w-full transition duration-200 hover:scale-105" />
+                                <IlustracionTecho tipo={t.id} nombre={t.nombre} color={f.color} className="h-full w-full transition duration-200 hover:scale-105" />
                               </div>
                               <span className="mt-1.5 line-clamp-1 text-[12px] font-semibold leading-tight text-marino dark:text-white" title={t.nombre}>
                                 {t.precio ? nombreTechoCorto(t.nombre) : "Sin techo"}
@@ -571,19 +546,14 @@ export function CotizarProvider({ children }) {
 
             {err.general && <Aviso tipo="error">{err.general}</Aviso>}
 
-            {/* Acción principal + nota referencial discreta */}
-            <div className="space-y-2 pt-0.5">
+            {/* Acción principal */}
+            <div className="pt-0.5">
               <button id="cot-enviar" className="btn w-full bg-acento py-3 text-[15px] text-white shadow-sm hover:bg-acento-600" type="submit" disabled={guardando}>
                 <IcoEnviar className="h-4 w-4" />
                 <span>
                   {guardando ? "Enviando…" : consulta ? "Enviar consulta" : "Enviar solicitud"}
                 </span>
               </button>
-              {!consulta && (
-                <p className="text-center text-[11.5px] text-slate-400">
-                  Precio referencial · Un asesor confirmará el precio final y la disponibilidad.
-                </p>
-              )}
             </div>
           </form>
         )}

@@ -4,7 +4,7 @@ import { useParams, Link } from "react-router-dom";
 import { useApp } from "../store/appStore.jsx";
 import { BloqueCatalogo } from "../components/EstadoCatalogo";
 import { useCotizar } from "../components/CotizarModal";
-import { SIN_TECHO, CUOTAS_INICIAL, PLAZOS, COLOR_HEX, formatoSoles } from "../data/mockData";
+import { SIN_TECHO, CUOTAS_INICIAL, PLAZOS, COLORES, COLOR_HEX, formatoSoles } from "../data/mockData";
 import { useTechos } from "../servicios/techos";
 import ModeloImg from "../components/ModeloImg";
 import FichaTecnica from "../components/FichaTecnica";
@@ -57,8 +57,12 @@ function ModeloDetalle({ id }) {
 
   const desc = ficha?.desmod && !m.editadoEnPanel ? ficha.desmod : m.descripcion;
   const conPrecio = Number(m.precioDesde) > 0;
-  const colores = m.colores?.length ? m.colores : [];
-  const colorSel = color || colores[0] || "";
+  const colores = m.colores?.length ? [...m.colores].sort((a, b) => (COLORES.indexOf(a) === -1 ? 99 : COLORES.indexOf(a)) - (COLORES.indexOf(b) === -1 ? 99 : COLORES.indexOf(b))) : [];
+  const portada = m.colorPortada || m.colorFoto;
+  const colorDefault = (portada && (portada === "Rojo" || portada === "Azul") && colores.includes(portada))
+    ? portada
+    : colores.find((c) => c === "Rojo" || c === "Azul") || colores[0] || "";
+  const colorSel = color || colorDefault;
   const t = TECHOS.find((o) => o.id === techo);
   const total = (Number(m.precioDesde) || 0) + (t?.precio || 0);
   const montoInicial = Math.round((total * inicial) / 100);
