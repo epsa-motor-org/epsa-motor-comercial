@@ -23,13 +23,13 @@ import { rutaSede } from "../seo/paginas";
 const SERVICIOS = ["Venta de unidades", "Crédito directo", "Trámite de placa", "Entrega de unidades"];
 
 const REQUISITOS = [
-  { Ilustracion: IlustracionDni, t: "DNI vigente", d: "Del titular de la compra." },
-  { Ilustracion: IlustracionRecibo, t: "Recibo de servicios", d: "De luz o agua, para evaluar tu crédito directo." },
-  { Ilustracion: IlustracionCotizacion, t: "Tu cotización", d: "La que enviaste por WhatsApp, para que tu asesor la tenga a la mano." },
+  { Ilustracion: IlustracionDni, t: "DNI vigente", d: "Del titular de la compra (y del aval si aplica)." },
+  { Ilustracion: IlustracionRecibo, t: "Recibo y respaldo", d: "Recibo de luz o agua; para crédito directo, título o partida de casa propia/aval. Para Lima Bike, constancia de mototaxista afiliado." },
+  { Ilustracion: IlustracionCotizacion, t: "Tu cotización", d: "La que enviaste por web o WhatsApp, para que tu asesor la tenga a la mano." },
 ];
 
 const PREGUNTAS = [
-  ["¿Qué necesito para el crédito directo?", "Tu DNI y un recibo de servicios. Con eso evaluamos tu historial crediticio y te proponemos cuotas a tu medida."],
+  ["¿Qué opciones de crédito tienen?", "Crédito directo EPSA Motor (6 a 24 meses, sin revisar Infocorp; requiere casa propia o aval con título/partida, DNI, recibo de luz o agua y visita de verificación) y financiamiento con Lima Bike (desde 24 meses, aplica en casa propia o alquilada para mototaxistas afiliados)."],
   ["¿Puedo avisar antes de ir?", "Sí. Escríbenos por WhatsApp y un asesor te espera con el modelo que te interesa."],
   ["¿Cuánto demora la entrega?", "Depende del modelo, del color y del techo elegido. Tu asesor te confirma la fecha al cerrar la compra."],
   ["¿Me ayudan con la placa y la tarjeta de propiedad?", "Sí. Gestionamos ante Sunarp la placa y la tarjeta de propiedad con la compra de tu Torito nuevo."],
@@ -41,7 +41,7 @@ const DESCRIPCION_TECHO = {
   lona: "Cubierta de lona sobre estructura metálica.",
   clasico: "Techo de fibra de línea clásica.",
   equipado: "Techo de fibra clásica con su equipamiento completo.",
-  deportivo: "Techo de fibra de línea deportiva.",
+  deportivo: "Techo de fibra deportiva con escotilla superior abatible.",
 };
 
 // Qué significa cada dato del motor y del chasis
@@ -160,8 +160,8 @@ export default function Sedes() {
           <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
             {TECHOS.map((t) => (
               <li key={t.id} className="group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.04] transition hover:-translate-y-0.5 hover:shadow-cardHover dark:bg-[#101c33] dark:ring-white/10" data-techo={t.id}>
-                <div className="bg-gradient-to-b from-white to-escenario px-2 pt-4 dark:from-[#16294a] dark:to-[#101c33]">
-                  <IlustracionTecho tipo={t.id} nombre={t.nombre} className="w-full transition duration-500 group-hover:scale-[1.03]" />
+                <div className="bg-white px-2 pt-3">
+                  <IlustracionTecho tipo={t.id} nombre={t.nombre} className="aspect-[4/3] w-full transition duration-500 group-hover:scale-[1.03]" />
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <h3 className="font-display text-[1.35rem] font-bold uppercase leading-none text-marino dark:text-white">{t.precio ? t.nombre : "Sin techo"}</h3>
@@ -172,7 +172,7 @@ export default function Sedes() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-[12.5px] text-slate-500">Ilustraciones referenciales.</p>
+          <p className="mt-4 text-[12.5px] text-slate-500">Imágenes referenciales.</p>
         </div>
       </section>
 

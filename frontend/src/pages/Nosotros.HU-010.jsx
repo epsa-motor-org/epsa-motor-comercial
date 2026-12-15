@@ -26,7 +26,7 @@ const TELEFONO = `+${WHATSAPP_NUMERO.slice(0, 2)} ${WHATSAPP_NUMERO.slice(2).rep
 // Qué ofrecemos
 const OFRECEMOS = [
   ["Venta de motocars Torito", "Toda la línea a gasolina, GLP y GNV, con distintas configuraciones de techo."],
-  ["Crédito directo", "Evaluamos tu crédito con tu DNI y un recibo de servicios, con cuotas a tu medida."],
+  ["Crédito directo y financiera", "Crédito directo EPSA Motor (6 a 24 meses, sin Infocorp) y financiamiento con Lima Bike para mototaxistas afiliados."],
   ["Placa y tarjeta de propiedad", "Hacemos el trámite ante Sunarp con la compra de tu Torito nuevo."],
   ["Orientación", "Te ayudamos a elegir modelo, techo y sede, y resolvemos tus dudas por WhatsApp."],
 ];
@@ -35,7 +35,7 @@ const OFRECEMOS = [
 const SOCIO = [
   { imagen: "/images/nosotros/socio-respaldo.webp", stat: "+12 años", statNota: "en el mercado", titulo: "Respaldo comercial", texto: "Experiencia acompañando la compra y el financiamiento de tu herramienta de trabajo.", Icono: IconShield },
   { imagen: "/images/nosotros/socio-presencia.webp", stat: "20555595469", statNota: "RUC EPSA Motor", titulo: "Presencia local", texto: "INVERSIONES EPSA MOTOR S.A.C., empresa formal y distribuidor autorizado de Torito Bajaj.", Icono: IconMapArea },
-  { imagen: "/images/nosotros/socio-credito.webp", stat: "A tu medida", statNota: "cuotas flexibles", titulo: "Crédito directo flexible", texto: "Evaluamos tu historial crediticio con tu DNI y un recibo de servicios. Diseñamos cuotas a tu medida para facilitar el pago progresivo.", Icono: IconCreditCard },
+  { imagen: "/images/nosotros/socio-credito.webp", stat: "6 a 24 meses", statNota: "crédito directo", titulo: "Opciones de financiamiento", texto: "Crédito directo EPSA Motor (con casa propia o aval, sin revisar Infocorp) y alternativa con financiera Lima Bike para mototaxistas afiliados.", Icono: IconCreditCard },
   { imagen: "/images/nosotros/socio-placa.webp", stat: "Gratis", statNota: "placa y tarjeta", titulo: "Placa y tarjeta de propiedad", texto: "Gestionamos ante Sunarp el registro de placa y la tarjeta de propiedad, de manera gratuita y veloz, con la compra de tu mototaxi nuevo.", Icono: IconDocument },
 ];
 

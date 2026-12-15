@@ -31,6 +31,7 @@ const DashboardLayout = diferido(() => import("./components/dashboard/DashboardL
 const Prohibido = diferido(() => import("./pages/dashboard/Prohibido.HU-007"));
 const Resumen = diferido(() => import("./pages/dashboard/Resumen"));
 const Leads = diferido(() => import("./pages/dashboard/Leads.HU-014"));
+const Legal = import.meta.env.SSR ? (await import("./pages/Legal")).default : diferido(() => import("./pages/Legal"));
 const Seguimiento = diferido(() => import("./pages/dashboard/Seguimiento"));
 const Ventas = diferido(() => import("./pages/dashboard/Ventas"));
 const Metas = diferido(() => import("./pages/dashboard/Metas"));
@@ -100,6 +101,8 @@ function SitioPublico() {
               <Route path="/modelos" element={<Modelos />} />
               <Route path="/modelos/:id" element={<ModeloDetalle />} />
               <Route path="/nosotros" element={<Nosotros />} />
+              <Route path="/terminos-y-condiciones" element={<Diferida><Legal /></Diferida>} />
+              <Route path="/politica-de-privacidad" element={<Diferida><Legal privada /></Diferida>} />
               <Route path="/sedes" element={<Sedes />} />
               <Route path="/sedes/:id" element={<SedeDetalle />} />
               <Route path="/error/:codigo" element={<ErrorPorCodigo />} />
