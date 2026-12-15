@@ -16,7 +16,7 @@ import "../components/EpsaSecciones.css";
 // Respaldo y confianza EPSA Motor con imágenes oficiales de epsamotor.com.pe
 const VENTAJAS = [
   { foto: "/images/epsa/nosotros-respaldo-comercial.webp", alt: "Respaldo oficial de EPSA Motor en Lima Norte y Callao", t: "+12 años en el mercado", d: "Distribuidor oficial autorizado por Bajaj y Crosland Perú S.A.C." },
-  { foto: "/images/epsa/benefit-credito-directo.webp", alt: "Evaluación rápida de crédito directo con DNI y recibo", t: "Crédito directo", d: "Evaluación rápida solo con tu DNI vigente y recibo de servicios." },
+  { foto: "/images/epsa/benefit-credito-directo.webp", alt: "Opciones de crédito directo y financiamiento con Lima Bike", t: "Crédito directo y financiera", d: "Crédito directo de 6 a 24 meses sin Infocorp, o financiamiento con Lima Bike." },
   { foto: "/images/epsa/benefit-tramite-placa-modelo-real-v2.webp", alt: "Trámite de placa y tarjeta Sunarp incluido gratis", t: "Placa y tarjeta gratis", d: "Trámite de placa y tarjeta Sunarp incluido sin costo adicional." },
   { foto: "/images/epsa/benefit-sedes-lima-callao.webp", alt: "Atención presencial en nuestras 3 sedes autorizadas", t: "3 sedes autorizadas", d: "Atención presencial en Comas, Puente Piedra y Ventanilla." },
 ];
@@ -25,7 +25,7 @@ const VENTAJAS = [
 const PASOS = [
   ["Elige tu modelo", "Explora los nuevos ingresos 4V o compara motores y combustible."],
   ["Cotiza en línea", "Arma tu cotización con color y techo; un asesor de tu sede te responde."],
-  ["Visita tu sede", "Mira la unidad en persona y evaluamos tu crédito directo con DNI y recibo."],
+  ["Visita tu sede", "Mira la unidad en persona y evaluamos tu crédito directo o financiamiento Lima Bike."],
   ["Llévatelo", "Te acompañamos con la placa y tarjeta Sunarp gratis hasta la entrega."],
 ];
 

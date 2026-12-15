@@ -51,8 +51,8 @@ const HISTORIAS = [
 
 const FAQS = [
   {
-    question: "¿Qué necesito para acceder al crédito directo?",
-    answer: "Solo tu DNI y un recibo de luz o agua. Con eso evaluamos tu historial en la sede y armamos un plan de cuotas a tu medida. No pedimos aval ni historial bancario previo.",
+    question: "¿Qué opciones de financiamiento ofrecen y qué necesito?",
+    answer: "Contamos con dos opciones: 1) Crédito directo EPSA Motor (de 6 a 24 meses, sin revisar Infocorp): requiere DNI vigente, recibo de luz o agua, casa propia (o aval con casa propia) con partida o título de propiedad y verificación domiciliaria. 2) Financiera aliada Lima Bike (desde 24 meses, con inicial baja): disponible incluso si vives en casa alquilada, dirigido a mototaxistas afiliados.",
   },
   {
     question: "¿La placa y tarjeta de propiedad tienen costo adicional?",
