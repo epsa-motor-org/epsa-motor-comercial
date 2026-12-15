@@ -36,6 +36,8 @@ export default function Footer() {
           <ul className="mt-4 space-y-2.5 text-[14.5px]">
             <li><Link to="/" className="transition hover:text-white">Inicio</Link></li>
             <li><Link to="/modelos" className="transition hover:text-white">Modelos</Link></li>
+            <li><Link to="/credito-directo" className="transition hover:text-white">Crédito directo</Link></li>
+            <li><Link to="/guias" className="transition hover:text-white">Guías y comparativas</Link></li>
             <li><Link to="/nosotros" className="transition hover:text-white">Quiénes somos</Link></li>
             <li><Link to="/sedes" className="transition hover:text-white">Sedes y sucursales</Link></li>
           </ul>
@@ -76,7 +78,11 @@ export default function Footer() {
       {/* Derechos y botón para regresar al inicio */}
       <div className="border-t border-white/10">
         <div className="wrap flex flex-wrap items-center justify-between gap-4 py-5 pb-20 sm:pb-5 sm:pr-52 2xl:pr-0">
-          <span className="text-[12.5px] text-white/45">© {new Date().getFullYear()} EPSA Motor.</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-white/45">
+            <span>© {new Date().getFullYear()} EPSA Motor.</span>
+            <Link to="/terminos-y-condiciones" className="transition hover:text-white/80">Términos y condiciones</Link>
+            <Link to="/politica-de-privacidad" className="transition hover:text-white/80">Política de privacidad</Link>
+          </div>
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}

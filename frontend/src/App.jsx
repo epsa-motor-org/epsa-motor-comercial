@@ -15,6 +15,9 @@ import ModeloDetalle from "./pages/ModeloDetalle.HU-009";
 import Nosotros from "./pages/Nosotros.HU-010";
 import Sedes from "./pages/Sedes.HU-010";
 import SedeDetalle from "./pages/SedeDetalle";
+import CreditoDirecto from "./pages/CreditoDirecto";
+import Guias from "./pages/Guias";
+import GuiaDetalle from "./pages/GuiaDetalle";
 import Seo from "./seo/Seo";
 import { NotFound, ErrorPorCodigo } from "./pages/Errores";
 
@@ -100,6 +103,9 @@ function SitioPublico() {
               <Route path="/" element={<Home />} />
               <Route path="/modelos" element={<Modelos />} />
               <Route path="/modelos/:id" element={<ModeloDetalle />} />
+              <Route path="/credito-directo" element={<CreditoDirecto />} />
+              <Route path="/guias" element={<Guias />} />
+              <Route path="/guias/:slug" element={<GuiaDetalle />} />
               <Route path="/nosotros" element={<Nosotros />} />
               <Route path="/terminos-y-condiciones" element={<Diferida><Legal /></Diferida>} />
               <Route path="/politica-de-privacidad" element={<Diferida><Legal privada /></Diferida>} />

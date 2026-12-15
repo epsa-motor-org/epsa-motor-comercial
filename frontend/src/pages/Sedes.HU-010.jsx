@@ -16,6 +16,7 @@ import { useTechos } from "../servicios/techos";
 import { formatoTelefono, limpiarTelefono } from "../lib/validar";
 import { WHATSAPP_NUMERO } from "../lib/config";
 import { rutaSede } from "../seo/paginas";
+import { FAQS_SEDES } from "../data/seoContenido";
 
 // ---------------------------------------------------------------------------------------------
 // Contenido fijo de la página
@@ -28,12 +29,7 @@ const REQUISITOS = [
   { Ilustracion: IlustracionCotizacion, t: "Tu cotización", d: "La que enviaste por web o WhatsApp, para que tu asesor la tenga a la mano." },
 ];
 
-const PREGUNTAS = [
-  ["¿Qué opciones de crédito tienen?", "Crédito directo EPSA Motor (6 a 24 meses, sin revisar Infocorp; requiere casa propia o aval con título/partida, DNI, recibo de luz o agua y visita de verificación) y financiamiento con Lima Bike (desde 24 meses, aplica en casa propia o alquilada para mototaxistas afiliados)."],
-  ["¿Puedo avisar antes de ir?", "Sí. Escríbenos por WhatsApp y un asesor te espera con el modelo que te interesa."],
-  ["¿Cuánto demora la entrega?", "Depende del modelo, del color y del techo elegido. Tu asesor te confirma la fecha al cerrar la compra."],
-  ["¿Me ayudan con la placa y la tarjeta de propiedad?", "Sí. Gestionamos ante Sunarp la placa y la tarjeta de propiedad con la compra de tu Torito nuevo."],
-];
+const PREGUNTAS = FAQS_SEDES.map((f) => [f.question, f.answer]);
 
 // Techos que se eligen al cotizar: el catálogo único (servicios/techos.js)
 const DESCRIPCION_TECHO = {

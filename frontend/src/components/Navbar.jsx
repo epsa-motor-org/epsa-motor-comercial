@@ -1,6 +1,6 @@
 // EMT-185 · Menú principal replicado exactamente de epsamotor.com.pe (transparente sobre hero, #071e3d al scrollear, Contáctanos → formulario)
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { IconSun, IconMoon, IconMenu, IconClose } from "./Icons";
 import { useTheme } from "../ThemeContext";
 import { useCotizar } from "./CotizarModal";
@@ -9,17 +9,21 @@ import "./Navbar.css";
 const NAV_ITEMS = [
   { label: "Inicio", section: "hero-section" },
   { label: "Modelos y recomendador", to: "/modelos" },
+  { label: "Crédito directo", to: "/credito-directo" },
+  { label: "Guías y comparativas", to: "/guias" },
   { label: "Comparar", section: "comparer-section" },
   { label: "Rentabilidad", section: "calculator-section" },
   { label: "Clientes", section: "testimonials-section" },
-  { label: "Nosotros", section: "about-section" },
-  { label: "Sedes", section: "branches-section" },
+  { label: "Nosotros", to: "/nosotros" },
+  { label: "Sedes", to: "/sedes" },
   { label: "Citas", section: "booking-section" },
   { label: "Preguntas", section: "faq-section" },
 ];
 
 const DESKTOP_NAV_ITEMS = [
   { label: "Modelos", to: "/modelos" },
+  { label: "Crédito", to: "/credito-directo" },
+  { label: "Guías", to: "/guias" },
   { label: "Comparar", section: "comparer-section" },
   { label: "Rentabilidad", section: "calculator-section" },
   { label: "Contáctanos", section: "booking-section" },
@@ -141,6 +145,18 @@ export default function Navbar() {
         <nav className="legacy-desktop-nav hidden xl:flex" aria-label="Navegación principal">
           {DESKTOP_NAV_ITEMS.map((item) => {
             const activo = isNavItemActive(item);
+            if (item.to) {
+              return (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  className={activo ? "is-active" : ""}
+                  aria-current={activo ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              );
+            }
             return (
               <button
                 key={item.label}
@@ -210,6 +226,19 @@ export default function Navbar() {
           <div className="mobile-nav-grid mx-auto grid max-w-7xl sm:grid-cols-2">
             {NAV_ITEMS.map((item) => {
               const activo = isNavItemActive(item);
+              if (item.to) {
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.to}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`mobile-nav-link${activo ? " is-active" : ""}`}
+                    aria-current={activo ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              }
               return (
                 <button
                   key={item.label}

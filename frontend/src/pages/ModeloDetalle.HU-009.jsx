@@ -15,6 +15,7 @@ import { TarjetaModelo } from "./Modelos.HU-008";
 import { MODO_REAL } from "../lib/config";
 import { modeloPublicadoApi } from "../lib/api";
 import { escalaVisualUnidad, tituloAnimado4V } from "../lib/titulos4v";
+import { contextoLocalModelo } from "../data/seoContenido";
 
 const INCLUYE = [
   ["Garantía oficial", "Unidad nueva con la garantía de la marca."],
@@ -109,7 +110,7 @@ function ModeloDetalle({ id }) {
                   {m.galeria.map((g, i) => (
                     <button key={g.id || g.src} role="listitem" onClick={() => setFoto(foto?.src === g.src ? null : g)} aria-pressed={foto?.src === g.src} aria-label={`Ver foto ${i + 1}${g.color ? ` en ${g.color}` : ""}`}
                       className={`grid h-16 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-escenario p-1 ring-2 transition dark:bg-escenario-oscuro ${foto?.src === g.src ? "ring-marino-700 dark:ring-white" : "ring-transparent hover:ring-slate-300"}`}>
-                      <img src={g.src} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                      <img src={g.src} alt={`${m.nombre} — vista ${i + 1}${g.color ? ` color ${g.color}` : ""}`} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
                     </button>
                   ))}
                 </div>
@@ -283,6 +284,42 @@ function ModeloDetalle({ id }) {
           </div>
 
           <button onClick={pedir} className="btn btn-primary mt-6 w-full">Cotizar con estos datos</button>
+        </div>
+      </section>
+
+      {/* Orientación propia de EPSA Motor (contenido diferenciado para SEO y motores de IA) */}
+      <section className="border-t border-slate-200 bg-escenario/40 py-14 dark:border-white/10 dark:bg-white/[0.02]" aria-labelledby="guia-local-modelo">
+        <div className="wrap">
+          <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-acento dark:text-red-300">Recomendación de EPSA Motor</p>
+          <h2 id="guia-local-modelo" className="titulo mt-1">¿Conviene el {m.nombre} para trabajar en Lima Norte y Callao?</h2>
+          {(() => {
+            const ctx = contextoLocalModelo(m);
+            return (
+              <div className="mt-7 grid gap-5 md:grid-cols-2">
+                <article className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#101c33]">
+                  <h3 className="text-[16px] font-bold text-marino dark:text-white">Tipo de ruta recomendada</h3>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600 dark:text-slate-300">{ctx.perfilRuta}</p>
+                </article>
+                <article className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#101c33]">
+                  <h3 className="text-[16px] font-bold text-marino dark:text-white">Rendimiento y combustible ({m.combustible || "Oficial"})</h3>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600 dark:text-slate-300">{ctx.notaCombustible}</p>
+                </article>
+                <article className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#101c33]">
+                  <h3 className="text-[16px] font-bold text-marino dark:text-white">Garantía y respaldo oficial</h3>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600 dark:text-slate-300">{ctx.garantia}</p>
+                </article>
+                <article className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#101c33]">
+                  <h3 className="text-[16px] font-bold text-marino dark:text-white">Financiamiento y placa SUNARP gratis</h3>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600 dark:text-slate-300">{ctx.tramites}</p>
+                </article>
+              </div>
+            );
+          })()}
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link to="/credito-directo" className="btn btn-primary">Ver requisitos de crédito directo</Link>
+            <Link to="/guias/torito-4v-glp-vs-gnv-vs-gasolina" className="btn btn-secondary">Comparar GLP vs GNV vs Gasolina</Link>
+            <Link to="/sedes" className="btn btn-secondary">Ver sedes en Comas, Puente Piedra y Ventanilla</Link>
+          </div>
         </div>
       </section>
 
