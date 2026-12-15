@@ -64,7 +64,8 @@
   }
 }
 
-.legacy-desktop-nav button {
+.legacy-desktop-nav button,
+.legacy-desktop-nav a {
   position: relative;
   padding: 0.65rem 0;
   color: #aebdce;
@@ -74,16 +75,19 @@
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
+  text-decoration: none;
   transition: color 160ms ease;
 }
 
 @media (min-width: 1920px) {
-  .legacy-desktop-nav button {
+  .legacy-desktop-nav button,
+  .legacy-desktop-nav a {
     font-size: 0.88rem;
   }
 }
 
-.legacy-desktop-nav button::after {
+.legacy-desktop-nav button::after,
+.legacy-desktop-nav a::after {
   content: "";
   position: absolute;
   right: 0;
@@ -98,11 +102,14 @@
 }
 
 .legacy-desktop-nav button:hover,
-.legacy-desktop-nav button.is-active {
+.legacy-desktop-nav button.is-active,
+.legacy-desktop-nav a:hover,
+.legacy-desktop-nav a.is-active {
   color: #ffffff;
 }
 
-.legacy-desktop-nav button.is-active::after {
+.legacy-desktop-nav button.is-active::after,
+.legacy-desktop-nav a.is-active::after {
   opacity: 1;
   transform: scaleX(1);
 }

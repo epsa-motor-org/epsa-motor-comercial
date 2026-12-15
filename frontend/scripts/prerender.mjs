@@ -57,7 +57,7 @@ const catalogo = await cargarCatalogo();
 const temporal = await mkdtemp(resolve("node_modules", ".epsa-seo-"));
 try {
   await build({ logLevel: "warn", build: { ssr: "src/seo/prerender.jsx", outDir: temporal, copyPublicDir: false, emptyOutDir: false } });
-  const { prepararRutas, renderizar, etiquetasSeo, SITIO } = await import(pathToFileURL(join(temporal, "prerender.js")).href);
+  const { prepararRutas, generarArchivoLlms, renderizar, etiquetasSeo, SITIO } = await import(pathToFileURL(join(temporal, "prerender.js")).href);
   const rutas = prepararRutas(catalogo);
   const datos = catalogo ? `<script type="application/json" id="epsa-catalogo-inicial">${jsonSeguro(catalogo)}</script>` : "";
   const marca = /<!-- EPSA SEO INICIO -->[\s\S]*?<!-- EPSA SEO FIN -->/;
@@ -83,13 +83,23 @@ try {
     if ((markup.match(/<h1[\s>]/g) || []).length !== 1) throw new Error(`${path} debe renderizar un solo título principal.`);
     await guardar(path, pagina, markup, datos);
   }
-  const robots = "User-agent: *\nAllow: /\n";
-  await writeFile(join(dist, "robots.txt"), robots + (indexable ? `\nSitemap: ${SITIO}/sitemap.xml\n` : ""));
+  const robots = [
+    "User-agent: *",
+    "Allow: /",
+    "Disallow: /admin/",
+    "Disallow: /dashboard/",
+    "",
+  ].join("\n");
+  await writeFile(join(dist, "robots.txt"), robots + (indexable ? `Sitemap: ${SITIO}/sitemap.xml\n` : ""));
   if (indexable) {
-    const urls = rutas.map(({ pagina }) => `  <url><loc>${escapar(pagina.url)}</loc></url>`).join("\n");
+    const hoy = new Date().toISOString().slice(0, 10);
+    const urls = rutas
+      .map(({ pagina }) => `  <url><loc>${escapar(pagina.url)}</loc><lastmod>${hoy}</lastmod></url>`)
+      .join("\n");
     await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+    await writeFile(join(dist, "llms.txt"), generarArchivoLlms(catalogo), "utf8");
   }
-  console.info(`SEO: ${rutas.length} páginas públicas generadas (${indexable ? "indexables" : "noindex"}).`);
+  console.info(`SEO: ${rutas.length} páginas públicas generadas (${indexable ? "indexables + sitemap + llms.txt" : "noindex"}).`);
 } finally {
   if (dirname(temporal) === resolve("node_modules")) await rm(temporal, { recursive: true, force: true });
 }

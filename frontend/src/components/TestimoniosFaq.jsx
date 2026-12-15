@@ -1,5 +1,6 @@
 // EMT-185 · Cinta infinita «Historias de Éxito Comercial» (sin botón de pausa ni pausa en hover) + Preguntas Frecuentes estilo exacto de epsamotor.com.pe
 import { useApp } from "../store/appStore.jsx";
+import { FAQS_INICIO } from "../data/seoContenido";
 import ModeloImg from "./ModeloImg";
 import "./TestimoniosFaq.css";
 import "./EpsaSecciones.css";
@@ -49,38 +50,9 @@ const HISTORIAS = [
   },
 ];
 
-const FAQS = [
-  {
-    question: "¿Qué opciones de financiamiento ofrecen y qué necesito?",
-    answer: "Contamos con dos opciones: 1) Crédito directo EPSA Motor (de 6 a 24 meses, sin revisar Infocorp): requiere DNI vigente, recibo de luz o agua, casa propia (o aval con casa propia) con partida o título de propiedad y verificación domiciliaria. 2) Financiera aliada Lima Bike (desde 24 meses, con inicial baja): disponible incluso si vives en casa alquilada, dirigido a mototaxistas afiliados.",
-  },
-  {
-    question: "¿La placa y tarjeta de propiedad tienen costo adicional?",
-    answer: "No. En EPSA Motor el trámite de placa y tarjeta de propiedad Sunarp viene incluido gratis con tu unidad nueva.",
-  },
-  {
-    question: "¿Qué diferencia hay entre los motores 2T y 4T (4V)?",
-    answer: "El 2T es económico en precio inicial y muy ágil en trayectos cortos. Los nuevos 4T de 4 válvulas (236.2 cc) ofrecen mayor torque, menor consumo en jornadas largas, menor vibración y versiones en GLP, GNV y Gasolina.",
-  },
-  {
-    question: "¿Me conviene GLP, GNV o Gasolina?",
-    answer: "Si trabajas más de 100 km al día y tienes grifo GNV cerca, el gas natural ofrece el mayor ahorro (~60%). GLP ahorra ~40% con excelente autonomía y cobertura en todo Lima Norte y Callao. Gasolina tiene el precio inicial más bajo.",
-  },
-  {
-    question: "¿El precio publicado incluye techo?",
-    answer: "El precio base corresponde a la unidad sin techo para que elijas libremente: sin techo, lona, fibra clásico, equipado o fibra deportivo. Puedes ver el total en vivo en la ficha de cada modelo.",
-  },
-  {
-    question: "¿Puedo ver el Torito en persona antes de decidir?",
-    answer: "Sí. Puedes agendar una visita en cualquiera de nuestras 3 sedes autorizadas (Comas, Puente Piedra o Ventanilla) y un asesor te espera con el modelo para mostrarte todos los detalles.",
-  },
-  {
-    question: "¿Las unidades cuentan con garantía oficial?",
-    answer: "Sí. Somos distribuidor autorizado de Bajaj y Crosland Perú S.A.C. con más de 12 años en el mercado; todas las unidades son nuevas y cuentan con garantía oficial de la marca.",
-  },
-];
+const FAQS = FAQS_INICIO;
 
-function TarjetaHistoria({ item, modelo }) {
+function TarjetaHistoria({ item, modelo, decorativa = false }) {
   return (
     <article className="epsa-story-card">
       <div className="space-y-2 sm:space-y-3">
@@ -95,7 +67,7 @@ function TarjetaHistoria({ item, modelo }) {
       <div className="epsa-story-footer">
         <div className="epsa-story-avatar">
           {modelo ? (
-            <ModeloImg modelo={modelo} alt="" className="h-full w-full object-contain p-1" />
+            <ModeloImg modelo={modelo} alt={decorativa ? "" : `${modelo.nombre} — ${item.asociacion}`} className="h-full w-full object-contain p-1" />
           ) : (
             <span className="font-display text-[11px] font-bold text-white/80 sm:text-[13px]">{item.nombre.slice(0, 2).toUpperCase()}</span>
           )}
@@ -155,6 +127,7 @@ export function Testimonios() {
                 key={`f2-${item.nombre}-${idx}`}
                 item={item}
                 modelo={buscarModelo(item.modeloId, idx + 2)}
+                decorativa
               />
             ))}
           </div>

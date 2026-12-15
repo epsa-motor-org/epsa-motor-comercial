@@ -61,9 +61,9 @@ export default function Nosotros() {
         <div className="pointer-events-none absolute -bottom-48 right-[-6%] h-[520px] w-[520px] rounded-full bg-acento/20 blur-2xl" aria-hidden="true" />
         <div className="wrap relative grid items-center gap-12 pb-24 pt-14 lg:grid-cols-[1.1fr_1fr] lg:pb-28 lg:pt-20">
           <div>
-            <p className="text-[15px] font-medium text-white/60">Quiénes somos</p>
-            <h1 className="mt-3 font-display text-[3.4rem] font-bold uppercase leading-[0.9] tracking-tight sm:text-[4.5rem] lg:text-[5.5rem]">
-              Rinde más <span className="block text-acento">Gasta menos</span>
+            <p className="text-[15px] font-medium text-white/60">Quiénes somos · Rinde más, gasta menos</p>
+            <h1 className="mt-3 font-display text-[3.1rem] font-bold uppercase leading-[0.92] tracking-tight sm:text-[4.2rem] lg:text-[5rem]">
+              EPSA Motor <span className="block text-acento">Bajaj Torito</span>
             </h1>
             <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-white/75">
               Distribuidor oficial autorizado de motocars Torito Bajaj. Con más de 12 años en el mercado ofreciendo venta y financiamiento en Lima Norte y el Callao.
