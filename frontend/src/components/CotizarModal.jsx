@@ -369,8 +369,8 @@ export function CotizarProvider({ children }) {
                     aria-expanded={verTechos}
                     className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition hover:bg-slate-100/60 dark:hover:bg-white/[0.03]"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="grid h-9 w-12 shrink-0 place-items-center rounded-lg bg-white p-0.5 ring-1 ring-slate-200/70 dark:bg-[#0f1830] dark:ring-white/10">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="grid h-11 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-0.5 ring-1 ring-slate-200/80 dark:ring-white/15">
                         <IlustracionTecho tipo={techo?.id || "ninguno"} nombre={techo?.nombre || ""} className="h-full w-full" />
                       </div>
                       <div className="min-w-0 leading-tight">
@@ -407,12 +407,14 @@ export function CotizarProvider({ children }) {
                               }`}
                             >
                               {sel && (
-                                <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-marino text-white dark:bg-white dark:text-marino">
-                                  <IconCheck className="h-2.5 w-2.5" />
+                                <span className="absolute right-2 top-2 z-10 grid h-5 w-5 place-items-center rounded-full bg-marino text-white shadow-sm dark:bg-white dark:text-marino">
+                                  <IconCheck className="h-3 w-3" />
                                 </span>
                               )}
-                              <IlustracionTecho tipo={t.id} nombre={t.nombre} className="h-11 w-16" />
-                              <span className="mt-1 line-clamp-1 text-[12px] font-semibold leading-tight text-marino dark:text-white" title={t.nombre}>
+                              <div className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-white p-1">
+                                <IlustracionTecho tipo={t.id} nombre={t.nombre} className="h-full w-full transition duration-200 hover:scale-105" />
+                              </div>
+                              <span className="mt-1.5 line-clamp-1 text-[12px] font-semibold leading-tight text-marino dark:text-white" title={t.nombre}>
                                 {t.precio ? nombreTechoCorto(t.nombre) : "Sin techo"}
                               </span>
                               <span className="cifra text-[11px] font-medium text-slate-500 dark:text-slate-400">

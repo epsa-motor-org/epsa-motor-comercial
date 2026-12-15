@@ -41,7 +41,7 @@ const DESCRIPCION_TECHO = {
   lona: "Cubierta de lona sobre estructura metálica.",
   clasico: "Techo de fibra de línea clásica.",
   equipado: "Techo de fibra clásica con su equipamiento completo.",
-  deportivo: "Techo de fibra de línea deportiva.",
+  deportivo: "Techo de fibra deportiva con escotilla superior abatible.",
 };
 
 // Qué significa cada dato del motor y del chasis
@@ -160,8 +160,8 @@ export default function Sedes() {
           <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
             {TECHOS.map((t) => (
               <li key={t.id} className="group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.04] transition hover:-translate-y-0.5 hover:shadow-cardHover dark:bg-[#101c33] dark:ring-white/10" data-techo={t.id}>
-                <div className="bg-gradient-to-b from-white to-escenario px-2 pt-4 dark:from-[#16294a] dark:to-[#101c33]">
-                  <IlustracionTecho tipo={t.id} nombre={t.nombre} className="w-full transition duration-500 group-hover:scale-[1.03]" />
+                <div className="bg-white px-2 pt-3">
+                  <IlustracionTecho tipo={t.id} nombre={t.nombre} className="aspect-[4/3] w-full transition duration-500 group-hover:scale-[1.03]" />
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <h3 className="font-display text-[1.35rem] font-bold uppercase leading-none text-marino dark:text-white">{t.precio ? t.nombre : "Sin techo"}</h3>
@@ -172,7 +172,7 @@ export default function Sedes() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-[12.5px] text-slate-500">Ilustraciones referenciales.</p>
+          <p className="mt-4 text-[12.5px] text-slate-500">Imágenes referenciales.</p>
         </div>
       </section>
 
