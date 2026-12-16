@@ -94,9 +94,14 @@ try {
   if (indexable) {
     const hoy = new Date().toISOString().slice(0, 10);
     const urls = rutas
-      .map(({ pagina }) => `  <url><loc>${escapar(pagina.url)}</loc><lastmod>${hoy}</lastmod></url>`)
+      .map(({ pagina }) => {
+        const imgTag = pagina.sitemapImage?.loc
+          ? `<image:image><image:loc>${escapar(pagina.sitemapImage.loc)}</image:loc><image:title>${escapar(pagina.sitemapImage.title || pagina.title)}</image:title></image:image>`
+          : "";
+        return `  <url><loc>${escapar(pagina.url)}</loc><lastmod>${hoy}</lastmod>${imgTag}</url>`;
+      })
       .join("\n");
-    await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+    await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`);
     await writeFile(join(dist, "llms.txt"), generarArchivoLlms(catalogo), "utf8");
   }
   console.info(`SEO: ${rutas.length} páginas públicas generadas (${indexable ? "indexables + sitemap + llms.txt" : "noindex"}).`);

@@ -11,6 +11,9 @@ import { Testimonios, PreguntasFrecuentes } from "../components/TestimoniosFaq";
 import AgendaVisita from "../components/AgendaVisita";
 import { IconFlecha, IconMail, IconPhone, IconPin } from "../components/Icons";
 import { WHATSAPP_NUMERO } from "../lib/config";
+import { DETALLE_SEDES } from "../data/seoContenido";
+import { slugModelo } from "../lib/modelos";
+import { rutaSede } from "../seo/paginas";
 import "../components/EpsaSecciones.css";
 
 // Respaldo y confianza EPSA Motor con imágenes oficiales de epsamotor.com.pe
@@ -154,6 +157,9 @@ export default function Home() {
 
 function TarjetaSedeInicio({ s }) {
   const meta = META_SEDE(s.nombre, s.direccion);
+  const detalle = DETALLE_SEDES[slugModelo(s.nombre)];
+  const tieneFoto = Boolean(detalle?.foto);
+  const [vista, setVista] = useState(tieneFoto ? "foto" : "mapa");
   const mapsQuery = encodeURIComponent(meta.embedQuery);
   const mapEmbedUrl = `https://maps.google.com/maps?q=${mapsQuery}&z=16&output=embed`;
   const mapDetailsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
@@ -162,13 +168,44 @@ function TarjetaSedeInicio({ s }) {
   return (
     <article className="branch-card" data-sede-inicio={s.nombre}>
       <div className="branch-card-media">
-        <iframe
-          src={mapEmbedUrl}
-          title={`Mapa de la sede EPSA Motor ${s.nombre}: ${meta.address}`}
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          allowFullScreen
-        />
+        {tieneFoto && vista === "foto" ? (
+          <img
+            src={detalle.foto}
+            alt={detalle.fotoAlt}
+            width={detalle.fotoAncho}
+            height={detalle.fotoAlto}
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <iframe
+            src={mapEmbedUrl}
+            title={`Mapa de la sede EPSA Motor ${s.nombre}: ${meta.address}`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        )}
+        {tieneFoto && (
+          <div className="branch-media-toggle" role="group" aria-label={`Vista de la sede ${s.nombre}`}>
+            <button
+              type="button"
+              onClick={() => setVista("foto")}
+              aria-pressed={vista === "foto"}
+              className={`branch-media-pill ${vista === "foto" ? "is-active" : ""}`}
+            >
+              Fachada
+            </button>
+            <button
+              type="button"
+              onClick={() => setVista("mapa")}
+              aria-pressed={vista === "mapa"}
+              className={`branch-media-pill ${vista === "mapa" ? "is-active" : ""}`}
+            >
+              Mapa
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="branch-card-body">
@@ -176,7 +213,15 @@ function TarjetaSedeInicio({ s }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <span className="branch-kicker">Sede Oficial</span>
-              <h3 className="mt-0.5 text-[1.2rem] font-bold leading-tight">{s.nombre}</h3>
+              <h3 className="mt-0.5 text-[1.2rem] font-bold leading-tight">
+                {s.direccion ? (
+                  <Link to={rutaSede(s)} className="hover:text-acento hover:underline">
+                    {s.nombre}
+                  </Link>
+                ) : (
+                  s.nombre
+                )}
+              </h3>
             </div>
             <span className="branch-status">Atención en sede</span>
           </div>

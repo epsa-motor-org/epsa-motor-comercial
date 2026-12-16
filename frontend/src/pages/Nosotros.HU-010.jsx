@@ -10,6 +10,9 @@ import ImgReal from "../components/ImgReal";
 import { IconWhatsapp, IconPhone, IconMail, IconPin, IconShield, IconCreditCard, IconDocument, IconMapArea, IconFlecha } from "../components/Icons";
 import { WHATSAPP_NUMERO } from "../lib/config";
 import { EVENTOS_TORITO, enlaceGoogleMaps } from "../data/mockData";
+import { DETALLE_SEDES } from "../data/seoContenido";
+import { slugModelo } from "../lib/modelos";
+import { rutaSede } from "../seo/paginas";
 
 // ---------------------------------------------------------------------------------------------
 // Datos de la empresa
@@ -135,17 +138,36 @@ export default function Nosotros() {
             <>
               <h3 className="text-[15px] font-semibold text-marino dark:text-white">Nuestras sedes</h3>
               <ul className="mt-4 grid gap-3">
-                {sedes.map((s) => (
-                  <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#101c33]">
-                    <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-marino text-white"><IconPin className="h-[18px] w-[18px]" /></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-marino dark:text-white">Sede {s.nombre}</p>
-                      {s.direccion && <p className="text-[13.5px] text-slate-500">{s.direccion}</p>}
-                      {s.horario && <p className="text-[12.5px] text-slate-400">{s.horario}</p>}
-                    </div>
-                    {s.direccion && <a href={enlaceGoogleMaps(s.direccion)} target="_blank" rel="noopener noreferrer" className="shrink-0 self-center rounded-full px-3 py-1.5 text-[13px] font-semibold text-marino ring-1 ring-slate-200 transition hover:bg-slate-50 dark:text-white dark:ring-white/15 dark:hover:bg-white/5">Mapa</a>}
-                  </li>
-                ))}
+                {sedes.map((s) => {
+                  const detalle = DETALLE_SEDES[slugModelo(s.nombre)];
+                  return (
+                    <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#101c33]">
+                      {detalle?.foto ? (
+                        <Link to={rutaSede(s)} className="mt-0.5 block h-14 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10" aria-label={`Ver fachada y detalle de Sede ${s.nombre}`}>
+                          <img
+                            src={detalle.foto}
+                            alt={detalle.fotoAlt}
+                            width={detalle.fotoAncho}
+                            height={detalle.fotoAlto}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover transition duration-300 hover:scale-105"
+                          />
+                        </Link>
+                      ) : (
+                        <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-marino text-white"><IconPin className="h-[18px] w-[18px]" /></span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-marino dark:text-white">
+                          {s.direccion ? <Link to={rutaSede(s)} className="hover:text-acento hover:underline">Sede {s.nombre}</Link> : `Sede ${s.nombre}`}
+                        </p>
+                        {s.direccion && <p className="text-[13.5px] text-slate-500">{s.direccion}</p>}
+                        {s.horario && <p className="text-[12.5px] text-slate-400">{s.horario}</p>}
+                      </div>
+                      {s.direccion && <a href={enlaceGoogleMaps(s.direccion)} target="_blank" rel="noopener noreferrer" className="shrink-0 self-center rounded-full px-3 py-1.5 text-[13px] font-semibold text-marino ring-1 ring-slate-200 transition hover:bg-slate-50 dark:text-white dark:ring-white/15 dark:hover:bg-white/5">Mapa</a>}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}
