@@ -102,6 +102,7 @@ function esquemaFaqs(faqs = [], id) {
 
 function esquemaOrganizacion(sedes = []) {
   const sedesConDir = sedes.filter((s) => s.direccion);
+  const fotoComas = DETALLE_SEDES.comas?.fotoOg ? imagenPublica(DETALLE_SEDES.comas.fotoOg) : null;
   return {
     "@type": "Organization",
     "@id": EMPRESA,
@@ -111,7 +112,7 @@ function esquemaOrganizacion(sedes = []) {
     description: `${EMPRESA_INFO.autorizacion}. ${EMPRESA_INFO.experiencia} en Lima Norte y Callao.`,
     url: `${SITIO}/`,
     logo: `${SITIO}/images/logo-epsa.png`,
-    image: IMAGEN,
+    image: fotoComas ? [fotoComas, IMAGEN] : IMAGEN,
     telephone: EMPRESA_INFO.telefono,
     email: EMPRESA_INFO.correo,
     sameAs: EMPRESA_INFO.redes,
@@ -156,6 +157,9 @@ function esquemaSede(sede, url) {
     ? `+51${sede.telefono.replace(/\D/g, "").slice(-9)}`
     : EMPRESA_INFO.telefono;
   const mapsQuery = encodeURIComponent(detalle?.mapsQuery || sede.direccion);
+  const fotoPrincipal = detalle?.foto ? imagenPublica(detalle.foto) : null;
+  const fotoOg = detalle?.fotoOg ? imagenPublica(detalle.fotoOg) : null;
+  const imagenesSede = [fotoOg, fotoPrincipal].filter(Boolean);
 
   return {
     "@type": ["MotorcycleDealer", "AutomotiveBusiness"],
@@ -163,7 +167,17 @@ function esquemaSede(sede, url) {
     url,
     name: `EPSA Motor ${sede.nombre}`,
     description: detalle?.resumenLocal || `Sede autorizada de EPSA Motor en ${sede.nombre} para venta y crédito directo de mototaxis Bajaj Torito.`,
-    image: IMAGEN,
+    image: imagenesSede.length > 1 ? imagenesSede : imagenesSede[0] || IMAGEN,
+    ...(fotoPrincipal && {
+      photo: {
+        "@type": "ImageObject",
+        url: fotoPrincipal,
+        contentUrl: fotoPrincipal,
+        width: detalle.fotoAncho || 1344,
+        height: detalle.fotoAlto || 756,
+        caption: detalle.fotoAlt || `Fachada de EPSA Motor Sede ${sede.nombre}`,
+      },
+    }),
     telephone: telefono,
     email: EMPRESA_INFO.correo,
     priceRange: "S/ 11,699 - S/ 19,500",
@@ -202,7 +216,7 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
   const sede = sedes.find((s) => s.direccion && rutaSede(s) === path);
   const guia = path.startsWith("/guias/") ? guiaPorSlug(path.slice("/guias/".length)) : null;
   const url = SITIO + path;
-  let title, description, image = IMAGEN, ogType = "website", graph;
+  let title, description, image = IMAGEN, imageAlt, imageWidth, imageHeight, sitemapImage, ogType = "website", graph;
 
   if (base) {
     [title, description] = base;
@@ -231,6 +245,18 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
     }
 
     if (path === "/sedes") {
+      if (DETALLE_SEDES.comas?.fotoOg || DETALLE_SEDES.comas?.foto) {
+        image = imagenPublica(DETALLE_SEDES.comas.fotoOg || DETALLE_SEDES.comas.foto);
+        imageAlt = DETALLE_SEDES.comas.fotoAlt;
+        if (DETALLE_SEDES.comas.fotoOg) {
+          imageWidth = 1200;
+          imageHeight = 630;
+        }
+        sitemapImage = {
+          loc: imagenPublica(DETALLE_SEDES.comas.foto || DETALLE_SEDES.comas.fotoOg),
+          title: DETALLE_SEDES.comas.fotoAlt,
+        };
+      }
       const faqSedes = esquemaFaqs(FAQS_SEDES, `${url}#faqs`);
       if (faqSedes) graph.push(faqSedes);
     }
@@ -268,6 +294,7 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
     title = `${modelo.nombre} Bajaj: ${detalle} | EPSA Motor`;
     description = `Consulta la ficha técnica, colores y crédito directo del ${modelo.nombre} en EPSA Motor.${conPrecio ? ` Precio referencial sin techo desde S/ ${precioBase.toLocaleString("es-PE")}.` : ""} Placa SUNARP gratis en Comas, Puente Piedra y Ventanilla.`;
     image = imagenPublica(modelo.imagenApi || modelo.imagen);
+    sitemapImage = { loc: image, title: modelo.nombre };
     ogType = "product";
     const props = propiedadesProducto(modelo);
     graph = [
@@ -303,6 +330,18 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
     const detalle = DETALLE_SEDES[slug];
     title = `Mototaxis Bajaj Torito en ${sede.nombre} | EPSA Motor`;
     description = `Visita EPSA Motor en ${sede.nombre} (${sede.direccion}). Compara modelos Bajaj Torito 4V, 2T y Crom Plus, evalúa tu crédito directo sin Infocorp y obtén tu placa SUNARP gratis.`;
+    if (detalle?.fotoOg || detalle?.foto) {
+      image = imagenPublica(detalle.fotoOg || detalle.foto);
+      imageAlt = detalle.fotoAlt || title;
+      if (detalle.fotoOg) {
+        imageWidth = 1200;
+        imageHeight = 630;
+      }
+      sitemapImage = {
+        loc: imagenPublica(detalle.foto || detalle.fotoOg),
+        title: detalle.fotoAlt || title,
+      };
+    }
     graph = [
       esquemaSede(sede, url),
       migas([["Sedes", "/sedes"], [sede.nombre, path]]),
@@ -334,7 +373,18 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
     return { title: path.startsWith("/admin") ? "Gestión comercial | EPSA Motor" : "EPSA Motor" };
   }
 
-  return { title, description, url, image, ogType, schema: { "@context": CONTEXTO, "@graph": graph.filter(Boolean) } };
+  return {
+    title,
+    description,
+    url,
+    image,
+    ...(imageAlt && { imageAlt }),
+    ...(imageWidth && { imageWidth }),
+    ...(imageHeight && { imageHeight }),
+    ...(sitemapImage && { sitemapImage }),
+    ogType,
+    schema: { "@context": CONTEXTO, "@graph": graph.filter(Boolean) },
+  };
 }
 
 // Genera el archivo /llms.txt actualizado a partir del catálogo y sedes reales del build
@@ -349,7 +399,8 @@ export function generarLlmsTxt(modelos = [], sedes = []) {
     const slug = slugModelo(s.nombre);
     const detalle = DETALLE_SEDES[slug];
     const zonas = detalle?.distritosAtendidos?.length ? ` · Cobertura: ${detalle.distritosAtendidos.join(", ")}` : "";
-    return `- [Sede ${s.nombre}](${SITIO}${rutaSede(s)}): ${s.direccion} (${s.horario || EMPRESA_INFO.horarioDefault})${zonas}`;
+    const foto = detalle?.foto ? ` · Fachada oficial: ${SITIO}${detalle.foto}` : "";
+    return `- [Sede ${s.nombre}](${SITIO}${rutaSede(s)}): ${s.direccion} (${s.horario || EMPRESA_INFO.horarioDefault})${zonas}${foto}`;
   });
   const lineasGuias = GUIAS_SEO.map((g) => `- [${g.titulo}](${SITIO}${rutaGuia(g)}): ${g.metaDescription}`);
 
@@ -396,6 +447,7 @@ ${EMPRESA_INFO.redes.map((r) => `- ${r}`).join("\n")}
 export function etiquetasSeo(pagina, indexable) {
   const meta = (name, content) => ({ tag: "meta", name, content });
   const og = (property, content) => ({ tag: "meta", property, content });
+  const imgAlt = pagina.imageAlt || pagina.title;
   return [
     meta("robots", indexable && pagina.url ? "index, follow, max-image-preview:large" : "noindex, follow"),
     ...(pagina.url ? [
@@ -403,10 +455,14 @@ export function etiquetasSeo(pagina, indexable) {
       meta("description", pagina.description),
       og("og:type", pagina.ogType || "website"), og("og:site_name", "EPSA Motor"), og("og:locale", "es_PE"),
       og("og:url", pagina.url), og("og:title", pagina.title), og("og:description", pagina.description),
-      og("og:image", pagina.image), og("og:image:alt", pagina.title),
+      og("og:image", pagina.image), og("og:image:alt", imgAlt),
+      ...(pagina.imageWidth && pagina.imageHeight ? [
+        og("og:image:width", String(pagina.imageWidth)),
+        og("og:image:height", String(pagina.imageHeight)),
+      ] : []),
       meta("twitter:card", "summary_large_image"),
       meta("twitter:title", pagina.title), meta("twitter:description", pagina.description),
-      meta("twitter:image", pagina.image), meta("twitter:image:alt", pagina.title),
+      meta("twitter:image", pagina.image), meta("twitter:image:alt", imgAlt),
     ] : []),
   ];
 }

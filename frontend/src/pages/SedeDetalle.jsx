@@ -61,6 +61,29 @@ export default function SedeDetalle() {
       </section>
 
       <div className="wrap max-w-5xl py-12 lg:py-16">
+        {/* Foto oficial de la fachada de la sede */}
+        {detalle?.foto && (
+          <figure className="mb-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card dark:border-white/15 dark:bg-[#101c33]">
+            <img
+              src={detalle.foto}
+              alt={detalle.fotoAlt || `Fachada de EPSA Motor Sede ${sede.nombre} en ${sede.direccion}`}
+              width={detalle.fotoAncho || 1344}
+              height={detalle.fotoAlto || 756}
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[16/9] w-full object-cover"
+            />
+            <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 px-5 py-3 text-[13px] text-slate-600 dark:border-white/10 dark:text-slate-300">
+              <span>
+                <strong className="text-marino dark:text-white">Sede {sede.nombre}</strong> — {sede.direccion}
+              </span>
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-acento dark:text-red-300">
+                Distribuidor oficial Bajaj Torito
+              </span>
+            </figcaption>
+          </figure>
+        )}
+
         {/* Dirección, horario, contacto y mapa */}
         <section className="grid gap-6 lg:grid-cols-[1.05fr_1fr]" aria-labelledby="datos-sede">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-white/15 dark:bg-[#101c33] sm:p-7">

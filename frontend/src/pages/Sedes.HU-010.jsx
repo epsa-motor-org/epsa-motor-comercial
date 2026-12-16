@@ -16,7 +16,8 @@ import { useTechos } from "../servicios/techos";
 import { formatoTelefono, limpiarTelefono } from "../lib/validar";
 import { WHATSAPP_NUMERO } from "../lib/config";
 import { rutaSede } from "../seo/paginas";
-import { FAQS_SEDES } from "../data/seoContenido";
+import { DETALLE_SEDES, FAQS_SEDES } from "../data/seoContenido";
+import { slugModelo } from "../lib/modelos";
 
 // ---------------------------------------------------------------------------------------------
 // Contenido fijo de la página
@@ -205,9 +206,12 @@ export default function Sedes() {
 function Localizador({ sedes, cotizar }) {
   const [sel, setSel] = useState(0);
   const [mapaListo, setMapaListo] = useState("");
+  const [vistaMovil, setVistaMovil] = useState("foto");
   const [copiada, setCopiada] = useState("");
   const botones = useRef([]);
   const s = sedes[Math.min(sel, sedes.length - 1)];
+  const detalle = s ? DETALLE_SEDES[slugModelo(s.nombre)] : null;
+  const tieneFoto = Boolean(detalle?.foto);
 
   function teclas(e, i) {
     const paso = ["ArrowDown", "ArrowRight"].includes(e.key) ? 1 : ["ArrowUp", "ArrowLeft"].includes(e.key) ? -1 : 0;
@@ -250,10 +254,60 @@ function Localizador({ sedes, cotizar }) {
         </div>
       </div>
 
-      {/* Sede elegida: mapa, datos y acciones */}
+      {/* Sede elegida: fachada, mapa, datos y acciones */}
       {s && (
         <div key={s.id} className="fade-in min-w-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-card dark:border-white/10 dark:bg-[#121a2b]" role="tabpanel" aria-label={`Sede ${s.nombre}`}>
-          {s.direccion && (
+          {s.direccion && tieneFoto ? (
+            <div className="bg-escenario dark:bg-escenario-oscuro">
+              <div className="grid md:grid-cols-2">
+                <figure className={`relative h-64 overflow-hidden sm:h-80 lg:h-96 ${vistaMovil === "mapa" ? "hidden md:block" : "block"}`}>
+                  <img
+                    src={detalle.foto}
+                    alt={detalle.fotoAlt}
+                    width={detalle.fotoAncho}
+                    height={detalle.fotoAlto}
+                    loading="eager"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-marino/85 via-marino/35 to-transparent" aria-hidden="true" />
+                  <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-marino px-3 py-1.5 text-[12.5px] font-semibold text-white shadow-card"><IconPin className="h-3.5 w-3.5 text-red-300" /> Sede {s.nombre}</span>
+                  <figcaption className="pointer-events-none absolute bottom-3 left-3 right-28 text-[12px] font-medium text-white/95 md:right-3">
+                    Fachada real · {s.direccion}
+                  </figcaption>
+                </figure>
+                <div className={`relative h-64 sm:h-80 lg:h-96 md:border-l md:border-slate-200/80 md:dark:border-white/10 ${vistaMovil === "foto" ? "hidden md:block" : "block"}`}>
+                  {mapaListo !== s.id && <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-100 to-slate-200 dark:from-white/5 dark:to-white/10" aria-hidden="true" />}
+                  <iframe title={`Mapa de la sede ${s.nombre}`} src={enlaceMapaEmbebido(s.direccion)} onLoad={() => setMapaListo(s.id)} loading="lazy"
+                    className={`relative h-full w-full border-0 transition-opacity duration-500 ${mapaListo === s.id ? "opacity-100" : "opacity-0"}`} />
+                  <a href={enlaceGoogleMaps(s.direccion)} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[12.5px] font-semibold text-marino shadow-cardHover transition hover:bg-marino-50">Abrir en Google Maps <IconFlecha className="h-3.5 w-3.5" /></a>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-[#101c33] md:hidden">
+                <div className="inline-flex rounded-full bg-slate-100 p-0.5 dark:bg-white/10" role="group" aria-label={`Cambiar vista de sede ${s.nombre}`}>
+                  <button
+                    type="button"
+                    onClick={() => setVistaMovil("foto")}
+                    aria-pressed={vistaMovil === "foto"}
+                    className={`rounded-full px-3 py-1 text-[12px] font-semibold transition ${vistaMovil === "foto" ? "bg-marino text-white" : "text-slate-600 dark:text-slate-300"}`}
+                  >
+                    Fachada
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVistaMovil("mapa")}
+                    aria-pressed={vistaMovil === "mapa"}
+                    className={`rounded-full px-3 py-1 text-[12px] font-semibold transition ${vistaMovil === "mapa" ? "bg-marino text-white" : "text-slate-600 dark:text-slate-300"}`}
+                  >
+                    Mapa
+                  </button>
+                </div>
+                <a href={enlaceGoogleMaps(s.direccion)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] font-semibold text-marino hover:underline dark:text-white">
+                  Google Maps <IconFlecha className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+          ) : s.direccion && (
             <div className="relative h-64 bg-escenario dark:bg-escenario-oscuro sm:h-80 lg:h-96">
               {mapaListo !== s.id && <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-100 to-slate-200 dark:from-white/5 dark:to-white/10" aria-hidden="true" />}
               <iframe title={`Mapa de la sede ${s.nombre}`} src={enlaceMapaEmbebido(s.direccion)} onLoad={() => setMapaListo(s.id)} loading="lazy"
