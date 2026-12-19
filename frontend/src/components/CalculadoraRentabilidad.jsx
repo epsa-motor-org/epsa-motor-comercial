@@ -64,10 +64,10 @@ export default function CalculadoraRentabilidad() {
           <div className="earnings-controls">
             <figure className="earnings-journey earnings-journey--photo">
               <img
-                src="/images/epsa/calculator/ganancia-diaria.webp"
-                alt="Conductor trabajando durante su jornada diaria con un mototaxi"
-                width={1600}
-                height={800}
+                src="/images/epsa/calculator/ganancia-diaria.webp?v=2"
+                alt="Conductor peruano con chaleco EPSA Motor junto a su mototaxi Bajaj Torito 4V en jornada diaria"
+                width={1280}
+                height={640}
                 decoding="async"
                 loading="lazy"
               />
@@ -168,10 +168,10 @@ export default function CalculadoraRentabilidad() {
           <div className="earnings-result" aria-live="polite">
             <figure className="earnings-result__visual earnings-result__visual--photo">
               <img
-                src="/images/epsa/calculator/ahorro-gnv.webp"
-                alt="Conductor revisando la ganancia obtenida con su mototaxi"
-                width={1600}
-                height={878}
+                src="/images/epsa/calculator/ahorro-gnv.webp?v=2"
+                alt="Mototaxi Bajaj Torito 4V abasteciendo GNV por la compuerta posterior derecha en estación de Lima"
+                width={1280}
+                height={720}
                 decoding="async"
                 loading="lazy"
               />
