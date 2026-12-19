@@ -151,6 +151,10 @@ export const DETALLE_SEDES = {
     mapsQuery: "TORITO BAJAJ EPSA MOTOR - SEDE PUENTE PIEDRA",
     region: "Lima",
     codigoPostal: "15118",
+    foto: "/images/epsa/branches/sede-puente-piedra-referencial.webp",
+    fotoAlt: "Showroom referencial de EPSA Motor Sede Puente Piedra con mototaxis Bajaj Torito",
+    fotoAncho: 1344,
+    fotoAlto: 756,
     distritosAtendidos: ["Puente Piedra", "Ancón", "Santa Rosa", "Carabayllo", "Ventanilla Norte"],
     resumenLocal: "Nuestra sede en Puente Piedra (Asoc. de Viv. Los Rosales, Mz. C, Lote 9) acerca el catálogo oficial Bajaj Torito a conductores de Puente Piedra, Ancón, Santa Rosa y Carabayllo. Recibe cotización transparente al contado o en cuotas y revisa las versiones a GLP, GNV y gasolina ideales para rutas exigentes.",
     comoLlegar: "Fácil acceso por el eje de la Panamericana Norte en Puente Piedra, a pocos minutos de los principales paraderos de transporte del distrito y de rutas hacia Ancón, Santa Rosa y Carabayllo.",
@@ -180,6 +184,10 @@ export const DETALLE_SEDES = {
     mapsQuery: "TORITO BAJAJ EPSA MOTOR - SEDE VENTANILLA",
     region: "Callao",
     codigoPostal: "07066",
+    foto: "/images/epsa/branches/sede-ventanilla-referencial.webp",
+    fotoAlt: "Showroom referencial de EPSA Motor Sede Ventanilla en Callao con mototaxis Bajaj Torito",
+    fotoAncho: 1344,
+    fotoAlto: 756,
     distritosAtendidos: ["Ventanilla", "Mi Perú", "Callao", "Pachacútec", "Oquendo"],
     resumenLocal: "Nuestra sede de Ventanilla, en Av. José Olaya Balandra Mz. Z, Lote 9, atiende directamente a mototaxistas y emprendedores de Ventanilla, Mi Perú, Pachacútec y todo el Callao. Ven a conocer las unidades Bajaj Torito nuevas con garantía oficial de Crosland Perú y trámite SUNARP gratuito.",
     comoLlegar: "Ubicada en Av. José Olaya Balandra Mz. Z, Lote 9, Ventanilla (Callao), con acceso directo desde la Av. Néstor Gambetta y rutas internas de Ventanilla, Mi Perú y Pachacútec.",
@@ -240,6 +248,8 @@ export const GUIAS_SEO = [
   {
     slug: "torito-4v-glp-vs-gnv-vs-gasolina",
     categoria: "Comparativa de combustible",
+    imagen: "/images/epsa/finder-combustible-glp-v2.webp",
+    imagenAlt: "Mototaxi Bajaj Torito 4V cargando combustible GLP en estación de Lima",
     titulo: "Torito 4V GLP vs GNV vs Gasolina: ¿cuál conviene más en Lima en 2026?",
     metaTitle: "Torito 4V GLP vs GNV vs Gasolina en Lima: comparativa | EPSA Motor",
     metaDescription: "Compara potencia, torque, tanques y ahorro diario del Bajaj Torito 4V GLP, GNV y Gasolina. Descubre cuál rinde más en Lima Norte y Callao.",
@@ -262,6 +272,9 @@ export const GUIAS_SEO = [
     secciones: [
       {
         titulo: "1. Cuándo elegir el Torito 4V GLP",
+        imagen: "/images/epsa/finder-combustible-glp-v2.webp",
+        imagenAlt: "Abastecimiento de GLP en un mototaxi Bajaj Torito 4V en Lima",
+        modeloId: "torito-4v-glp",
         parrafos: [
           "El Torito 4V GLP es el modelo más solicitado en nuestras sedes de Comas, Puente Piedra y Ventanilla porque combina 10.33 HP y 18 Nm de torque con un ahorro cercano al 40% diario en combustible.",
           "Su sistema dual (tanque de 20.6 L de GLP más respaldo de 3 L de gasolina) te da tranquilidad en cualquier distrito sin depender de pocos puntos de abastecimiento.",
@@ -269,6 +282,9 @@ export const GUIAS_SEO = [
       },
       {
         titulo: "2. Cuándo elegir el Torito 4V GNV",
+        imagen: "/images/epsa/finder-combustible-gnv.webp",
+        imagenAlt: "Mototaxi Bajaj Torito 4V abasteciendo gas natural vehicular GNV",
+        modeloId: "torito-4v-gnv",
         parrafos: [
           "El gas natural vehicular (GNV) ofrece el costo por kilómetro más bajo del mercado peruano (aproximadamente 60% de ahorro frente a gasolina). Para conductores que superan los 100 a 140 km por jornada, esa diferencia ayuda a cubrir gran parte de la cuota mensual.",
           "Antes de decidirte por GNV, verifica que exista un grifo GNV en tu ruta diaria en Comas, Los Olivos, Puente Piedra o Callao para no perder tiempo en recargas.",
@@ -276,6 +292,9 @@ export const GUIAS_SEO = [
       },
       {
         titulo: "3. Cuándo elegir el Torito 4V a Gasolina (GSL)",
+        imagen: "/images/epsa/finder-combustible-gasolina.webp",
+        imagenAlt: "Mototaxi Bajaj Torito 4V a gasolina listo para rutas con pendientes",
+        modeloId: "torito-4v-gsl",
         parrafos: [
           "Con 10.73 HP y 20 Nm de torque, el Torito 4V GSL ofrece la respuesta más contundente al arrancar con pasajeros en subidas pronunciadas.",
           "Es la alternativa práctica si trabajas en zonas con cerros o rutas donde el abastecimiento de GLP/GNV queda alejado de tu paradero.",
@@ -297,6 +316,8 @@ export const GUIAS_SEO = [
   {
     slug: "torito-4v-vs-2t-vs-crom-plus",
     categoria: "Guía de compra",
+    imagen: "/images/epsa/guia-familias-torito.webp",
+    imagenAlt: "Comparativa visual de las familias Bajaj Torito 4V, Crom Plus y 2T en exhibición EPSA Motor",
     titulo: "Torito 4V vs Torito 2T vs Crom Plus: diferencias y cuál elegir",
     metaTitle: "Torito 4V vs Torito 2T vs Crom Plus: diferencias | EPSA Motor",
     metaDescription: "Compara las 3 familias Bajaj Torito disponibles en Perú: 4 Válvulas (236.2 cc), Crom Plus (198.88 cc) y 2 Tiempos (145.45 cc).",
@@ -318,18 +339,27 @@ export const GUIAS_SEO = [
     secciones: [
       {
         titulo: "1. Línea 2 Tiempos (Torito 2T UG GSL y GLP)",
+        imagen: "/images/epsa/finder-prioridad-inversion.webp",
+        imagenAlt: "Mototaxi Bajaj Torito 2 tiempos económico para iniciar negocio",
+        modeloId: "torito-2t-ug-glp",
         parrafos: [
           "Si buscas arrancar tu propio negocio de mototaxi con la inversión más accesible del catálogo oficial Bajaj, los modelos 2T UG son ligeros (325 a 340 kg), ágiles en calles angostas y muy fáciles de mantener.",
         ],
       },
       {
         titulo: "2. Línea Crom Plus (4 Tiempos · 198.88 cc)",
+        imagen: "/images/epsa/finder-pasajeros.webp",
+        imagenAlt: "Mototaxi Bajaj Torito Crom Plus 4 tiempos trabajando en transporte de pasajeros",
+        modeloId: "torito-crom-plus-glp",
         parrafos: [
           "La serie Crom Plus sigue siendo una alternativa sólida de 4 tiempos con refrigeración forzada por aire y aceite, disponible en Gasolina, GLP y GNV, ideal para quienes buscan un precio intermedio con economía diaria comprobada.",
         ],
       },
       {
         titulo: "3. Nueva generación 4 Válvulas (Torito 4V, Torito 250 4V y Maxima 4V)",
+        imagen: "/images/epsa/finder-prioridad-potencia.webp",
+        imagenAlt: "Mototaxi Bajaj Torito 4V de 236.2 cc con mayor potencia y torque para subidas",
+        modeloId: "torito-250-4v-glp",
         parrafos: [
           "Incorpora motor de 236.2 cc de 4 válvulas, encendido instantáneo ISG, retroceso directo en el manubrio y triple filtrado de aceite. Además, el Torito 250 4V GLP suma llantas aro 10 y doble suspensión delantera para pistas exigentes, y el Torito Maxima 4V GLP entrega 11.06 HP para mayor exigencia de carga y pasajeros.",
         ],
@@ -350,6 +380,9 @@ export const GUIAS_SEO = [
   {
     slug: "precio-mototaxi-bajaj-torito-peru",
     categoria: "Precios y presupuesto",
+    imagen: "/images/epsa/guia-precios-techos.webp",
+    imagenAlt: "Mototaxis Bajaj Torito con techo clásico y techo deportivo en exhibición EPSA Motor",
+    mostrarGaleriaTechos: true,
     titulo: "¿Cuánto cuesta un mototaxi Bajaj Torito en Perú? Precios, techos y cuotas",
     metaTitle: "Precio de mototaxi Bajaj Torito en Perú 2026: modelos y techos | EPSA Motor",
     metaDescription: "Conoce el precio referencial de los mototaxis Bajaj Torito 2T, Crom Plus, 4V y 250 en Lima Norte y Callao, cuánto suma el techo y qué trámites vienen gratis.",
@@ -369,12 +402,16 @@ export const GUIAS_SEO = [
     secciones: [
       {
         titulo: "1. ¿Por qué el precio se publica sin techo?",
+        imagen: "/images/epsa/guia-precios-techos.webp",
+        imagenAlt: "Comparación en tienda de techos de fibra clásico y deportivo para Bajaj Torito",
         parrafos: [
           "Cada asociación y ruta tiene preferencias distintas de carrocería y techo. Al publicar el precio base transparente de la moto sin techo, puedes elegir en vivo entre lona, fibra clásica, equipada o deportiva y ver el total exacto antes de cotizar.",
         ],
       },
       {
         titulo: "2. ¿Qué debes verificar para evitar cobros ocultos?",
+        imagen: "/images/epsa/benefit-tramite-placa-modelo-real-v2.webp",
+        imagenAlt: "Placa y tarjeta de propiedad SUNARP incluidas gratis con tu Bajaj Torito en EPSA Motor",
         parrafos: [
           "Al comparar concesionarios en Lima Norte o Callao, confirma siempre tres puntos: que sea distribuidor autorizado por Crosland Perú S.A.C. (garantía oficial de fábrica), si el trámite de placa y tarjeta SUNARP está incluido sin costo adicional, y el detalle real de las cuotas y requisitos de financiamiento.",
         ],
@@ -395,6 +432,8 @@ export const GUIAS_SEO = [
   {
     slug: "tramite-placa-tarjeta-propiedad-sunarp-mototaxi",
     categoria: "Trámites y documentos",
+    imagen: "/images/epsa/benefit-tramite-placa-modelo-real-v2.webp",
+    imagenAlt: "Placa vehicular y tarjeta de propiedad SUNARP junto a un Bajaj Torito nuevo en EPSA Motor",
     titulo: "Trámite de placa y tarjeta de propiedad SUNARP para mototaxi nuevo en Lima y Callao",
     metaTitle: "Placa y tarjeta de propiedad SUNARP para mototaxi nuevo | EPSA Motor",
     metaDescription: "Todo sobre la inscripción de placa y tarjeta de propiedad SUNARP al comprar un mototaxi Bajaj Torito nuevo en Lima Norte y Callao. En EPSA Motor es gratis.",
@@ -414,12 +453,16 @@ export const GUIAS_SEO = [
     secciones: [
       {
         titulo: "1. Por qué importa comprar en un distribuidor autorizado",
+        imagen: "/images/epsa/nosotros-respaldo-comercial.webp",
+        imagenAlt: "Respaldo comercial oficial de EPSA Motor autorizado por Crosland Perú",
         parrafos: [
           "La inscripción de un vehículo menor nuevo ante SUNARP exige documentación aduanera y de importación en regla (DUA/DAM y carta de características emitida por el representante oficial). Al comprar en EPSA Motor, concesionario autorizado por Crosland Perú S.A.C., todo el expediente sale validado desde el primer día.",
         ],
       },
       {
         titulo: "2. Qué revisas el día de la entrega en sede",
+        imagen: "/images/epsa/credito-directo-hero.webp",
+        imagenAlt: "Entrega de llaves de mototaxi Bajaj Torito nuevo en sede EPSA Motor",
         parrafos: [
           "Antes de retirar tu Torito en Comas, Puente Piedra o Ventanilla, verificas junto a tu asesor el número de serie/motor, el color, el techo instalado, los accesorios de fábrica, el manual de garantía oficial Bajaj y el estado de tu trámite de placa y tarjeta de propiedad.",
         ],

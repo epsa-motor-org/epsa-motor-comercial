@@ -1,11 +1,14 @@
-// Detalle de guía SEO/GEO con respuesta citable, tabla comparativa, modelos relacionados y FAQs
+// Detalle de guía SEO/GEO con portada visual, imágenes por sección, galería de techos, modelos y FAQs
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../store/appStore.jsx";
 import { useCotizar } from "../components/CotizarModal";
+import ModeloImg from "../components/ModeloImg";
+import IlustracionTecho from "../components/IlustracionTecho";
 import WhatsAppButton from "../components/WhatsAppButton.HU-013";
 import { IconFlecha } from "../components/Icons";
 import { GUIAS_SEO, guiaPorSlug } from "../data/seoContenido";
-import { formatoSoles } from "../data/mockData";
+import { formatoSoles, SIN_TECHO } from "../data/mockData";
+import { useTechos } from "../servicios/techos";
 import { rutaGuia } from "../seo/paginas";
 import { NotFound } from "./Errores";
 
@@ -13,6 +16,7 @@ export default function GuiaDetalle() {
   const { slug } = useParams();
   const { publicos } = useApp();
   const cotizar = useCotizar();
+  const TECHOS = useTechos();
   const guia = guiaPorSlug(slug);
 
   if (!guia) return <NotFound />;
@@ -47,6 +51,26 @@ export default function GuiaDetalle() {
       </header>
 
       <div className="wrap max-w-4xl py-10 lg:py-14">
+        {/* Portada visual de la guía */}
+        {guia.imagen && (
+          <figure className="mb-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card dark:border-white/15 dark:bg-[#101c33]">
+            <img
+              src={guia.imagen}
+              alt={guia.imagenAlt || guia.titulo}
+              width={1280}
+              height={720}
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[16/9] w-full object-cover"
+            />
+            {guia.imagenAlt && (
+              <figcaption className="border-t border-slate-200/80 px-5 py-3 text-[13px] text-slate-500 dark:border-white/10 dark:text-slate-400">
+                {guia.imagenAlt}
+              </figcaption>
+            )}
+          </figure>
+        )}
+
         {/* Bloque de respuesta directa (optimizado para Google AI Overviews, ChatGPT y Perplexity) */}
         <section className="rounded-3xl border-l-4 border-acento bg-escenario/70 p-6 dark:bg-[#101c33] sm:p-7" aria-labelledby="respuesta-rapida">
           <h2 id="respuesta-rapida" className="text-[13px] font-bold uppercase tracking-[0.12em] text-acento dark:text-red-300">
@@ -83,33 +107,103 @@ export default function GuiaDetalle() {
           </section>
         )}
 
-        {/* Secciones editoriales */}
+        {/* Galería visual de tipos de techo cuando la guía trata precios y techos */}
+        {guia.mostrarGaleriaTechos && TECHOS.length > 0 && (
+          <section className="mt-10" aria-labelledby="galeria-techos-guia">
+            <h2 id="galeria-techos-guia" className="titulo-sm">Opciones de techo disponibles al cotizar</h2>
+            <p className="mt-2 text-[14.5px] text-slate-600 dark:text-slate-300">
+              Imágenes referenciales de cada configuración de techo y su adicional aproximado sobre el precio base del Torito.
+            </p>
+            <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              {TECHOS.map((o) => (
+                <li key={o.id} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 text-center dark:border-white/10 dark:bg-[#101c33]">
+                  <div className="aspect-[4/3] overflow-hidden rounded-xl bg-white p-1.5">
+                    <IlustracionTecho tipo={o.id} nombre={o.nombre} color="Rojo" className="h-full w-full" />
+                  </div>
+                  <p className="mt-2.5 text-[13px] font-bold leading-tight text-marino dark:text-white">
+                    {o.id === SIN_TECHO.id ? "Sin techo" : o.nombre}
+                  </p>
+                  <p className="cifra mt-1 text-[12.5px] font-semibold text-acento dark:text-red-300">
+                    {o.precio ? `+ ${formatoSoles(o.precio)}` : "S/ 0"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Secciones editoriales acompañadas de imagen real del tema o modelo nombrado */}
         <div className="mt-10 space-y-8">
-          {guia.secciones.map((sec) => (
-            <section key={sec.titulo}>
-              <h2 className="titulo-sm">{sec.titulo}</h2>
-              <div className="mt-3 space-y-3 text-[15.5px] leading-relaxed text-slate-600 dark:text-slate-300">
-                {sec.parrafos.map((p) => <p key={p}>{p}</p>)}
-              </div>
-            </section>
-          ))}
+          {guia.secciones.map((sec, idx) => {
+            const modeloSeccion = sec.modeloId ? publicos.find((m) => m.id === sec.modeloId) : null;
+            const invertir = idx % 2 === 1;
+            return (
+              <section key={sec.titulo} className="grid items-center gap-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#101c33] sm:p-7 md:grid-cols-2">
+                <div className={invertir ? "md:order-2" : ""}>
+                  <h2 className="titulo-sm">{sec.titulo}</h2>
+                  <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    {sec.parrafos.map((p) => <p key={p}>{p}</p>)}
+                  </div>
+                  {modeloSeccion && (
+                    <Link
+                      to={`/modelos/${modeloSeccion.id}`}
+                      className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold text-acento hover:underline dark:text-red-300"
+                    >
+                      Ver {modeloSeccion.nombre} ({Number(modeloSeccion.precioDesde) > 0 ? formatoSoles(modeloSeccion.precioDesde) : "Ficha"}) <IconFlecha className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+
+                {(sec.imagen || modeloSeccion) && (
+                  <div className={invertir ? "md:order-1" : ""}>
+                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-escenario dark:border-white/10 dark:bg-escenario-oscuro">
+                      {sec.imagen ? (
+                        <img
+                          src={sec.imagen}
+                          alt={sec.imagenAlt || sec.titulo}
+                          loading="lazy"
+                          decoding="async"
+                          className="aspect-[16/10] w-full object-cover"
+                        />
+                      ) : (
+                        <ModeloImg
+                          modelo={modeloSeccion}
+                          alt={`Mototaxi ${modeloSeccion.nombre} — ${sec.titulo}`}
+                          className="aspect-[16/10] w-full object-contain p-4"
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
 
-        {/* Modelos mencionados en esta guía */}
+        {/* Modelos mencionados en esta guía con foto real */}
         {modelos.length > 0 && (
           <section className="mt-12 border-t border-slate-200 pt-10 dark:border-white/10" aria-labelledby="modelos-guia">
             <h2 id="modelos-guia" className="titulo-sm">Modelos mencionados en esta guía</h2>
             <ul className="mt-5 grid gap-4 sm:grid-cols-2">
               {modelos.map((m) => (
-                <li key={m.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#101c33]">
-                  <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{m.combustible} · {m.resumen?.Cilindrada || m.familia}</p>
-                  <h3 className="mt-1 text-[17px] font-bold text-marino dark:text-white">{m.nombre}</h3>
-                  <p className="cifra mt-1.5 font-display text-[1.6rem] font-bold leading-none text-marino dark:text-white">
-                    {Number(m.precioDesde) > 0 ? formatoSoles(m.precioDesde) : "A consultar"}
-                  </p>
-                  <Link to={`/modelos/${m.id}`} className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-acento hover:underline dark:text-red-300">
-                    Ver ficha técnica y calcular cuota <IconFlecha className="h-4 w-4" />
+                <li key={m.id} className="group flex items-center gap-4 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-marino/40 dark:border-white/10 dark:bg-[#101c33]">
+                  <Link to={`/modelos/${m.id}`} className="grid h-24 w-28 shrink-0 place-items-center overflow-hidden rounded-xl bg-escenario p-2 dark:bg-escenario-oscuro">
+                    <ModeloImg
+                      modelo={m}
+                      alt={`Mototaxi ${m.nombre} disponible en EPSA Motor`}
+                      className="h-full w-full object-contain transition duration-300 group-hover:scale-105"
+                    />
                   </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">{m.combustible} · {m.resumen?.Cilindrada || m.familia}</p>
+                    <h3 className="mt-0.5 truncate text-[17px] font-bold text-marino dark:text-white">{m.nombre}</h3>
+                    <p className="cifra mt-1 font-display text-[1.5rem] font-bold leading-none text-marino dark:text-white">
+                      {Number(m.precioDesde) > 0 ? formatoSoles(m.precioDesde) : "A consultar"}
+                    </p>
+                    <Link to={`/modelos/${m.id}`} className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-acento hover:underline dark:text-red-300">
+                      Ver ficha y calcular cuota <IconFlecha className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -144,15 +238,21 @@ export default function GuiaDetalle() {
           </div>
         </section>
 
-        {/* Otras guías */}
+        {/* Otras guías con miniatura */}
         {otrasGuias.length > 0 && (
           <section className="mt-10 border-t border-slate-200 pt-8 dark:border-white/10">
             <h2 className="text-[15px] font-bold uppercase tracking-wide text-slate-500">Otras guías de EPSA Motor</h2>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            <ul className="mt-4 grid gap-4 sm:grid-cols-3">
               {otrasGuias.map((g) => (
                 <li key={g.slug}>
-                  <Link to={rutaGuia(g)} className="text-[14.5px] font-medium text-marino underline underline-offset-4 hover:text-acento dark:text-white/90">
-                    {g.titulo}
+                  <Link to={rutaGuia(g)} className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-marino/40 dark:border-white/10 dark:bg-[#101c33]">
+                    {g.imagen && (
+                      <img src={g.imagen} alt={g.imagenAlt || g.titulo} loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover transition duration-300 group-hover:scale-105" />
+                    )}
+                    <div className="p-3.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-acento dark:text-red-300">{g.categoria}</span>
+                      <span className="mt-1 block text-[13.5px] font-semibold leading-snug text-marino group-hover:underline dark:text-white/90">{g.titulo}</span>
+                    </div>
                   </Link>
                 </li>
               ))}
