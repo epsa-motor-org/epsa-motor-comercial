@@ -229,6 +229,17 @@ export const cambiarEtapaLeadApi = ({ codlea, etapa, motivo, version }) => rpc("
 export const guardarColorLeadApi = ({ codlea, codcmo, porDefinir }) => rpc("hu017_guardar_color_lead", {
   p_codlea: Number(codlea), p_codcmo: codcmo ? Number(codcmo) : null, p_por_definir: porDefinir === true,
 });
+export const actualizarInteresLeadApi = ({
+  codlea, codmod, codcmo, colorPorDefinir, decisionTecho, codtte, colorTecho,
+}) => rpc("ux_actualizar_interes_lead", {
+  p_codlea: Number(codlea),
+  p_codmod: codmod ? Number(codmod) : null,
+  p_codcmo: codcmo ? Number(codcmo) : null,
+  p_color_por_definir: colorPorDefinir === true,
+  p_decision_techo: decisionTecho || null,
+  p_codtte: decisionTecho === "Con techo" && codtte ? Number(codtte) : null,
+  p_color_techo: decisionTecho === "Con techo" && colorTecho ? String(colorTecho).trim() : null,
+});
 // HU-018 · Programar o reprogramar el próximo contacto: un día de Lima (YYYY-MM-DD) con la versión que se vio (docs/HU-018.md)
 export const programarProximoContactoApi = ({ codlea, fecha, version }) => rpc("hu018_programar_proximo_contacto", {
   p_codlea: Number(codlea), p_fecha: fecha, p_version_esperada: Number(version),

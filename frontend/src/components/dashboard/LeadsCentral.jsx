@@ -15,7 +15,7 @@ import { Pill } from "./Sprint2";
 import { ETIQUETA_ESTADO, ModalContacto } from "./SeguimientoCentral";
 import { compromisoDe, textoDia } from "../../lib/proximo";
 import * as H from "../../lib/hu017";
-import { ModalColorLead, ModalEtapaLead } from "./EtapaLead";
+import { ModalEtapaLead, ModalInteresLead } from "./EtapaLead";
 import { AvisoConexion, BarraActualizacion, Paginador, capital, fechaCompleta } from "./Central";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
 import RepartoAusencia from "./RepartoAusencia";
@@ -26,6 +26,7 @@ import {
   AvatarIniciales,
   BadgeOrigen,
   ChipColor,
+  ChipTecho,
   IcoActividad,
   IcoAvance,
   IcoCalendario,
@@ -232,6 +233,7 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
                 const { origen, secundario } = etiquetaCanalOrigen(l);
                 const modeloCatalogo = modelosIndex.buscar(l.codmod || l.modelo?.codmod, l.modelo?.nommod);
                 const textoColor = (l.colorPreferencia?.nombre || l.collea) ? capital(H.textoColor(l.colorPreferencia, l.collea)) : "";
+                const techoLead = H.techoEfectivoLead(l);
                 const tel9 = String(l.tellea || "").replace(/\D/g, "").slice(-9);
                 const sinResp = !l.responsable;
                 return (
@@ -291,16 +293,19 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
                           {l.modelo?.nommod || <span className="font-normal text-slate-400">Sin modelo</span>}
                         </p>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {(textoColor || l.codmod) && (
-                            <ChipColor
-                              texto={textoColor}
-                              estado={l.colorPreferencia?.estado || ""}
-                              historico={H.esHistorico(l.colorPreferencia)}
-                              puedeEditar={Boolean(l.codmod)}
-                              onEditar={() => setColorDe(String(l.codlea))}
-                            />
-                          )}
+                          <ChipColor
+                            texto={textoColor}
+                            estado={l.colorPreferencia?.estado || ""}
+                            historico={H.esHistorico(l.colorPreferencia)}
+                            puedeEditar
+                            onEditar={() => setColorDe(String(l.codlea))}
+                          />
                         </div>
+                        {techoLead && (
+                          <div className="pt-0.5">
+                            <ChipTecho techo={techoLead} onEditar={() => setColorDe(String(l.codlea))} />
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <BadgeOrigen origen={origen} secundario={secundario} receptor={l.whatsapp?.numcwa} />
                           {l.whatsapp?.numcwa && (
@@ -455,8 +460,8 @@ export default function LeadsCentral({ token = 0, recientes = [], modoReparto = 
       <ModalAsignar lead={asignar} responsables={responsables} abiertosDe={abiertosDe} onClose={() => setAsignar(null)} onHecho={refrescarTodo} />
       <ModalHistorialLead lead={historial} onClose={() => setHistorial(null)} />
       <ModalEtapaLead lead={etapaDe ? todos.find((x) => String(x.codlea) === etapaDe) || null : null} onClose={() => setEtapaDe("")} onHecho={refrescarTodo} />
-      <ModalColorLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) || null : null} onClose={() => setColorDe("")} onHecho={() => consulta.refrescar(true)} />
-      <ModalContacto lead={avance && { codlea: avance.codlea, nomlea: avance.nomlea, tellea: avance.tellea, estlea: avance.estlea, codmod: avance.modelo?.codmod, nommod: avance.modelo?.nommod, proximoContacto: avance.proximoContacto ?? null }}
+      <ModalInteresLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) || null : null} onClose={() => setColorDe("")} onHecho={refrescarTodo} />
+      <ModalContacto lead={avance && { codlea: avance.codlea, nomlea: avance.nomlea, tellea: avance.tellea, estlea: avance.estlea, codmod: avance.modelo?.codmod || avance.codmod, nommod: avance.modelo?.nommod || avance.nommod, colorPreferencia: avance.colorPreferencia, collea: avance.collea, techoPreferencia: avance.techoPreferencia, obslea: avance.obslea, proximoContacto: avance.proximoContacto ?? null }}
         onClose={() => setAvance(null)} onHecho={() => { consulta.refrescar(true); actualizaciones.refrescar(true); }} />
     </div>
   );

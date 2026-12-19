@@ -505,15 +505,24 @@ export default function VenderMotoCentral({ unidad, lead = null, onClose, onCamb
     const ponerMod = Boolean(modalidad) && !tocados.modalidad;
     const ponerSede = Boolean(sede) && !tocados.sedeAtencion;
     setV((x) => ({ ...x, ...(ponerMod ? { modalidad } : {}), ...(ponerSede ? { sedeAtencion: sede.codsed } : {}) }));
-    const pedido = !conversion && !instalado && !tocados.techo && !tocados.decisionTecho ? H.techoDeConsulta(detalleLead.obslea) : null;
+    const pedido = !conversion && !instalado && !tocados.techo && !tocados.decisionTecho ? H.techoEfectivoLead(detalleLead) : null;
     let techo = "";
-    if (pedido?.decision === "sin" && tipoSin) { setDecision(S.SIN_TECHO); techo = "Sin techo"; }
-    else if (pedido?.decision === "por-definir") { setDecision(S.POR_DEFINIR); techo = "Techo por definir"; }
-    else if (pedido?.decision === "con") {
-      const t = tiposCon.find((x) => H.mismoTexto(x.nombre, pedido.nombre));
+    if (pedido?.decision === "Sin techo" && tipoSin) { setDecision(S.SIN_TECHO); techo = "Sin techo"; }
+    else if (pedido?.decision === "Por definir") { setDecision(S.POR_DEFINIR); techo = "Techo por definir"; }
+    else if (pedido?.decision === "Con techo") {
+      const t = (pedido.codtte && tiposCon.find((x) => String(x.codtte) === String(pedido.codtte)))
+        || (pedido.nombre && tiposCon.find((x) => H.mismoTexto(x.nombre, pedido.nombre)))
+        || null;
       setDecision(S.CON_TECHO);
       if (t) elegirTipo(t.codtte);
-      techo = t ? `Techo ${t.nombre}` : `Techo ${pedido.nombre} (elige el tipo)`;
+      const colTecho = String(pedido.color || "").trim();
+      if (colTecho && !tocados.colorTecho) {
+        const std = V.COLORES_TECHO_OPCIONES.find((c) => H.mismoTexto(c, colTecho));
+        if (std) { setColorTechoSel(std); setColorTechoOtro(""); }
+        else { setColorTechoSel(VALOR_OTRO_COLOR); setColorTechoOtro(colTecho); }
+      }
+      const baseTecho = t ? `Techo ${t.nombre}` : pedido.nombre ? `Techo ${pedido.nombre} (elige el tipo)` : "Con techo";
+      techo = colTecho ? `${baseTecho} (${colTecho})` : baseTecho;
     }
     setPrecarga({ modalidad: ponerMod ? modalidad : "", sede: ponerSede ? sede.nombre : "", techo });
   }, [detalleLead, sedes, form]); // eslint-disable-line react-hooks/exhaustive-deps
