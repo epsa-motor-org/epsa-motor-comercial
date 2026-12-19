@@ -15,19 +15,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { seguimientoListarApi, seguimientoRegistrarApi, seguimientosPendientesApi, ventasListarApi } from "../../lib/api";
+import { actualizarInteresLeadApi, seguimientoListarApi, seguimientoRegistrarApi, seguimientosPendientesApi, ventasListarApi } from "../../lib/api";
 import { DETALLE_MAX, TIPOS_AVANCE, TIPO_INICIAL, avanceGuardadoEn, datosAvance, errorDetalle, interesadoDesactualizado, largoDetalle } from "../../lib/avances";
 import { mensajeError } from "../../lib/errores";
 import { hoyLocal as hoyLima, limpiarTexto } from "../../lib/validar";
 import { ESTADOS_VISUALES, VISTAS, contar, conteosDesdeResumen, diaProximo, enVista, esAbierto, estadoVisual, ordenarComoBandeja, ordenarPorActividad, situacion, unirConDetalle } from "../../lib/seguimiento";
 import { sinRespuesta, useConsultaCentral } from "../../servicios/central";
+import { formularioPedidoApi } from "../../servicios/pedidoCentral";
 import { Aviso, Campo, Card, FilterSelect, Modal, PageHeader, SearchInput, Vacio, useToast } from "../ui";
 import { IconPhone, IconWhatsapp } from "../Icons";
 import { ModalHistorialLead, UltimaActualizacion, useActualizaciones } from "./HistorialLead";
 import { Pill } from "./Sprint2";
 import { AvisoConexion, BarraActualizacion, capital, sinApi } from "./Central";
 import SeccionPendiente from "./SeccionPendiente";
-import { ModalColorLead, ModalEtapaLead } from "./EtapaLead";
+import { CamposInteresLead, ModalEtapaLead, ModalInteresLead, datosInteresParaApi, estadoInicialInteres, validarInteresLead } from "./EtapaLead";
 import { VenderDesdeLead } from "./VentasCentral";
 import * as H from "../../lib/hu017";
 import { compromisoDe, errorProximo, instanteDeDia, mensajeProximo, proximoDesactualizado, textoCompromiso, textoDia } from "../../lib/proximo";
@@ -35,6 +36,7 @@ import { ModalProximoContacto } from "./ProximoContacto";
 import {
   AvatarIniciales,
   ChipColor,
+  ChipTecho,
   IcoActividad,
   IcoAlertaCirculo,
   IcoArchivo,
@@ -44,6 +46,7 @@ import {
   IcoCalendarioHoy,
   IcoCalendarioX,
   IcoCheckCirculo,
+  IcoChevron,
   IcoEditar,
   IcoRelojAlerta,
   KpiTarjeta,
@@ -356,7 +359,7 @@ export default function SeguimientoCentral() {
       <ModalProximoContacto lead={programarDe ? (pendientes.find((x) => String(x.codlea) === programarDe) || todos.find((x) => String(x.codlea) === programarDe)) : null} nombreDe={nombreDe} onClose={() => setProgramarDe("")} onHecho={refrescar} />
       <ModalHistorialLead lead={historial} respaldo={historial?.historial || []} onClose={() => setHistorial(null)} />
       <ModalEtapaLead lead={etapaDe ? todos.find((x) => String(x.codlea) === etapaDe) : null} onClose={() => setEtapaDe("")} onHecho={refrescar} />
-      <ModalColorLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) : null} onClose={() => setColorDe("")} onHecho={() => consulta.refrescar(true)} />
+      <ModalInteresLead lead={colorDe ? todos.find((x) => String(x.codlea) === colorDe) : null} onClose={() => setColorDe("")} onHecho={refrescar} />
     </div>
   );
 }
@@ -370,6 +373,7 @@ function FilaInteresado({ l, hoy, gestiona, vende, act, modeloCatalogo, onRegist
   const e = estadoVisual(l, hoy);
   const cel = celular9(l.tellea);
   const textoColor = (l.colorPreferencia || l.collea) ? capital(H.textoColor(l.colorPreferencia, l.collea)) : "";
+  const techoLead = H.techoEfectivoLead(l);
   const bordeUrgencia = BORDE_URGENCIA[s === "cerrado" ? l.estlea : s] || BORDE_URGENCIA.Cerrado;
 
   const IcoFecha = s === "vencido" ? IcoAlertaCirculo : s === "hoy" ? IcoCalendarioHoy : s === "sinFecha" ? IcoCalendarioX : IcoCalendarioCheck;
@@ -405,16 +409,19 @@ function FilaInteresado({ l, hoy, gestiona, vende, act, modeloCatalogo, onRegist
 
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
             <span className="font-medium text-slate-700 dark:text-slate-200">{l.nommod || "Sin modelo"}</span>
-            {(textoColor || l.codmod) && (
-              <ChipColor
-                texto={textoColor}
-                estado={l.colorPreferencia?.estado || ""}
-                historico={H.esHistorico(l.colorPreferencia)}
-                puedeEditar={Boolean(l.codmod)}
-                onEditar={onColor}
-              />
-            )}
+            <ChipColor
+              texto={textoColor}
+              estado={l.colorPreferencia?.estado || ""}
+              historico={H.esHistorico(l.colorPreferencia)}
+              puedeEditar
+              onEditar={onColor}
+            />
           </div>
+          {techoLead && (
+            <div className="mt-1">
+              <ChipTecho techo={techoLead} onEditar={onColor} />
+            </div>
+          )}
 
           {gestiona && (
             <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-400">
@@ -558,6 +565,10 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const [f, setF] = useState({});
   const [err, setErr] = useState({});
   const [enviando, setEnviando] = useState(false);
+  const [editarInteres, setEditarInteres] = useState(false);
+  const [catalogo, setCatalogo] = useState({ form: null, error: null });
+  const [interes, setInteres] = useState(() => estadoInicialInteres(null));
+  const [avanceGuardado, setAvanceGuardado] = useState(false);
   // Al abrirse para otro interesado se limpia el formulario antes de mostrarse (sin campos vacíos en un primer dibujo)
   const clave = lead ? `${lead.codlea}|${venta}` : "";
   const [abiertoPara, setAbiertoPara] = useState("");
@@ -565,7 +576,24 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
     setAbiertoPara(clave);
     setF({ tipo: TIPO_INICIAL, detalle: "", estado: "", fecha: "" });
     setErr({}); setEnviando(false);
+    setEditarInteres(false);
+    setInteres(estadoInicialInteres(lead));
+    setAvanceGuardado(false);
   }
+  useEffect(() => {
+    if (!lead || venta || !editarInteres || catalogo.form) return undefined;
+    let vivo = true;
+    setCatalogo({ form: null, error: null });
+    formularioPedidoApi()
+      .then((d) => {
+        if (!vivo) return;
+        setCatalogo({ form: d, error: null });
+        setInteres(estadoInicialInteres(lead, d));
+      })
+      .catch((e) => { if (vivo) setCatalogo({ form: null, error: e }); });
+    return () => { vivo = false; };
+  }, [lead?.codlea, venta, editarInteres]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!lead) return null;
   if (venta) return <VenderDesdeLead lead={lead} onClose={onClose} onHecho={onHecho} />;
   const hoy = hoyLima();
@@ -573,19 +601,36 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
   const cierra = ["Convertido", "Cerrado"].includes(f.estado || lead.estlea);
   // HU-018: el compromiso actual se muestra; dejar la fecha vacía lo mantiene (la base no lo borra)
   const compromiso = compromisoDe(lead, hoy);
+  const techoActual = H.techoEfectivoLead(lead);
+  const resumenPreferencia = [
+    lead.nommod || lead.modelo?.nommod || "Sin modelo",
+    (lead.colorPreferencia || lead.collea) ? capital(H.textoColor(lead.colorPreferencia, lead.collea)) : "",
+    H.textoTechoLead(techoActual),
+  ].filter(Boolean).join(" · ");
   const set = (k, v) => { setF((p) => ({ ...p, [k]: v, ...(k === "estado" && v === "Cerrado" ? { fecha: "" } : {}) })); setErr((x) => ({ ...x, [k]: undefined, general: undefined })); };
 
   function validar() {
     const x = {};
-    const errDet = errorDetalle(f.detalle);
-    if (errDet) x.detalle = errDet;
-    const eF = errorProximo({ fecha: f.fecha, cierra, hoy });
-    if (eF) x.fecha = eF;
+    if (!avanceGuardado) {
+      const errDet = errorDetalle(f.detalle);
+      if (errDet) x.detalle = errDet;
+      const eF = errorProximo({ fecha: f.fecha, cierra, hoy });
+      if (eF) x.fecha = eF;
+    }
+    if (editarInteres) {
+      if (!catalogo.form) x.interes = "Espera a que cargue el catálogo de modelos y techos.";
+      else {
+        const errInt = validarInteresLead(interes, catalogo.form);
+        if (errInt) x.interes = errInt;
+      }
+    }
     setErr(x); return Object.keys(x).length === 0;
   }
 
-  function listo(datos) {
-    toast(datos.proximo ? `Avance guardado. Próximo contacto: ${textoDia(f.fecha)}` : "Avance guardado");
+  function listo(datos, conInteres = false) {
+    toast(conInteres
+      ? (datos.proximo ? `Avance y preferencias guardados. Próximo contacto: ${textoDia(f.fecha)}` : "Avance y preferencias de moto/techo guardados")
+      : (datos.proximo ? `Avance guardado. Próximo contacto: ${textoDia(f.fecha)}` : "Avance guardado"));
     onHecho?.(); onClose();
   }
 
@@ -597,12 +642,32 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
       proximo: f.fecha && !cierra ? instanteDeDia(f.fecha) : null });
     const desde = Date.now();
     setEnviando(true);
+    let yaRegistrado = avanceGuardado;
     try {
-      await seguimientoRegistrarApi(datos);
-      listo(datos);
+      if (!yaRegistrado) {
+        await seguimientoRegistrarApi(datos);
+        yaRegistrado = true;
+        setAvanceGuardado(true);
+      }
+      if (editarInteres && catalogo.form) {
+        await actualizarInteresLeadApi(datosInteresParaApi(lead.codlea, interes));
+      }
+      listo(datos, editarInteres);
     } catch (er) {
-      // Sin respuesta del servidor: antes de permitir otro intento se revisa si el avance ya quedó guardado
-      if (sinRespuesta(er) && await seguimientoListarApi().then((l) => avanceGuardadoEn(l, { ...datos, desde })).catch(() => false)) return listo(datos);
+      if (!yaRegistrado && sinRespuesta(er) && await seguimientoListarApi().then((l) => avanceGuardadoEn(l, { ...datos, desde })).catch(() => false)) {
+        if (!editarInteres) return listo(datos, false);
+        setAvanceGuardado(true);
+        onHecho?.();
+        setErr({ interes: "El avance ya quedó registrado, pero no se pudieron guardar los cambios de moto/techo. Vuelve a pulsar «Guardar cambios»." });
+        setEnviando(false);
+        return;
+      }
+      if (yaRegistrado) {
+        onHecho?.();
+        setErr({ interes: `El avance ya se guardó, pero hubo un error al actualizar moto/techo: ${mensajeError(er)}` });
+        setEnviando(false);
+        return;
+      }
       // El interesado ya no está a cargo de esta cuenta, ya no existe, su etapa o su fecha cambió: se actualiza y se avisa
       if (interesadoDesactualizado(er) || H.etapaDesactualizada(er) || proximoDesactualizado(er)) onHecho?.();
       const mFecha = mensajeProximo(er);
@@ -612,17 +677,52 @@ export function ModalContacto({ lead, venta = false, onClose, onHecho }) {
 
   return (
     <Modal abierto onClose={onClose} titulo={`Registrar avance · ${lead.nomlea}`} ancho="max-w-lg"
-      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button form="f-contacto" className="btn btn-primary !py-2" disabled={enviando}>{enviando ? "Guardando…" : "Guardar avance"}</button></>}>
+      pie={<><button className="btn btn-secondary !py-2" onClick={onClose}>Cancelar</button><button form="f-contacto" className="btn btn-primary !py-2" disabled={enviando}>{enviando ? "Guardando…" : avanceGuardado ? "Guardar moto y techo" : "Guardar avance"}</button></>}>
       <form id="f-contacto" onSubmit={guardar} className="grid gap-4 sm:grid-cols-2" noValidate data-modal-contacto data-modal-avance>
-        <p className="text-[13px] text-slate-500 sm:col-span-2">{[lead.tellea, lead.nommod].filter(Boolean).join(" · ")}{lead.tellea || lead.nommod ? " · " : ""}Estado actual: <b>{ETIQUETA_ESTADO[lead.estlea] || lead.estlea}</b></p>
-        <Campo etiqueta="Tipo de avance"><select id="ct-tipo" className="field-input" value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{TIPOS_AVANCE.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}</select></Campo>
-        <Campo etiqueta="Estado del interesado" ayuda={convertido ? "Tiene una venta vigente: su etapa la mantiene la venta." : undefined}><select id="ct-estado" className="field-input" value={f.estado} disabled={convertido} onChange={(e) => set("estado", e.target.value)}>
+        <p className="text-[13px] text-slate-500 sm:col-span-2">{[lead.tellea, lead.nommod || lead.modelo?.nommod].filter(Boolean).join(" · ")}{lead.tellea || lead.nommod || lead.modelo?.nommod ? " · " : ""}Estado actual: <b>{ETIQUETA_ESTADO[lead.estlea] || lead.estlea}</b></p>
+        <Campo etiqueta="Tipo de avance"><select id="ct-tipo" className="field-input" value={f.tipo} disabled={avanceGuardado} onChange={(e) => set("tipo", e.target.value)}>{TIPOS_AVANCE.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}</select></Campo>
+        <Campo etiqueta="Estado del interesado" ayuda={convertido ? "Tiene una venta vigente: su etapa la mantiene la venta." : undefined}><select id="ct-estado" className="field-input" value={f.estado} disabled={convertido || avanceGuardado} onChange={(e) => set("estado", e.target.value)}>
           <option value="">{lead.estlea === "Nuevo" ? "Contactado (primer contacto)" : "Sin cambios"}</option>
           {!convertido && ["Contactado", "En seguimiento", "Cerrado"].filter((x) => x !== lead.estlea).map((x) => <option key={x} value={x}>{ETIQUETA_ESTADO[x]}</option>)}
         </select></Campo>
-        <Campo etiqueta="¿Qué pasó?" className="sm:col-span-2" error={err.detalle} ayuda={`${largoDetalle(f.detalle)}/${DETALLE_MAX}${f.estado === "Cerrado" ? ". Queda como motivo del cierre." : ""}`}><textarea id="ct-detalle" rows={3} maxLength={DETALLE_MAX + 100} className="field-input" value={f.detalle} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: le envié la cotización, decide el fin de semana" /></Campo>
+        <Campo etiqueta="¿Qué pasó?" className="sm:col-span-2" error={err.detalle} ayuda={`${largoDetalle(f.detalle)}/${DETALLE_MAX}${f.estado === "Cerrado" ? ". Queda como motivo del cierre." : ""}`}><textarea id="ct-detalle" rows={3} maxLength={DETALLE_MAX + 100} className="field-input" value={f.detalle} disabled={avanceGuardado} onChange={(e) => set("detalle", e.target.value)} placeholder="Ej: le envié la cotización, decide el fin de semana" /></Campo>
         {compromiso && !cierra && <p className={`text-[13px] sm:col-span-2 ${compromiso.vencido ? "font-semibold text-red-700 dark:text-red-300" : "text-slate-600 dark:text-slate-300"}`} data-compromiso={compromiso.vencido ? "vencido" : "vigente"}>{textoCompromiso(compromiso)}</p>}
-        <Campo etiqueta="Próximo contacto (opcional)" className="sm:col-span-2" error={err.fecha} ayuda={cierra ? "Al cerrar se quita el próximo contacto." : compromiso ? "Déjalo vacío para mantener el actual." : "Déjalo vacío si no hace falta."}><input id="ct-fecha" type="date" min={hoy} className="field-input" value={f.fecha} disabled={cierra} onChange={(e) => set("fecha", e.target.value)} /></Campo>
+        <Campo etiqueta="Próximo contacto (opcional)" className="sm:col-span-2" error={err.fecha} ayuda={cierra ? "Al cerrar se quita el próximo contacto." : compromiso ? "Déjalo vacío para mantener el actual." : "Déjalo vacío si no hace falta."}><input id="ct-fecha" type="date" min={hoy} className="field-input" value={f.fecha} disabled={cierra || avanceGuardado} onChange={(e) => set("fecha", e.target.value)} /></Campo>
+
+        {/* Opción para actualizar modelo, color de moto, techo y color de techo tras el contacto */}
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.025] sm:col-span-2">
+          <button
+            type="button"
+            onClick={() => { setEditarInteres((v) => !v); setErr((x) => ({ ...x, interes: undefined })); }}
+            aria-expanded={editarInteres}
+            data-toggle-interes-avance
+            className="flex w-full items-center justify-between gap-2 text-left"
+          >
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-marino dark:text-white">
+                Cambiar modelo, color o techo de interés (opcional)
+              </p>
+              <p className="truncate text-[11.5px] text-slate-500 dark:text-slate-400">
+                Actual: {resumenPreferencia}
+              </p>
+            </div>
+            <IcoChevron className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${editarInteres ? "rotate-180" : ""}`} />
+          </button>
+          {editarInteres && (
+            <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
+              <CamposInteresLead
+                idPrefijo="ct-int"
+                lead={lead}
+                form={catalogo.form}
+                errCarga={catalogo.error}
+                estado={interes}
+                onCambio={(next) => { setInteres(next); setErr((x) => ({ ...x, interes: undefined })); }}
+                error={err.interes}
+              />
+            </div>
+          )}
+        </div>
+
         {err.general && <div className="sm:col-span-2"><Aviso tipo="error"><span data-error-avance>{err.general}</span></Aviso></div>}
         <p className="text-[12.5px] text-slate-400 sm:col-span-2">Si compró, usa «Venta concretada»: se registra la venta y el interesado queda como venta concretada.</p>
       </form>

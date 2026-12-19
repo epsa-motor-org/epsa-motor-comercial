@@ -213,6 +213,13 @@ export const IcoConsultaWeb = (p) => (
   </Trazo>
 );
 
+export const IcoTecho = (p) => (
+  <Trazo {...p}>
+    <path d="M3.5 11.5 12 5l8.5 6.5" />
+    <path d="M6 10v8h12v-8" />
+  </Trazo>
+);
+
 // ---------------------------------------------------------------------------------------------
 // Avatar circular con iniciales (tinte determinista suave para lectura rápida)
 // ---------------------------------------------------------------------------------------------
@@ -385,34 +392,67 @@ export function MiniaturaMoto({ modelo, nommod = "", color = "", size = "md" }) 
 }
 
 // ---------------------------------------------------------------------------------------------
-// Chip de color con punto real + botón sutil para cambiar color
+// Chip de color con punto real + botón sutil para editar modelo, color y techo
 // ---------------------------------------------------------------------------------------------
-export function ChipColor({ texto, estado = "", historico = false, puedeEditar = false, onEditar }) {
+export function ChipColor({ texto, estado = "", historico = false, puedeEditar = false, etiquetaEditar = "Editar", tituloEditar = "Cambiar modelo, color o techo", onEditar }) {
   const sinColor = !texto || /no registrado|por definir/i.test(texto);
   const colorPunto = sinColor ? "" : texto;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-300"
-        data-color-lead={estado}
-      >
-        {!sinColor && <ColorPunto color={colorPunto} className="h-2.5 w-2.5 dark:ring-white/35" />}
-        <span className={sinColor ? "text-slate-400" : ""}>{texto || "Sin color"}</span>
-        {historico && <span className="text-[11px] text-slate-400">(anterior)</span>}
-      </span>
+      {texto && (
+        <span
+          className="inline-flex items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-300"
+          data-color-lead={estado}
+        >
+          {!sinColor && <ColorPunto color={colorPunto} className="h-2.5 w-2.5 dark:ring-white/35" />}
+          <span className={sinColor ? "text-slate-400" : ""}>{texto}</span>
+          {historico && <span className="text-[11px] text-slate-400">(anterior)</span>}
+        </span>
+      )}
       {puedeEditar && (
         <button
           type="button"
           onClick={onEditar}
           data-cambiar-color
-          title="Cambiar color de interés"
+          data-cambiar-interes
+          title={tituloEditar}
           className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-marino-700/80 transition hover:bg-marino-50 hover:text-marino dark:text-sky-300/80 dark:hover:bg-white/10 dark:hover:text-white"
         >
           <IcoEditar className="h-3 w-3" />
-          <span>Color</span>
+          <span>{etiquetaEditar}</span>
         </button>
       )}
     </span>
+  );
+}
+
+// Chip compacto de techo y color de techo del interesado
+export function ChipTecho({ techo, onEditar }) {
+  if (!techo?.decision) return null;
+  const esCon = techo.decision === "Con techo";
+  const texto = esCon ? (techo.nombre || "Con techo") : techo.decision === "Sin techo" ? "Sin techo" : "Techo por definir";
+  const color = esCon ? techo.color : "";
+  const Comp = onEditar ? "button" : "span";
+  return (
+    <Comp
+      type={onEditar ? "button" : undefined}
+      onClick={onEditar}
+      title={onEditar ? "Cambiar modelo, color o techo" : undefined}
+      data-techo-lead={techo.decision}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-md bg-slate-100/90 px-2 py-0.5 text-[11.5px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-slate-300 ${
+        onEditar ? "transition hover:bg-marino-50 hover:text-marino dark:hover:bg-white/10 dark:hover:text-white" : ""
+      }`}
+    >
+      <IcoTecho className="h-3 w-3 shrink-0 opacity-70" />
+      <span className="truncate">{texto}</span>
+      {color && (
+        <span className="inline-flex shrink-0 items-center gap-1 text-slate-500 dark:text-slate-300">
+          <span aria-hidden="true">·</span>
+          <ColorPunto color={color} className="h-2 w-2 dark:ring-white/35" />
+          <span>{color}</span>
+        </span>
+      )}
+    </Comp>
   );
 }
 

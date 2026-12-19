@@ -64,6 +64,34 @@ export function techoDeConsulta(obs) {
   if (con) return { decision: "con", nombre: limpio(con.replace(/^techo\s+/i, "").replace(/\s*\(\+\s*S\/.*$/, "")) };
   return null;
 }
+
+// Preferencia de techo vigente del interesado: prioriza los campos estructurados del CRM
+// (techoPreferencia) y usa como respaldo la consulta web guardada en obslea.
+export function techoEfectivoLead(lead) {
+  const pref = lead?.techoPreferencia;
+  if (pref?.decision) {
+    return {
+      decision: pref.decision, // "Con techo" | "Sin techo" | "Por definir"
+      codtte: pref.codtte ? String(pref.codtte) : "",
+      nombre: pref.nombre || "",
+      color: pref.color || "",
+      desdeCrm: true,
+    };
+  }
+  const web = techoDeConsulta(lead?.obslea);
+  if (!web) return null;
+  if (web.decision === "sin") return { decision: "Sin techo", codtte: "", nombre: "", color: "", desdeCrm: false };
+  if (web.decision === "por-definir") return { decision: "Por definir", codtte: "", nombre: "", color: "", desdeCrm: false };
+  return { decision: "Con techo", codtte: "", nombre: web.nombre || "", color: "", desdeCrm: false };
+}
+
+export function textoTechoLead(techo) {
+  if (!techo?.decision) return "";
+  if (techo.decision === "Sin techo") return "Sin techo";
+  if (techo.decision === "Por definir") return "Techo por definir";
+  const base = techo.nombre || "Con techo";
+  return techo.color ? `${base} · ${techo.color}` : base;
+}
 export const mismoTexto = (a, b) => Boolean(limpio(a)) && sinTildes(a) === sinTildes(b);
 
 // Diferencias entre lo que pidió el interesado y la moto elegida (no bloquean: el cliente puede cambiar)
