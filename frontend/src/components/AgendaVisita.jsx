@@ -230,13 +230,13 @@ export default function AgendaVisita({ sedeInicial = "" }) {
         {/* Columna izquierda: foto realista del asesor EPSA Motor en local de Lima Norte */}
         <div className="relative flex min-h-[380px] flex-col justify-end overflow-hidden bg-[#071e3d] text-white lg:min-h-full">
           <img
-            src="/images/epsa/asesor-visita-epsa.webp"
-            alt="Asesor comercial de EPSA Motor en local de Lima Norte junto a mototaxis Bajaj Torito"
+            src="/images/epsa/asesor-visita-epsa.webp?v=2"
+            alt="Asesor comercial de EPSA Motor con polo oficial en local de Lima Norte junto a mototaxis Bajaj Torito"
             width={864}
             height={1152}
             loading="lazy"
             decoding="async"
-            className="absolute inset-0 h-full w-full object-cover object-top"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_26%]"
           />
           <div
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071e3d] via-[#071e3d]/75 via-45% to-[#071e3d]/10"

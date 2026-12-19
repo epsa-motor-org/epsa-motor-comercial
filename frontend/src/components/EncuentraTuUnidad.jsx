@@ -22,9 +22,9 @@ const OPCIONES_PRIORIDAD = [
 
 const OPCIONES_COMBUSTIBLE = [
   { id: "cualquiera", titulo: "Quiero orientación", desc: "Muéstrame las 2 mejores opciones sin filtrar.", img: "/images/epsa/finder-combustible-orientacion-v2.webp" },
-  { id: "GLP", titulo: "GLP", desc: "Ahorro diario (~40%) con grifos en toda la ciudad.", img: "/images/epsa/finder-combustible-glp-v2.webp" },
-  { id: "GNV", titulo: "GNV", desc: "Máximo ahorro (~60%) si tienes grifos GNV en tu ruta.", img: "/images/epsa/finder-combustible-gnv.webp" },
-  { id: "Gasolina", titulo: "Gasolina", desc: "Menor precio inicial y mantenimiento sencillo.", img: "/images/epsa/finder-combustible-gasolina.webp" },
+  { id: "GLP", titulo: "GLP", desc: "Ahorro diario (~40%) con grifos en toda la ciudad.", img: "/images/epsa/finder-combustible-glp-v2.webp?v=2" },
+  { id: "GNV", titulo: "GNV", desc: "Máximo ahorro (~60%) si tienes grifos GNV en tu ruta.", img: "/images/epsa/finder-combustible-gnv.webp?v=2" },
+  { id: "Gasolina", titulo: "Gasolina", desc: "Menor precio inicial y mantenimiento sencillo.", img: "/images/epsa/finder-combustible-gasolina.webp?v=2" },
 ];
 
 const es2T = (m) => /2\s*tiempos|\b2t\b/i.test(`${m.tipoMotor || ""} ${m.familia || ""} ${m.nombre || ""}`);

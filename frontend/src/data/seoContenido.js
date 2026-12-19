@@ -151,7 +151,7 @@ export const DETALLE_SEDES = {
     mapsQuery: "TORITO BAJAJ EPSA MOTOR - SEDE PUENTE PIEDRA",
     region: "Lima",
     codigoPostal: "15118",
-    foto: "/images/epsa/branches/sede-puente-piedra-referencial.webp",
+    foto: "/images/epsa/branches/sede-puente-piedra-referencial.webp?v=2",
     fotoAlt: "Showroom referencial de EPSA Motor Sede Puente Piedra con mototaxis Bajaj Torito",
     fotoAncho: 1344,
     fotoAlto: 756,
@@ -184,7 +184,7 @@ export const DETALLE_SEDES = {
     mapsQuery: "TORITO BAJAJ EPSA MOTOR - SEDE VENTANILLA",
     region: "Callao",
     codigoPostal: "07066",
-    foto: "/images/epsa/branches/sede-ventanilla-referencial.webp",
+    foto: "/images/epsa/branches/sede-ventanilla-referencial.webp?v=2",
     fotoAlt: "Showroom referencial de EPSA Motor Sede Ventanilla en Callao con mototaxis Bajaj Torito",
     fotoAncho: 1344,
     fotoAlto: 756,
@@ -248,7 +248,7 @@ export const GUIAS_SEO = [
   {
     slug: "torito-4v-glp-vs-gnv-vs-gasolina",
     categoria: "Comparativa de combustible",
-    imagen: "/images/epsa/finder-combustible-glp-v2.webp",
+    imagen: "/images/epsa/finder-combustible-glp-v2.webp?v=2",
     imagenAlt: "Mototaxi Bajaj Torito 4V cargando combustible GLP en estación de Lima",
     titulo: "Torito 4V GLP vs GNV vs Gasolina: ¿cuál conviene más en Lima en 2026?",
     metaTitle: "Torito 4V GLP vs GNV vs Gasolina en Lima: comparativa | EPSA Motor",
@@ -272,7 +272,7 @@ export const GUIAS_SEO = [
     secciones: [
       {
         titulo: "1. Cuándo elegir el Torito 4V GLP",
-        imagen: "/images/epsa/finder-combustible-glp-v2.webp",
+        imagen: "/images/epsa/finder-combustible-glp-v2.webp?v=2",
         imagenAlt: "Abastecimiento de GLP en un mototaxi Bajaj Torito 4V en Lima",
         modeloId: "torito-4v-glp",
         parrafos: [
@@ -282,7 +282,7 @@ export const GUIAS_SEO = [
       },
       {
         titulo: "2. Cuándo elegir el Torito 4V GNV",
-        imagen: "/images/epsa/finder-combustible-gnv.webp",
+        imagen: "/images/epsa/finder-combustible-gnv.webp?v=2",
         imagenAlt: "Mototaxi Bajaj Torito 4V abasteciendo gas natural vehicular GNV",
         modeloId: "torito-4v-gnv",
         parrafos: [
@@ -292,7 +292,7 @@ export const GUIAS_SEO = [
       },
       {
         titulo: "3. Cuándo elegir el Torito 4V a Gasolina (GSL)",
-        imagen: "/images/epsa/finder-combustible-gasolina.webp",
+        imagen: "/images/epsa/finder-combustible-gasolina.webp?v=2",
         imagenAlt: "Mototaxi Bajaj Torito 4V a gasolina listo para rutas con pendientes",
         modeloId: "torito-4v-gsl",
         parrafos: [
@@ -316,7 +316,7 @@ export const GUIAS_SEO = [
   {
     slug: "torito-4v-vs-2t-vs-crom-plus",
     categoria: "Guía de compra",
-    imagen: "/images/epsa/guia-familias-torito.webp",
+    imagen: "/images/epsa/guia-familias-torito.webp?v=2",
     imagenAlt: "Comparativa visual de las familias Bajaj Torito 4V, Crom Plus y 2T en exhibición EPSA Motor",
     titulo: "Torito 4V vs Torito 2T vs Crom Plus: diferencias y cuál elegir",
     metaTitle: "Torito 4V vs Torito 2T vs Crom Plus: diferencias | EPSA Motor",
@@ -380,8 +380,8 @@ export const GUIAS_SEO = [
   {
     slug: "precio-mototaxi-bajaj-torito-peru",
     categoria: "Precios y presupuesto",
-    imagen: "/images/epsa/guia-precios-techos.webp",
-    imagenAlt: "Mototaxis Bajaj Torito con techo clásico y techo deportivo en exhibición EPSA Motor",
+    imagen: "/images/epsa/guia-precios-techos.webp?v=2",
+    imagenAlt: "Comparativa de Bajaj Torito con techo clásico de fibra y techo deportivo con escotilla abierta",
     mostrarGaleriaTechos: true,
     titulo: "¿Cuánto cuesta un mototaxi Bajaj Torito en Perú? Precios, techos y cuotas",
     metaTitle: "Precio de mototaxi Bajaj Torito en Perú 2026: modelos y techos | EPSA Motor",
@@ -402,8 +402,8 @@ export const GUIAS_SEO = [
     secciones: [
       {
         titulo: "1. ¿Por qué el precio se publica sin techo?",
-        imagen: "/images/epsa/guia-precios-techos.webp",
-        imagenAlt: "Comparación en tienda de techos de fibra clásico y deportivo para Bajaj Torito",
+        imagen: "/images/epsa/guia-precios-techos.webp?v=2",
+        imagenAlt: "Bajaj Torito rojo con techo clásico de fibra frente a Bajaj Torito azul con techo deportivo",
         parrafos: [
           "Cada asociación y ruta tiene preferencias distintas de carrocería y techo. Al publicar el precio base transparente de la moto sin techo, puedes elegir en vivo entre lona, fibra clásica, equipada o deportiva y ver el total exacto antes de cotizar.",
         ],
