@@ -262,6 +262,9 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
     }
 
     if (path === "/credito-directo") {
+      image = imagenPublica("/images/epsa/credito-directo-hero.webp");
+      imageAlt = "Entrega de llaves de mototaxi Bajaj Torito financiado con crédito directo en EPSA Motor";
+      sitemapImage = { loc: image, title: imageAlt };
       graph.push(
         {
           "@type": "Service",
@@ -274,6 +277,12 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
         },
         esquemaFaqs(FAQS_CREDITO, `${url}#faqs`),
       );
+    }
+
+    if (path === "/guias") {
+      image = imagenPublica("/images/epsa/guia-familias-torito.webp");
+      imageAlt = "Comparativa visual de mototaxis Bajaj Torito 4V, Crom Plus y 2T en EPSA Motor";
+      sitemapImage = { loc: image, title: imageAlt };
     }
 
     const items = path === "/modelos"
@@ -350,6 +359,11 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
   } else if (guia) {
     title = guia.metaTitle;
     description = guia.metaDescription;
+    if (guia.imagen) {
+      image = imagenPublica(guia.imagen);
+      imageAlt = guia.imagenAlt || guia.titulo;
+      sitemapImage = { loc: image, title: imageAlt };
+    }
     ogType = "article";
     graph = [
       {

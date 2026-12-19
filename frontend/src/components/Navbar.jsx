@@ -16,7 +16,7 @@ const NAV_ITEMS = [
   { label: "Clientes", section: "testimonials-section" },
   { label: "Nosotros", to: "/nosotros" },
   { label: "Sedes", to: "/sedes" },
-  { label: "Citas", section: "booking-section" },
+  { label: "Pre-evaluar crédito", section: "booking-section" },
   { label: "Preguntas", section: "faq-section" },
 ];
 

@@ -2,9 +2,12 @@
 import { Link, useParams } from "react-router-dom";
 import { useApp } from "../store/appStore.jsx";
 import { useCotizar } from "../components/CotizarModal";
-import { enlaceGoogleMaps, formatoSoles } from "../data/mockData";
+import ModeloImg from "../components/ModeloImg";
+import IlustracionTecho from "../components/IlustracionTecho";
+import { enlaceGoogleMaps, formatoSoles, SIN_TECHO } from "../data/mockData";
 import { WHATSAPP_NUMERO } from "../lib/config";
 import { DETALLE_SEDES, EMPRESA_INFO } from "../data/seoContenido";
+import { useTechos } from "../servicios/techos";
 import { slugModelo } from "../lib/modelos";
 import { rutaSede } from "../seo/paginas";
 import WhatsAppButton from "../components/WhatsAppButton.HU-013";
@@ -15,6 +18,7 @@ export default function SedeDetalle() {
   const { id } = useParams();
   const { sedes, publicos, catalogo } = useApp();
   const cotizar = useCotizar();
+  const TECHOS = useTechos();
   const sede = sedes.find((item) => item.direccion && rutaSede(item) === `/sedes/${id}`);
 
   if (!sede && catalogo.estado === "cargando") return <p className="wrap py-16" role="status">Cargando sede…</p>;
@@ -61,7 +65,7 @@ export default function SedeDetalle() {
       </section>
 
       <div className="wrap max-w-5xl py-12 lg:py-16">
-        {/* Foto oficial de la fachada de la sede */}
+        {/* Foto oficial o referencial de la sede */}
         {detalle?.foto && (
           <figure className="mb-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card dark:border-white/15 dark:bg-[#101c33]">
             <img
@@ -124,7 +128,7 @@ export default function SedeDetalle() {
             )}
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-escenario dark:border-white/15 dark:bg-escenario-oscuro min-h-[300px]">
+          <div className="min-h-[300px] overflow-hidden rounded-3xl border border-slate-200 bg-escenario dark:border-white/15 dark:bg-escenario-oscuro">
             <iframe
               src={mapEmbedUrl}
               title={`Mapa de EPSA Motor Sede ${sede.nombre}: ${sede.direccion}`}
@@ -156,7 +160,32 @@ export default function SedeDetalle() {
           </section>
         )}
 
-        {/* Catálogo de modelos con precios referenciales */}
+        {/* Opciones de techo visibles en sede */}
+        {TECHOS.length > 0 && (
+          <section className="mt-12" aria-labelledby="techos-sede">
+            <h2 id="techos-sede" className="titulo-sm">Techos configurables en sede {sede.nombre}</h2>
+            <p className="mt-2 text-[14.5px] text-slate-600 dark:text-slate-300">
+              Elige el acabado de tu techo al cotizar; lo instalamos antes de la entrega de tu Torito nuevo.
+            </p>
+            <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {TECHOS.map((o) => (
+                <li key={o.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-center dark:border-white/10 dark:bg-[#101c33]">
+                  <div className="aspect-[4/3] overflow-hidden rounded-xl bg-white p-1.5">
+                    <IlustracionTecho tipo={o.id} nombre={o.nombre} color="Rojo" className="h-full w-full" />
+                  </div>
+                  <p className="mt-2 text-[13px] font-bold leading-tight text-marino dark:text-white">
+                    {o.id === SIN_TECHO.id ? "Sin techo" : o.nombre}
+                  </p>
+                  <p className="cifra mt-0.5 text-[12px] font-semibold text-slate-500">
+                    {o.precio ? `+ ${formatoSoles(o.precio)}` : "S/ 0"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Catálogo de modelos con fotos reales */}
         <section className="mt-12" aria-labelledby="catalogo-sede">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -167,16 +196,28 @@ export default function SedeDetalle() {
             </div>
             <Link className="btn btn-secondary" to="/modelos">Ver catálogo completo</Link>
           </div>
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {publicos.map((m) => (
-              <li key={m.id} className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-marino/40 dark:border-white/10 dark:bg-[#101c33]">
-                <p className="text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">{m.combustible} · {m.resumen?.Cilindrada || m.familia}</p>
-                <Link className="mt-1 block text-[16px] font-bold text-marino hover:text-acento hover:underline dark:text-white" to={`/modelos/${m.id}`}>
-                  {m.nombre}
+              <li key={m.id} className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-marino/40 hover:shadow-cardHover dark:border-white/10 dark:bg-[#101c33]">
+                <Link to={`/modelos/${m.id}`} className="relative block aspect-[16/10] overflow-hidden bg-escenario p-3 dark:bg-escenario-oscuro">
+                  <ModeloImg
+                    modelo={m}
+                    alt={`Mototaxi ${m.nombre} disponible en EPSA Motor ${sede.nombre}`}
+                    className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.04]"
+                  />
+                  <span className="absolute left-3 top-3 rounded-md bg-marino/90 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                    {m.combustible}
+                  </span>
                 </Link>
-                <p className="cifra mt-1 text-[14px] font-semibold text-slate-600 dark:text-slate-300">
-                  {Number(m.precioDesde) > 0 ? `Desde ${formatoSoles(m.precioDesde)}` : "Precio a consultar"}
-                </p>
+                <div className="p-4">
+                  <p className="text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">{m.resumen?.Cilindrada || m.familia}</p>
+                  <Link className="mt-0.5 block text-[16px] font-bold text-marino hover:text-acento hover:underline dark:text-white" to={`/modelos/${m.id}`}>
+                    {m.nombre}
+                  </Link>
+                  <p className="cifra mt-1 font-display text-[1.4rem] font-bold leading-none text-marino dark:text-white">
+                    {Number(m.precioDesde) > 0 ? formatoSoles(m.precioDesde) : "A consultar"}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
@@ -197,19 +238,33 @@ export default function SedeDetalle() {
           </section>
         )}
 
-        {/* Enlaces a las otras sedes */}
+        {/* Enlaces a las otras sedes con miniatura */}
         {otrasSedes.length > 0 && (
           <section className="mt-12 border-t border-slate-200 pt-8 dark:border-white/10">
             <h2 className="text-[14px] font-bold uppercase tracking-wide text-slate-500">Otras sedes autorizadas de EPSA Motor</h2>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-              {otrasSedes.map((otra) => (
-                <li key={otra.id}>
-                  <Link to={rutaSede(otra)} className="block rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-marino/40 dark:border-white/10 dark:bg-[#101c33]">
-                    <span className="font-bold text-marino dark:text-white">Sede {otra.nombre}</span>
-                    <span className="mt-1 block text-[13.5px] text-slate-500">{otra.direccion}</span>
-                  </Link>
-                </li>
-              ))}
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+              {otrasSedes.map((otra) => {
+                const detOtra = DETALLE_SEDES[slugModelo(otra.nombre)];
+                return (
+                  <li key={otra.id}>
+                    <Link to={rutaSede(otra)} className="group flex items-center gap-4 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-marino/40 dark:border-white/10 dark:bg-[#101c33]">
+                      {detOtra?.foto && (
+                        <img
+                          src={detOtra.foto}
+                          alt={detOtra.fotoAlt || `Sede EPSA Motor ${otra.nombre}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-20 w-28 shrink-0 rounded-xl object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <span className="font-bold text-marino group-hover:text-acento dark:text-white">Sede {otra.nombre}</span>
+                        <span className="mt-1 block text-[13px] text-slate-500">{otra.direccion}</span>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
