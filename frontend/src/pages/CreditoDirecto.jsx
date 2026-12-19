@@ -15,7 +15,7 @@ const PASOS_EVALUACION = [
     numero: "01",
     titulo: "Elige tu modelo y techo",
     desc: "Revisa el catálogo oficial Bajaj Torito (4V, 250, Maxima, 2T o Crom Plus) y calcula tu inversión aproximada.",
-    imagen: "/images/epsa/guia-precios-techos.webp",
+    imagen: "/images/epsa/guia-precios-techos.webp?v=2",
     alt: "Selección de modelo y techo para Bajaj Torito en showroom EPSA Motor",
   },
   {

@@ -29,7 +29,7 @@ export default function Guias() {
           </div>
           <figure className="overflow-hidden rounded-3xl border border-white/15 bg-white/5 shadow-2xl">
             <img
-              src="/images/epsa/guia-familias-torito.webp"
+              src="/images/epsa/guia-familias-torito.webp?v=2"
               alt="Exhibición comparativa de mototaxis Bajaj Torito 4V, Crom Plus y 2T en EPSA Motor"
               width={1280}
               height={720}
@@ -83,22 +83,29 @@ export default function Guias() {
           ))}
         </div>
 
-        <div className="mt-12 grid items-center gap-6 overflow-hidden rounded-3xl bg-marino text-white lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="p-7 sm:p-9">
-            <h2 className="font-display text-[2rem] font-bold uppercase leading-tight">¿Prefieres comparar tu caso con un asesor?</h2>
-            <p className="mt-2 text-[15px] text-white/75">Te ayudamos a elegir el modelo, combustible, techo y cuota que mejor rinden en tu ruta diaria.</p>
+        <div className="mt-12 grid items-stretch overflow-hidden rounded-3xl bg-marino text-white shadow-card lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="flex flex-col justify-center p-7 sm:p-10">
+            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#ff737a]">Asesoría directa EPSA Motor</p>
+            <h2 className="mt-1 font-display text-[2rem] font-bold uppercase leading-tight sm:text-[2.4rem]">¿Prefieres comparar tu caso con un asesor?</h2>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/80">Te ayudamos a elegir el modelo, combustible, techo y cuota que mejor rinden en tu ruta diaria en Lima Norte y Callao.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/credito-directo" className="btn btn-claro">Ver crédito directo</Link>
               <button type="button" onClick={() => cotizar()} className="btn btn-acento">Cotizar mi Torito</button>
             </div>
           </div>
-          <div className="h-full min-h-[220px]">
+          <div className="relative min-h-[300px] overflow-hidden bg-[#061830] sm:min-h-[360px] lg:min-h-[380px]">
             <img
-              src="/images/epsa/asesor-visita-epsa.webp"
-              alt="Asesor comercial de EPSA Motor en showroom Bajaj Torito"
+              src="/images/epsa/asesor-visita-epsa.webp?v=2"
+              alt="Asesor comercial de EPSA Motor con polo oficial en sede Lima Norte"
+              width={864}
+              height={1152}
               loading="lazy"
               decoding="async"
-              className="h-full max-h-[300px] w-full object-cover object-top"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_36%]"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-marino/55 via-transparent to-transparent lg:bg-gradient-to-r lg:from-marino lg:via-marino/15 lg:to-transparent"
+              aria-hidden="true"
             />
           </div>
         </div>

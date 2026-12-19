@@ -280,7 +280,7 @@ export function seoPagina(pathname, modelos = [], sedes = []) {
     }
 
     if (path === "/guias") {
-      image = imagenPublica("/images/epsa/guia-familias-torito.webp");
+      image = imagenPublica("/images/epsa/guia-familias-torito.webp?v=2");
       imageAlt = "Comparativa visual de mototaxis Bajaj Torito 4V, Crom Plus y 2T en EPSA Motor";
       sitemapImage = { loc: image, title: imageAlt };
     }
